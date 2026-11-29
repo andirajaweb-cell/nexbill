@@ -868,7 +868,7 @@ function ProductTab({ outletId }: { outletId: string }) {
         </table>
       </Card>
 
-      <StockOpnameHistory key={historyKey} productName={(id) => products.find((p) => p.id === id)?.name ?? t("inventory.recipe.deletedProduct", "(produk terhapus)")} />
+      <StockOpnameHistory key={historyKey} onChanged={() => load()} productName={(id) => products.find((p) => p.id === id)?.name ?? t("inventory.recipe.deletedProduct", "(produk terhapus)")} />
     </div>
   );
 }
@@ -2241,10 +2241,15 @@ function PurchaseOrderTab({ outletId }: { outletId: string }) {
  * penghitungan lewat Mode Hitung Stok di tab Produk). Draf lama dari versi sebelumnya masih bisa
  * diterapkan di sini; tombol pindahkan jurnal lama ke Koreksi Persediaan juga di sini.
  */
-function StockOpnameHistory({ productName }: { productName: (id: string) => string }) {
+function StockOpnameHistory({ productName, onChanged }: { productName: (id: string) => string; onChanged?: () => void }) {
   const { t } = useDashboardLang();
   const { user } = useAuth();
   const canManage = hasPermission((user?.role ?? "cashier") as StaffRole, "manage_inventory_purchasing");
+  // Edit/hapus riwayat opname mengubah stok & jurnal Koreksi Persediaan — Owner/Superuser saja (dicek juga di server).
+  const isOwner = user?.role === "owner" || user?.role === "superuser";
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editCounts, setEditCounts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
   const [opnames, setOpnames] = useState<any[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -2273,6 +2278,67 @@ function StockOpnameHistory({ productName }: { productName: (id: string) => stri
       load();
     } finally {
       setCompletingId(null);
+    }
+  };
+
+  type OpnameItem = { id: string; productId: string; systemQty: number; actualQty: number; differenceQty: number };
+  const startEdit = (o: { id: string; items?: OpnameItem[] }) => {
+    setExpandedId(o.id);
+    setEditingId(o.id);
+    setEditCounts(Object.fromEntries((o.items ?? []).map((i) => [i.id, String(i.actualQty)])));
+  };
+  const saveEdit = async (o: { id: string; status: string; items?: OpnameItem[] }) => {
+    if (savingId) return;
+    const items = o.items ?? [];
+    const changes: { itemId: string; actualQty: number }[] = [];
+    for (const i of items) {
+      const raw = (editCounts[i.id] ?? "").trim();
+      const n = Number(raw);
+      if (raw === "" || !Number.isInteger(n) || n < 0) return showAlert(t("inventory.opname.editInvalid", "Hasil hitung fisik harus bilangan bulat 0 atau lebih."));
+      if (n !== i.actualQty) changes.push({ itemId: i.id, actualQty: n });
+    }
+    if (changes.length === 0) {
+      setEditingId(null);
+      return;
+    }
+    if (
+      o.status === "completed" &&
+      !(await showConfirm(
+        t("inventory.opname.editConfirm", "Simpan koreksi {n} hasil hitung? Selisih koreksinya (hitung baru − hitung lama) langsung diterapkan ke stok saat ini dan dicatat sebagai Koreksi Persediaan. Penjualan & belanja setelah opname tidak berubah. Tercatat di log audit.").replace("{n}", String(changes.length)),
+        { confirmLabel: t("inventory.opname.editSave", "Simpan Koreksi") }
+      ))
+    )
+      return;
+    setSavingId(o.id);
+    try {
+      const res = await fetch(`/api/stock-opnames/${o.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: changes }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return showAlert(data.error ?? res.statusText);
+      setEditingId(null);
+      load();
+      onChanged?.();
+    } finally {
+      setSavingId(null);
+    }
+  };
+  const remove = async (o: { id: string; status: string; opnameDate: string; items?: OpnameItem[] }) => {
+    if (savingId) return;
+    const changed = (o.items ?? []).filter((i) => i.differenceQty !== 0).length;
+    const msg =
+      o.status === "completed"
+        ? t("inventory.opname.deleteConfirmApplied", "Hapus stock opname {date}? {n} penyesuaian stok dari opname ini DIBATALKAN: stok dikembalikan sebesar selisihnya dan jurnal pembalik Koreksi Persediaan dicatat. Penjualan & belanja setelahnya tetap. Tidak bisa dibatalkan; tercatat di log audit.")
+        : t("inventory.opname.deleteConfirmDraft", "Hapus draf stock opname {date}? Stok tidak berubah.");
+    if (!(await showConfirm(msg.replace("{date}", new Date(o.opnameDate).toLocaleString("id-ID")).replace("{n}", String(changed)), { tone: "danger", confirmLabel: t("inventory.opname.deleteButton", "Hapus") }))) return;
+    setSavingId(o.id);
+    try {
+      const res = await fetch(`/api/stock-opnames/${o.id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return showAlert(data.error ?? res.statusText);
+      if (editingId === o.id) setEditingId(null);
+      load();
+      onChanged?.();
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -2321,7 +2387,8 @@ function StockOpnameHistory({ productName }: { productName: (id: string) => stri
       {open && (
         <div className="space-y-2">
           {opnames.map((o) => {
-            const items = (o.items ?? []) as { id: string; productId: string; systemQty: number; actualQty: number; differenceQty: number }[];
+            const items = (o.items ?? []) as OpnameItem[];
+            const editing = editingId === o.id;
             const over = items.filter((i) => i.differenceQty > 0);
             const under = items.filter((i) => i.differenceQty < 0);
             const expanded = expandedId === o.id;
@@ -2339,10 +2406,51 @@ function StockOpnameHistory({ productName }: { productName: (id: string) => stri
                   </button>
                   <div className="flex items-center gap-2 shrink-0">
                     <Badge status={o.status === "completed" ? "available" : "pending"}>{o.status}</Badge>
-                    {canManage && o.status !== "completed" && <Button className="text-xs" disabled={completingId !== null} onClick={() => complete(o.id)}>{t("inventory.opname.applyButton", "Terapkan Penyesuaian")}</Button>}
+                    {canManage && o.status !== "completed" && !editing && <Button className="text-xs" disabled={completingId !== null} onClick={() => complete(o.id)}>{t("inventory.opname.applyButton", "Terapkan Penyesuaian")}</Button>}
+                    {isOwner && !editing && items.length > 0 && (
+                      <button className="text-xs text-cyan-400 hover:underline" disabled={savingId !== null} onClick={() => startEdit(o)}>{t("inventory.opname.editButton", "Edit")}</button>
+                    )}
+                    {isOwner && !editing && (
+                      <button className="text-xs text-red-400 hover:underline disabled:opacity-60" disabled={savingId !== null} onClick={() => remove(o)}>
+                        {savingId === o.id ? t("inventory.opname.deleting", "Menghapus...") : t("inventory.opname.deleteButton", "Hapus")}
+                      </button>
+                    )}
                   </div>
                 </div>
-                {expanded && items.length > 0 && (
+                {editing && (
+                  <div className="mt-3 pt-3 border-t border-neutral-800 space-y-2">
+                    <div className="text-xs text-amber-300">
+                      {o.status === "completed"
+                        ? t("inventory.opname.editHintApplied", "Koreksi hasil hitung: selisih koreksi langsung diterapkan ke stok saat ini dan dicatat sebagai Koreksi Persediaan.")
+                        : t("inventory.opname.editHintDraft", "Draf belum diterapkan — mengubah angka tidak mengubah stok sampai diterapkan.")}
+                    </div>
+                    {items.map((i) => (
+                      <div key={i.id} className="flex items-center justify-between text-xs gap-2">
+                        <span className="flex-1 min-w-0 truncate">{productName(i.productId)}</span>
+                        <span className="text-neutral-500 whitespace-nowrap">{t("inventory.opname.systemShort", "sistem {system}").replace("{system}", String(i.systemQty))}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={1}
+                          inputMode="numeric"
+                          className="w-20 rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs"
+                          value={editCounts[i.id] ?? ""}
+                          onChange={(e) => setEditCounts((c) => ({ ...c, [i.id]: e.target.value }))}
+                          aria-label={t("inventory.count.physical", "Fisik")}
+                        />
+                      </div>
+                    ))}
+                    <div className="flex gap-2 pt-1">
+                      <Button className="text-xs" disabled={savingId !== null} onClick={() => saveEdit(o)}>
+                        {savingId === o.id ? t("inventory.opname.saving", "Menyimpan...") : t("inventory.opname.editSave", "Simpan Koreksi")}
+                      </Button>
+                      <Button variant="secondary" className="text-xs" disabled={savingId !== null} onClick={() => setEditingId(null)}>
+                        {t("inventory.action.cancel", "Batal")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {expanded && !editing && items.length > 0 && (
                   <div className="mt-3 pt-3 border-t border-neutral-800 space-y-1">
                     {items.filter((i) => i.differenceQty !== 0).length === 0 && <div className="text-xs text-neutral-500">{t("inventory.opname.allMatch", "Semua item cocok dengan stok sistem — tidak ada selisih.")}</div>}
                     {items.map((i) => i.differenceQty === 0 ? null : (

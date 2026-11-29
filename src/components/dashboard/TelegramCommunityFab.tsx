@@ -12,7 +12,7 @@ const DISMISS_MS = 30 * 86400_000;
 /** Kartu mengecil jadi gelembung setelah beberapa detik supaya tidak menutupi halaman. */
 const AUTO_COLLAPSE_MS = 12_000;
 /** Halaman kerja cepat/layar tampilan: hanya gelembung kecil, kartu tidak muncul sendiri. */
-const QUIET_PATHS = ["/dashboard/pos", "/dashboard/kitchen", "/dashboard/billing-board"];
+export const QUIET_PATHS = ["/dashboard/pos", "/dashboard/kitchen", "/dashboard/billing-board"];
 
 type View = "card" | "bubble" | "hidden";
 
@@ -78,11 +78,10 @@ export function TelegramCommunityFab() {
   };
 
   if (view === "hidden") return null;
-  // Kasir (mobile) punya bar keranjang di bawah — gelembung dinaikkan supaya tidak menutupinya.
-  const quiet = QUIET_PATHS.some((p) => pathname?.startsWith(p));
 
+  // Posisi (kanan bawah, di bawah tombol WhatsApp Support) diatur SupportFabs.
   return (
-    <div className={`nbx-tg-fab fixed right-3 sm:right-5 z-40 print:hidden ${quiet ? "bottom-24 lg:bottom-5" : "bottom-3 sm:bottom-5"}`} aria-live="polite">
+    <div className="nbx-tg-fab print:hidden" aria-live="polite">
       <style>{`
         @keyframes nbxTgIn { 0% { opacity: 0; transform: translateY(24px) scale(.92); } 60% { opacity: 1; transform: translateY(-4px) scale(1.01); } 100% { transform: translateY(0) scale(1); } }
         @keyframes nbxTgPop { 0% { opacity: 0; transform: scale(.4) rotate(-20deg); } 70% { transform: scale(1.12) rotate(4deg); } 100% { opacity: 1; transform: scale(1) rotate(0); } }

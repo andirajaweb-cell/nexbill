@@ -58,4 +58,11 @@ registerDict({
     fil: "Komunidad",
     vi: "Cộng đồng",
   },
+  "support.wa.badge": { id: "Support", en: "Support", ms: "Sokongan", th: "ซัพพอร์ต", fil: "Support", vi: "Hỗ trợ" },
+  "support.wa.title": { id: "Butuh bantuan? Chat Tim NEXBILL", en: "Need help? Chat with the NEXBILL team", ms: "Perlu bantuan? Chat dengan Pasukan NEXBILL", th: "ต้องการความช่วยเหลือ? แชทกับทีม NEXBILL", fil: "Kailangan ng tulong? Mag-chat sa NEXBILL Team", vi: "Cần trợ giúp? Chat với đội NEXBILL" },
+  "support.wa.body": { id: "Tanya cara pakai, laporkan kendala, atau minta bantuan setup lewat WhatsApp.", en: "Ask how-to questions, report a problem, or get setup help on WhatsApp.", ms: "Tanya cara guna, laporkan masalah, atau minta bantuan pemasangan melalui WhatsApp.", th: "ถามวิธีใช้ แจ้งปัญหา หรือขอความช่วยเหลือในการตั้งค่าผ่าน WhatsApp", fil: "Magtanong kung paano gamitin, mag-ulat ng problema, o humingi ng tulong sa setup sa WhatsApp.", vi: "Hỏi cách dùng, báo lỗi hoặc nhờ hỗ trợ cài đặt qua WhatsApp." },
+  "support.wa.chat": { id: "Chat WhatsApp", en: "Chat on WhatsApp", ms: "Chat WhatsApp", th: "แชท WhatsApp", fil: "Mag-chat sa WhatsApp", vi: "Chat WhatsApp" },
+  "support.wa.later": { id: "Nanti saja", en: "Later", ms: "Nanti", th: "ไว้ทีหลัง", fil: "Mamaya na", vi: "Để sau" },
+  "support.wa.open": { id: "WhatsApp Support NEXBILL", en: "NEXBILL WhatsApp Support", ms: "Sokongan WhatsApp NEXBILL", th: "ซัพพอร์ต WhatsApp ของ NEXBILL", fil: "NEXBILL WhatsApp Support", vi: "Hỗ trợ WhatsApp NEXBILL" },
+  "support.wa.message": { id: "Halo Tim Support NEXBILL, saya {name} butuh bantuan: ", en: "Hi NEXBILL Support, this is {name} and I need help with: ", ms: "Hai Pasukan Sokongan NEXBILL, saya {name} perlukan bantuan: ", th: "สวัสดีทีมซัพพอร์ต NEXBILL ฉันชื่อ {name} ต้องการความช่วยเหลือเรื่อง: ", fil: "Hi NEXBILL Support, ako si {name} at kailangan ko ng tulong sa: ", vi: "Chào đội hỗ trợ NEXBILL, tôi là {name}, cần hỗ trợ về: " },
 });

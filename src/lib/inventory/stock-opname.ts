@@ -8,6 +8,7 @@ import { getAccountIdByCode } from "@/lib/accounting/coa";
 import { lockEntity, postJournal, voidJournal, type JournalSourceType } from "@/lib/accounting/journal";
 import { isPeriodLocked } from "@/lib/accounting/periods";
 import { isStockTracked } from "./stock-tracking-rules";
+import { logAudit } from "@/lib/audit/log";
 
 // PARALLEL_CHUNK_SIZE used to live here, bounding how many stock updates ran per Promise.all
 // batch. completeStockOpname now applies them sequentially inside a single transaction instead —
@@ -300,4 +301,112 @@ export async function reclassifyOpnameJournals(outletId: string): Promise<{ move
   }
   const dup = await removeDuplicateCorrectionReposts(outletId);
   return { moved, amount: Math.round(amount), skipped, duplicatesVoided: dup.voided };
+}
+
+/**
+ * Koreksi / hapus riwayat stock opname (Owner/Superuser — dicek di route).
+ *
+ * Opname yang sudah diterapkan telah mengubah stok dan membukukan selisihnya ke Persediaan ↔
+ * Koreksi Persediaan. Karena itu koreksi TIDAK menulis ulang angka lama diam-diam:
+ *  - Edit hasil hitung: selisih koreksi (hitung baru − hitung lama) diterapkan ke stok SAAT INI
+ *    sebagai gerakan "adjustment" + jurnal Koreksi Persediaan, lalu baris opname diperbarui.
+ *  - Hapus: semua selisih opname dibalik (stok dikembalikan, jurnal pembalik dicatat), baru
+ *    catatan opname dihapus.
+ * Penjualan/belanja yang terjadi sesudah opname tetap utuh. Semua dalam satu transaksi database;
+ * periode akuntansi yang sudah dikunci membuat seluruh proses gagal (bukan setengah jalan).
+ * Draf (belum diterapkan) cukup diubah/dihapus tanpa menyentuh stok.
+ */
+async function applyCorrection(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  opname: typeof stockOpnames.$inferSelect,
+  deltas: { productId: string; qty: number }[],
+  note: string,
+  reference: string,
+  staffUserId?: string
+) {
+  const lines = deltas.filter((d) => d.qty !== 0);
+  if (lines.length === 0) return;
+  await tx.select({ id: products.id }).from(products).where(inArray(products.id, lines.map((l) => l.productId))).for("update");
+  await tx.insert(stockMovements).values(lines.map((l) => ({ productId: l.productId, type: "adjustment" as const, qty: l.qty, note, staffUserId: staffUserId ?? null })));
+  for (const l of lines) {
+    await tx.update(products).set({ stockQty: sql`${products.stockQty} + ${l.qty}` }).where(eq(products.id, l.productId));
+  }
+  await postInventoryAdjustmentJournal(
+    { outletId: opname.outletId, reason: "opname", lines: lines.map((l) => ({ productId: l.productId, qtyDelta: l.qty })), reference, description: note, sourceId: opname.id, staffUserId },
+    tx
+  );
+}
+
+export async function editStockOpname(input: { stockOpnameId: string; outletId: string; items: { itemId: string; actualQty: number }[]; staffUserId?: string }) {
+  for (const it of input.items) {
+    if (!Number.isInteger(it.actualQty) || it.actualQty < 0) throw Object.assign(new Error("Hasil hitung fisik harus bilangan bulat 0 atau lebih."), { status: 400 });
+  }
+  const result = await db.transaction(async (tx) => {
+    await lockEntity(tx, `stock_opname:${input.stockOpnameId}`);
+    const [opname] = await tx.select().from(stockOpnames).where(eq(stockOpnames.id, input.stockOpnameId)).limit(1);
+    if (!opname || opname.outletId !== input.outletId) throw Object.assign(new Error("Stock opname tidak ditemukan."), { status: 404 });
+    const items = await tx.select().from(stockOpnameItems).where(eq(stockOpnameItems.stockOpnameId, opname.id));
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const changes: { item: (typeof items)[number]; actualQty: number }[] = [];
+    for (const it of input.items) {
+      const item = byId.get(it.itemId);
+      if (!item) throw Object.assign(new Error("Baris stock opname tidak ditemukan."), { status: 400 });
+      if (item.actualQty !== it.actualQty) changes.push({ item, actualQty: it.actualQty });
+    }
+    if (changes.length === 0) return { changed: 0, before: [], after: [] };
+
+    const date = new Date(opname.opnameDate).toLocaleDateString("id-ID");
+    if (opname.status === "completed") {
+      await applyCorrection(
+        tx,
+        opname,
+        changes.map((c) => ({ productId: c.item.productId, qty: c.actualQty - c.item.actualQty })),
+        `Koreksi stock opname ${date}`,
+        `OPN-KOR-${opname.id.slice(0, 8)}`,
+        input.staffUserId
+      );
+    }
+    for (const c of changes) {
+      await tx
+        .update(stockOpnameItems)
+        .set({ actualQty: c.actualQty, differenceQty: c.item.differenceQty + (c.actualQty - c.item.actualQty) })
+        .where(eq(stockOpnameItems.id, c.item.id));
+    }
+    return {
+      changed: changes.length,
+      before: changes.map((c) => ({ productId: c.item.productId, actualQty: c.item.actualQty })),
+      after: changes.map((c) => ({ productId: c.item.productId, actualQty: c.actualQty })),
+      status: opname.status,
+    };
+  });
+  if (result.changed > 0) {
+    await logAudit({ outletId: input.outletId, staffUserId: input.staffUserId, action: "edit_stock_opname", entityType: "stock_opname", entityId: input.stockOpnameId, before: result.before, after: result.after });
+    await autoFillLowStockPurchaseOrders(input.outletId);
+  }
+  return { changed: result.changed };
+}
+
+export async function deleteStockOpname(input: { stockOpnameId: string; outletId: string; staffUserId?: string }) {
+  const snapshot = await db.transaction(async (tx) => {
+    await lockEntity(tx, `stock_opname:${input.stockOpnameId}`);
+    const [opname] = await tx.select().from(stockOpnames).where(eq(stockOpnames.id, input.stockOpnameId)).limit(1);
+    if (!opname || opname.outletId !== input.outletId) throw Object.assign(new Error("Stock opname tidak ditemukan."), { status: 404 });
+    const items = await tx.select().from(stockOpnameItems).where(eq(stockOpnameItems.stockOpnameId, opname.id));
+    if (opname.status === "completed") {
+      await applyCorrection(
+        tx,
+        opname,
+        items.map((i) => ({ productId: i.productId, qty: -i.differenceQty })),
+        `Pembatalan stock opname ${new Date(opname.opnameDate).toLocaleDateString("id-ID")}`,
+        `OPN-BATAL-${opname.id.slice(0, 8)}`,
+        input.staffUserId
+      );
+    }
+    await tx.delete(stockOpnameItems).where(eq(stockOpnameItems.stockOpnameId, opname.id));
+    await tx.delete(stockOpnames).where(eq(stockOpnames.id, opname.id));
+    return { opname, items };
+  });
+  await logAudit({ outletId: input.outletId, staffUserId: input.staffUserId, action: "delete_stock_opname", entityType: "stock_opname", entityId: input.stockOpnameId, before: snapshot });
+  if (snapshot.opname.status === "completed") await autoFillLowStockPurchaseOrders(input.outletId);
+  return { deletedId: input.stockOpnameId, reverted: snapshot.opname.status === "completed" ? snapshot.items.filter((i) => i.differenceQty !== 0).length : 0 };
 }
