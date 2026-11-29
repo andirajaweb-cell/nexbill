@@ -7,6 +7,7 @@ import { PsCursorSystem } from "@/components/PsCursorSystem";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { GOOGLE_TAG_ENABLED, GTM_ID, googleTagBootstrapScript } from "@/lib/analytics/google-tag";
+import { GoogleAdsTag } from "@/components/analytics/GoogleAdsTag";
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 const orbitron = Orbitron({ subsets: ["latin"], weight: ["500", "600", "700", "800", "900"], variable: "--font-display" });
@@ -207,6 +208,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <ServiceWorkerRegister />
         <AppModeDetector />
         <PsCursorSystem />
+        {/* Google Ads: konversi kunjungan — hanya halaman pemasaran nexbill.id (lib/analytics/google-ads.ts). */}
+        <GoogleAdsTag />
       </body>
     </html>
   );

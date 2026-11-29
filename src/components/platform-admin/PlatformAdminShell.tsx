@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   UserX,
   BookOpen,
+  MousePointerClick,
   Calculator,
   CreditCard,
   Gauge,
@@ -51,6 +52,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/platform-admin/outlets", label: "Outlet / Merchant", icon: Store },
       { href: "/platform-admin/leads", label: "Leads & CRM", icon: Users },
+      { href: "/platform-admin/google-ads", label: "Google Ads (Konversi)", icon: MousePointerClick },
       { href: "/platform-admin/whatsapp-bot", label: "WhatsApp Bot (CRM)", icon: MessageCircle },
       { href: "/platform-admin/telegram-bot", label: "Telegram Bot (Support)", icon: Send },
       { href: "/platform-admin/announcements", label: "Pengumuman", icon: Megaphone },
