@@ -73,6 +73,8 @@ public class MainActivity extends Activity {
     private TextView hint;
     /** Screensaver bawaan aplikasi: tampil bila halaman /tv tidak bisa dimuat (internet putus). */
     private LinearLayout offlineView;
+    /** Isi screensaver bawaan — diskalakan agar muat di layar TV ukuran apa pun (lihat fitOfflineContent). */
+    private LinearLayout offlineContent;
     private TextView offlineTitle;
     private TextView offlineAddress;
     private TextView offlineUnit;
@@ -279,23 +281,58 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[] { 0xFF06222B, 0xFF04060C, 0xFF140C2A });
         v.setBackground(bg);
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setGravity(Gravity.CENTER_HORIZONTAL);
+        offlineContent = c;
         TextView brand = label(14, 0xFF67E8F9, true);
         brand.setText("NEXBILL TV");
         brand.setLetterSpacing(0.35f);
-        v.addView(brand);
+        c.addView(brand);
         offlineTitle = label(40, Color.WHITE, true);
         offlineAddress = label(18, 0xFF94A3B8, false);
         offlineUnit = label(26, 0xFF67E8F9, true);
         offlineClock = label(72, Color.WHITE, true);
         offlineStatus = label(28, 0xFF34D399, true);
         offlineFooter = label(16, 0xFF94A3B8, false);
-        v.addView(offlineTitle);
-        v.addView(offlineAddress);
-        v.addView(offlineUnit);
-        v.addView(offlineClock);
-        v.addView(offlineStatus);
-        v.addView(offlineFooter);
+        c.addView(offlineTitle);
+        c.addView(offlineAddress);
+        c.addView(offlineUnit);
+        c.addView(offlineClock);
+        c.addView(offlineStatus);
+        c.addView(offlineFooter);
+        v.addView(c, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        v.addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) view.post(this::fitOfflineContent);
+        });
         return v;
+    }
+
+    /**
+     * Screensaver bawaan dirancang untuk layar ±960×540 dp. TV lain (720p, 4K, kepadatan layar berbeda)
+     * bisa lebih kecil dalam dp sehingga jam/teks terpotong — isi diukur pada lebar layar lalu
+     * diperkecil seragam bila tingginya melebihi ±92% layar.
+     */
+    private void fitOfflineContent() {
+        if (offlineView == null || offlineContent == null) return;
+        int w0 = offlineView.getWidth();
+        int h0 = offlineView.getHeight();
+        if (w0 <= 0 || h0 <= 0) return;
+        offlineContent.measure(View.MeasureSpec.makeMeasureSpec(Math.round(w0 * 0.92f), View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int w = offlineContent.getMeasuredWidth();
+        int h = offlineContent.getMeasuredHeight();
+        if (w <= 0 || h <= 0) return;
+        float s = Math.min(1f, h0 * 0.92f / h);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) offlineContent.getLayoutParams();
+        if (lp.width != w || lp.height != h) {
+            lp.width = w;
+            lp.height = h;
+            offlineContent.setLayoutParams(lp);
+        }
+        offlineContent.setPivotX(w / 2f);
+        offlineContent.setPivotY(h / 2f);
+        offlineContent.setScaleX(s);
+        offlineContent.setScaleY(s);
     }
 
     private TextView label(float sp, int color, boolean bold) {
@@ -334,6 +371,7 @@ public class MainActivity extends Activity {
         String footer = getString(R.string.offline_footer);
         if (pending > 0) footer += "\n" + getString(R.string.offline_pending, pending);
         offlineFooter.setText(footer);
+        offlineView.post(this::fitOfflineContent); // teks berubah (alamat, catatan antrean) → ukur ulang
     }
 
     private void showGame(long now) {

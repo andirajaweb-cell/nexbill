@@ -6,7 +6,7 @@ import { isFeatureEnabled } from "@/lib/home-rental/feature-flags";
 import { turnDeviceOff } from "@/lib/devices";
 import type { DeviceRecord } from "@/lib/devices/types";
 import { sendRelayCommand, parseRelayDeviceConfig } from "@/lib/devices/adapters/android-tv-relay";
-import { keepAppVersion } from "@/lib/tv/app-marker";
+import { appVersionOf, keepAppVersion } from "@/lib/tv/app-marker";
 import { parseStoredCapabilities, validateAndroidPackage, validateHdmiPort } from "@/lib/relay/capabilities";
 import type { RelayDispatchResponse } from "@/lib/relay/config";
 import {
@@ -58,6 +58,15 @@ async function findAutoSwitchTarget(unit: { id: string; outletId: string }): Pro
   return screen ? { screenId: screen.id, hdmiPort: screen.hdmiPort, browserPackage: screen.browserPackage } : null;
 }
 
+/** Unit ini punya layar aktif yang memakai aplikasi NEXBILL TV (penanda tv_info.nexbillApp, lihat app-marker.ts). */
+async function unitUsesTvApp(unit: { id: string; outletId: string }): Promise<boolean> {
+  const rows = await db
+    .select({ tvInfo: tvScreens.tvInfo })
+    .from(tvScreens)
+    .where(and(eq(tvScreens.rentalUnitId, unit.id), eq(tvScreens.outletId, unit.outletId), eq(tvScreens.isActive, true)));
+  return rows.some((r) => appVersionOf(r.tvInfo) !== null);
+}
+
 async function markDevice(deviceId: string, state: "on" | "off") {
   await db.update(devices).set({ lastKnownState: state, lastSeenAt: new Date().toISOString() }).where(eq(devices.id, deviceId));
 }
@@ -70,6 +79,14 @@ async function markDevice(deviceId: string, state: "on" | "off") {
  * sama seperti runDeviceCommand di sessions.ts.
  */
 export async function releaseRelayTv(unit: { id: string; outletId: string; name: string }, device: DeviceRecord, errorLabel: string): Promise<string | null> {
+  // TV dengan aplikasi NEXBILL TV: aplikasi sendiri yang kembali ke screensaver saat sesi selesai
+  // (mengunci layar game / membawa NEXBILL TV ke depan). Perintah tidur dari Relay Agent justru
+  // mematikan TV — dulu terjadi setiap sesi selesai bila otomatisasi screensaver belum diverifikasi.
+  if (await unitUsesTvApp(unit).catch(() => false)) {
+    await markDevice(device.id, "on").catch(() => {});
+    return null;
+  }
+
   let target: AutoSwitchTarget | null = null;
   try {
     target = await findAutoSwitchTarget(unit);

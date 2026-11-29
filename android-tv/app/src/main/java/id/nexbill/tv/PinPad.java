@@ -27,6 +27,7 @@ final class PinPad {
     }
 
     private final FrameLayout overlay;
+    private final LinearLayout card;
     private final TextView[] dots = new TextView[6];
     private final TextView error;
     private final TextView subtitle;
@@ -41,7 +42,7 @@ final class PinPad {
         overlay.setVisibility(View.GONE);
         overlay.setClickable(true);
 
-        LinearLayout card = new LinearLayout(ctx);
+        card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
         card.setPadding(dp(ctx, 36), dp(ctx, 28), dp(ctx, 36), dp(ctx, 24));
@@ -57,8 +58,10 @@ final class PinPad {
         card.addView(brand);
         TextView title = text(ctx, 30, Color.WHITE, true);
         title.setText(R.string.pin_title);
+        title.setMaxWidth(dp(ctx, 440));
         card.addView(title);
         subtitle = text(ctx, 16, 0xFF94A3B8, false);
+        subtitle.setMaxWidth(dp(ctx, 440));
         card.addView(subtitle);
 
         LinearLayout row = new LinearLayout(ctx);
@@ -76,6 +79,8 @@ final class PinPad {
         card.addView(row);
         error = text(ctx, 16, 0xFFFDA4AF, false);
         error.setMinHeight(dp(ctx, 26));
+        // Lebar dibatasi: pesan galat panjang dibungkus ke baris baru, bukan melebarkan kotak PIN.
+        error.setMaxWidth(dp(ctx, 400));
         card.addView(error);
 
         GridLayout grid = new GridLayout(ctx);
@@ -107,7 +112,39 @@ final class PinPad {
 
         overlay.addView(card, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         root.addView(overlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        // Ukuran layar berubah (mis. resolusi TV diganti) → sesuaikan ulang.
+        overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) v.post(this::fitToScreen);
+        });
         render();
+    }
+
+    /**
+     * TV di pasaran punya resolusi & kepadatan layar berbeda (720p/1080p/4K, 32"–75"): ukuran layar
+     * dalam dp bisa jauh lebih kecil dari kotak PIN (±450×600 dp). Dulu kotak dibiarkan membungkus
+     * isinya, sehingga di TV tertentu kotak PIN, angka, dan tombol OK terpotong. Sekarang kotak diukur
+     * dalam ukuran aslinya lalu diperkecil seragam (skala) agar selalu muat ±90% layar, tetap di tengah.
+     */
+    private void fitToScreen() {
+        int w0 = overlay.getWidth();
+        int h0 = overlay.getHeight();
+        if (w0 <= 0 || h0 <= 0) {
+            android.util.DisplayMetrics m = overlay.getResources().getDisplayMetrics();
+            w0 = m.widthPixels;
+            h0 = m.heightPixels;
+        }
+        int spec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        card.measure(spec, spec);
+        int w = card.getMeasuredWidth();
+        int h = card.getMeasuredHeight();
+        if (w <= 0 || h <= 0) return;
+        float s = Math.min(1f, Math.min(w0 * 0.92f / w, h0 * 0.92f / h));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.CENTER);
+        card.setLayoutParams(lp);
+        card.setPivotX(w / 2f);
+        card.setPivotY(h / 2f);
+        card.setScaleX(s);
+        card.setScaleY(s);
     }
 
     boolean isShowing() {
@@ -124,6 +161,8 @@ final class PinPad {
         render();
         overlay.setVisibility(View.VISIBLE);
         overlay.bringToFront();
+        fitToScreen();
+        overlay.post(this::fitToScreen); // ukur ulang setelah teks subjudul/galat terpasang
         firstKey.requestFocus();
     }
 
@@ -139,6 +178,7 @@ final class PinPad {
         pin.setLength(0);
         error.setText(message);
         render();
+        overlay.post(this::fitToScreen); // pesan galat panjang bisa menambah tinggi kotak
     }
 
     void setBusy(boolean b) {

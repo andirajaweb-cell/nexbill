@@ -124,6 +124,54 @@ function initialLang(): TvLang {
   }
 }
 
+/**
+ * TV di pasaran sangat beragam (32"–75", 720p/1080p/4K, dan WebView tiap merek memakai kepadatan
+ * layar berbeda), jadi ukuran layar dalam piksel CSS bisa 960×540 sampai 1920×1080 atau lebih.
+ * Seluruh ukuran di halaman ini memakai rem, sehingga cukup font-size akar yang diskalakan:
+ * desain acuan 960×540 = 16px, ikut membesar/mengecil sesuai lebar & tinggi layar (rasio 16:9
+ * maupun layar yang lebih sempit). Bila isi layar (mis. judul promo panjang) masih lebih tinggi dari
+ * layar, ukurannya diperkecil bertahap sampai muat — tidak ada bagian screensaver yang terpotong.
+ */
+function useTvAutoFit() {
+  useEffect(() => {
+    const html = document.documentElement;
+    const previous = html.style.fontSize;
+    let raf = 0;
+    let size = 16;
+    const overflowing = () => {
+      const root = document.getElementById("nb-tv-root");
+      return !!root && root.scrollHeight > window.innerHeight + 1;
+    };
+    const shrinkToFit = () => {
+      for (let i = 0; i < 14 && overflowing() && size > 8; i++) {
+        size = Math.round(size * 0.94 * 100) / 100;
+        html.style.fontSize = `${size}px`;
+      }
+    };
+    const refit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        size = Math.max(10, Math.min(window.innerWidth / 60, window.innerHeight / 33.75));
+        html.style.fontSize = `${size}px`;
+        shrinkToFit();
+      });
+    };
+    refit();
+    window.addEventListener("resize", refit);
+    // Isi berubah (status unit, teks promo dari dashboard) → hanya perkecil bila mulai meluap. Tidak
+    // membesar lagi di sini supaya tidak berayun bolak-balik; ukuran penuh dihitung ulang saat resize.
+    const root = document.getElementById("nb-tv-root");
+    const ro = typeof ResizeObserver !== "undefined" && root ? new ResizeObserver(() => requestAnimationFrame(shrinkToFit)) : null;
+    if (ro && root) ro.observe(root);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", refit);
+      ro?.disconnect();
+      html.style.fontSize = previous;
+    };
+  }, []);
+}
+
 export default function TvPage() {
   const [token, setToken] = useState<string | null>(null);
   const [lang, setLangState] = useState<TvLang>("id");
@@ -201,10 +249,18 @@ export default function TvPage() {
   return (
     <TvLangCtx.Provider value={lang}>
       <TvTCtx.Provider value={t}>
-        {!token ? <PairingScreen onPaired={handlePaired} lang={lang} onLang={changeLang} /> : <ScreenDisplay token={token} onUnpair={handleUnpair} justPaired={justPaired} appMode={appMode} />}
+        <TvFitRoot>
+          {!token ? <PairingScreen onPaired={handlePaired} lang={lang} onLang={changeLang} /> : <ScreenDisplay token={token} onUnpair={handleUnpair} justPaired={justPaired} appMode={appMode} />}
+        </TvFitRoot>
       </TvTCtx.Provider>
     </TvLangCtx.Provider>
   );
+}
+
+/** Pembungkus yang diukur useTvAutoFit — dipasang setelah halaman siap supaya elemennya sudah ada. */
+function TvFitRoot({ children }: { children: React.ReactNode }) {
+  useTvAutoFit();
+  return <div id="nb-tv-root">{children}</div>;
 }
 
 /** ---------------- PAIRING ---------------- */
@@ -802,8 +858,8 @@ function Ring({ progress, size, stroke, color, children }: { progress: number; s
   const c = 2 * Math.PI * r;
   const p = Math.max(0, Math.min(1, progress));
   return (
-    <div className="relative" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
+    <div className="relative" style={{ width: `${size / 16}rem`, height: `${size / 16}rem` }}>
+      <svg viewBox={`0 0 ${size} ${size}`} width="100%" height="100%" className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} fill="none" />
         <circle
           cx={size / 2}
