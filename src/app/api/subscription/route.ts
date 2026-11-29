@@ -3,7 +3,9 @@ import { db } from "@/db/client";
 import { subscriptionInvoices, smartPlugOrders, subscriptionPlans, notificationReads } from "@/db/schema";
 import { eq, or, desc, and, asc } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
-import { getSubscriptionSummary, computeTvComposition, ensureDefaultPlan, listStorefrontProducts } from "@/lib/subscription/service";
+import { getSubscriptionSummary, computeTvComposition, ensureDefaultPlan, listStorefrontProducts, sendRenewalReminderIfDue } from "@/lib/subscription/service";
+import { inRenewalReminderWindow, renewalDates } from "@/lib/subscription/renewal-reminder";
+import { runAfterResponse } from "@/lib/push/defer";
 import { getBillingGroupForOutlet } from "@/lib/subscription/billing-group";
 import { resolveBillingCurrencyForOutlet } from "@/lib/market-risk/currency";
 import { describeError } from "@/lib/api/error";
@@ -52,9 +54,14 @@ export async function GET() {
     // notification-read record in this app.
     let graceReminderKey: string | null = null;
     let graceReminderDismissedToday = false;
-    if (summary.subscription.status === "grace") {
+    // Jenis pop-up harian: "grace" (sudah lewat jatuh tempo) atau "renewal" (H-5 sebelum habis).
+    let reminderKind: "grace" | "renewal" | null = null;
+    const sub = summary.subscription;
+    const renewalSoon = inRenewalReminderWindow(sub.status, sub.currentPeriodEnd);
+    if (sub.status === "grace" || renewalSoon) {
+      reminderKind = sub.status === "grace" ? "grace" : "renewal";
       const today = new Date().toISOString().slice(0, 10);
-      graceReminderKey = `subscription-grace-popup:${summary.subscription.id}:${today}`;
+      graceReminderKey = `subscription-${reminderKind}-popup:${sub.id}:${today}`;
       const [alreadyRead] = await db
         .select({ id: notificationReads.id })
         .from(notificationReads)
@@ -63,7 +70,14 @@ export async function GET() {
       graceReminderDismissedToday = !!alreadyRead;
     }
 
-    return NextResponse.json({ ...summary, invoices, plugOrders, composition, plans, products, billingGroup, billingCurrency, graceReminderKey, graceReminderDismissedToday });
+    // Cadangan scheduler: email pengingat H-5 dikirim saat outlet membuka dashboard (sekali per periode).
+    if (renewalSoon) {
+      const billingUrl = `${process.env.APP_BASE_URL ?? "https://dashboard.nexbill.id"}/dashboard/billing`;
+      runAfterResponse(() => sendRenewalReminderIfDue(sub, billingUrl));
+    }
+    const renewal = renewalDates(sub.currentPeriodEnd, sub.graceUntil);
+
+    return NextResponse.json({ ...summary, invoices, plugOrders, composition, plans, products, billingGroup, billingCurrency, graceReminderKey, graceReminderDismissedToday, reminderKind, renewal });
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   }

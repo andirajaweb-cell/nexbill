@@ -21,6 +21,8 @@ import {
   sweepGenerateRenewalInvoices,
   sweepGraceAndSuspend,
   sweepExpireStaleUnpaidInvoices,
+  sweepRenewalReminders,
+  sendRenewalReminderIfDue,
   getOutletBillingContact,
   logEvent,
 } from "../src/lib/subscription/service";
@@ -56,6 +58,11 @@ async function tick() {
 
     // 3) Generate renewal invoices for active subs nearing currentPeriodEnd.
     const renewals = await sweepGenerateRenewalInvoices();
+
+    // 3b) Pengingat perpanjangan H-5: tanggal habis + batas masa tenggang (email sekali per periode).
+    const renewalReminders = await sweepRenewalReminders();
+    for (const sub of renewalReminders) await sendRenewalReminderIfDue(sub, BILLING_URL);
+    if (renewalReminders.length) console.log(`[subscription-scheduler] ${ranAt} — pengingat perpanjangan H-5: ${renewalReminders.length}`);
 
     // 4) Flip unpaid-past-due active subs to grace, and grace-past-graceUntil subs to suspended.
     const transitions = await sweepGraceAndSuspend();

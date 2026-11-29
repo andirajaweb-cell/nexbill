@@ -3,7 +3,9 @@ import { and, eq, gte, inArray, or, isNull, sql } from "drizzle-orm";
 import { products, approvalRequests, expenses, bookings, subscriptions, notificationReads, platformAnnouncements, outlets, auditLogs, staffUsers } from "@/db/schema";
 import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { listUnitsNeedingMaintenance } from "@/lib/rental/maintenance";
-import { translate, type LangCode } from "@/lib/i18n/registry";
+import { DATE_LOCALE, translate, type LangCode } from "@/lib/i18n/registry";
+import { formatTanggalWib, inRenewalReminderWindow, renewalDates } from "@/lib/subscription/renewal-reminder";
+import { RENEWAL_REMINDER_DAYS } from "@/lib/subscription/config";
 // Side-effect imports — this module runs server-side (API routes), so it can't rely on some
 // client page having already registered these dictionaries; each must be imported directly by
 // whatever server module actually calls translate() with its keys. dict-staff's approvalType.*
@@ -274,7 +276,34 @@ async function subscriptionItems(outletId: string, lang: LangCode): Promise<Noti
       },
     ];
   }
+  // Pengingat perpanjangan H-5: tanggal habis + batas akhir kesempatan membayar (masa tenggang).
+  if (sub.status === "active" && inRenewalReminderWindow(sub.status, sub.currentPeriodEnd)) {
+    const d = renewalDates(sub.currentPeriodEnd, null);
+    if (!d) return [];
+    const locale = DATE_LOCALE[lang] ?? "id-ID";
+    return [
+      {
+        key: `subscription:${sub.id}:renewal:${d.periodEnd.slice(0, 10)}`,
+        type: "subscription_trial",
+        severity: d.daysLeft <= 1 ? "critical" : "warning",
+        title:
+          d.daysLeft <= 0
+            ? translate(lang, "notifications.subscriptionRenewal.titleToday", "Langganan berakhir hari ini")
+            : translate(lang, "notifications.subscriptionRenewal.title", "Langganan berakhir dalam {n} hari").replace("{n}", String(d.daysLeft)),
+        message: translate(lang, "notifications.subscriptionRenewal.message", "Masa aktif berakhir {end}. Batas akhir kesempatan membayar {grace}; setelah itu akses dikunci.")
+          .replace("{end}", formatTanggalWib(d.periodEnd, locale))
+          .replace("{grace}", formatTanggalWib(d.graceUntil, locale)),
+        link: "/dashboard/billing",
+        createdAt: new Date(Date.parse(d.periodEnd) - RENEWAL_REMINDER_DAYS * 86_400_000).toISOString(),
+        read: false,
+      },
+    ];
+  }
   if (sub.status === "grace" || sub.status === "suspended") {
+    const graceMsg =
+      sub.status === "grace" && sub.graceUntil
+        ? ` ${translate(lang, "notifications.subscriptionGrace.deadline", "Batas akhir kesempatan membayar {grace}.").replace("{grace}", formatTanggalWib(sub.graceUntil, DATE_LOCALE[lang] ?? "id-ID"))}`
+        : "";
     return [
       {
         key: `subscription:${sub.id}:${sub.status}`,
@@ -285,7 +314,7 @@ async function subscriptionItems(outletId: string, lang: LangCode): Promise<Noti
           sub.status === "grace" ? "notifications.subscriptionTrial.graceTitle" : "notifications.subscriptionTrial.suspendedTitle",
           sub.status === "grace" ? "Pembayaran langganan gagal" : "Langganan disuspend"
         ),
-        message: translate(lang, "notifications.subscriptionTrial.resolveMessage", "Segera selesaikan pembayaran di halaman Langganan."),
+        message: translate(lang, "notifications.subscriptionTrial.resolveMessage", "Segera selesaikan pembayaran di halaman Langganan.") + graceMsg,
         link: "/dashboard/billing",
         createdAt: sub.updatedAt,
         read: false,

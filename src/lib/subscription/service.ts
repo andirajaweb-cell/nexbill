@@ -28,6 +28,8 @@ import {
   ipaymuVaPermataGateway,
 } from "@/lib/payments/adapters/ipaymu";
 import { PaymentGateway, VaBankMethod } from "@/lib/payments/types";
+import { formatTanggalWib, inRenewalReminderWindow, renewalDates, renewalReminderTag } from "./renewal-reminder";
+import { renewalReminderEmail, sendEmail } from "@/lib/notifications/email";
 import { resolveBillingCurrencyForOutlet, convertIdrToCurrency } from "@/lib/market-risk/currency";
 import { getRates } from "@/lib/shipping/biteship";
 import { TRIAL_DAYS, SMART_PLUG_PROTOCOLS, ANDROID_TV_PROTOCOLS, TRIAL_REMINDER_DAYS, RENEWAL_GRACE_DAYS, RENEWAL_INVOICE_LEAD_DAYS } from "./config";
@@ -1836,6 +1838,61 @@ export async function sweepTrialReminders() {
     due.push({ sub, daysLeft, eventType });
   }
   return due;
+}
+
+/**
+ * Pengingat perpanjangan H-5 (RENEWAL_REMINDER_DAYS): langganan aktif yang periodenya habis dalam
+ * 0–5 hari dan belum diingatkan untuk periode ini (event renewal_reminder bertanda periode).
+ */
+export async function sweepRenewalReminders() {
+  const active = await db.select().from(subscriptions).where(eq(subscriptions.status, "active"));
+  const due: SubscriptionRow[] = [];
+  for (const sub of active) {
+    if (!sub.currentPeriodEnd || !inRenewalReminderWindow(sub.status, sub.currentPeriodEnd)) continue;
+    if (await renewalReminderAlreadySent(sub)) continue;
+    due.push(sub);
+  }
+  return due;
+}
+
+async function renewalReminderAlreadySent(sub: SubscriptionRow): Promise<boolean> {
+  if (!sub.currentPeriodEnd) return true;
+  const [already] = await db
+    .select({ id: subscriptionEvents.id })
+    .from(subscriptionEvents)
+    .where(
+      and(
+        eq(subscriptionEvents.subscriptionId, sub.id),
+        eq(subscriptionEvents.type, "renewal_reminder"),
+        sql`${subscriptionEvents.note} like ${`%${renewalReminderTag(sub.currentPeriodEnd)}%`}`
+      )
+    )
+    .limit(1);
+  return !!already;
+}
+
+/**
+ * Kirim email pengingat H-5 untuk satu langganan bila belum terkirim di periode ini. Dipanggil
+ * scheduler (semua outlet) dan saat outlet membuka dashboard (cadangan bila scheduler tidak
+ * berjalan). Event dicatat DULU supaya dua permintaan bersamaan tidak mengirim email ganda.
+ */
+export async function sendRenewalReminderIfDue(sub: SubscriptionRow, billingUrl: string): Promise<boolean> {
+  if (!sub.currentPeriodEnd || !inRenewalReminderWindow(sub.status, sub.currentPeriodEnd)) return false;
+  if (await renewalReminderAlreadySent(sub)) return false;
+  const dates = renewalDates(sub.currentPeriodEnd, null);
+  if (!dates) return false;
+  const { email, outletName } = await getOutletBillingContact(sub.outletId);
+  await logEvent(
+    sub.outletId,
+    sub.id,
+    "renewal_reminder",
+    `Pengingat H-${Math.max(0, dates.daysLeft)} ${renewalReminderTag(sub.currentPeriodEnd)} ke ${email ?? "(tidak ada email)"} — habis ${dates.periodEnd.slice(0, 10)}, batas tenggang ${dates.graceUntil.slice(0, 10)}`
+  );
+  if (email) {
+    const tpl = renewalReminderEmail(outletName, Math.max(0, dates.daysLeft), formatTanggalWib(dates.periodEnd), formatTanggalWib(dates.graceUntil), billingUrl);
+    await sendEmail({ to: email, subject: tpl.subject, html: tpl.html });
+  }
+  return true;
 }
 
 /** Active subscriptions nearing renewal with no unpaid renewal invoice yet for the upcoming period -> create one. Returns the created invoices for notification. */

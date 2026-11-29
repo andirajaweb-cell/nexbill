@@ -88,6 +88,21 @@ export function trialReminderEmail(outletName: string, daysLeft: number, billing
   };
 }
 
+/** Pengingat H-5 perpanjangan langganan: tanggal habis + batas akhir masa tenggang. */
+export function renewalReminderEmail(outletName: string, daysLeft: number, periodEnd: string, graceUntil: string, billingUrl: string) {
+  const when = daysLeft <= 0 ? "berakhir hari ini" : `berakhir dalam ${daysLeft} hari`;
+  return {
+    subject: `Langganan NEXBILL ${outletName} ${when} (${periodEnd})`,
+    html: wrapTemplate(
+      "Pengingat Perpanjangan Langganan",
+      `<p>Halo,</p>
+       <p>Langganan NEXBILL untuk outlet <strong>${outletName}</strong> ${when}, yaitu pada <strong>${periodEnd}</strong>.</p>
+       <p>Silakan lakukan pembayaran perpanjangan sebelum tanggal tersebut. Bila belum dibayar, outlet masih mendapat <strong>masa tenggang sampai ${graceUntil}</strong> — dashboard tetap bisa dipakai. Setelah batas itu lewat, akses NEXBILL dikunci sampai tagihan dilunasi. Data outlet tetap aman.</p>
+       <p><a href="${billingUrl}" style="background:#0891b2;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block">Bayar Perpanjangan</a></p>`
+    ),
+  };
+}
+
 export function trialExpiredPaymentInfoEmail(outletName: string, billingUrl: string) {
   return {
     subject: `Masa percobaan NEXBILL ${outletName} telah berakhir — informasi pembayaran`,

@@ -27,3 +27,9 @@ export const RENEWAL_GRACE_DAYS = 7;
 
 /** How many days before currentPeriodEnd the scheduler generates + sends the next renewal invoice. */
 export const RENEWAL_INVOICE_LEAD_DAYS = 7;
+
+/**
+ * Pengingat perpanjangan ke merchant/outlet: mulai H-5 sebelum currentPeriodEnd (email sekali per
+ * periode + pop-up harian + notifikasi lonceng), berisi tanggal habis dan batas akhir masa tenggang.
+ */
+export const RENEWAL_REMINDER_DAYS = 5;
