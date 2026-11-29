@@ -351,31 +351,36 @@ function PairingScreen({ onPaired, lang, onLang }: { onPaired: (token: string) =
     if (code.length === 6 && !busy) void submit(code);
   }, [code, busy, submit]);
 
-  // Dua kolom: kiri = judul, kolom isian kode, status, langkah; kanan = tombol angka & pilihan bahasa.
+  // SELALU dua kolom berdampingan (TV selalu mendatar): kiri = judul, kotak kode, status, langkah;
+  // kanan = tombol angka & bahasa. Dulu dua kolom baru aktif di lebar ≥1024 px, padahal WebView
+  // banyak TV melaporkan ±960 px — kolom angka turun ke bawah dan layar terbagi dua (harus
+  // digulir). Semua ukuran memakai rem dan dirancang muat di layar acuan 60×33,75 rem; useTvAutoFit
+  // menskalakan rem ke ukuran TV mana pun, jadi kotak kode & tombol angka tidak pernah melewati
+  // kotaknya. Tanpa varian md:/lg: supaya proporsinya sama di semua TV.
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#04060c] text-white">
       <Backdrop accent="#22d3ee" />
-      <div className="relative z-10 min-h-screen flex items-center justify-center p-8 md:p-12 nb-fade-in">
-        <div className="grid w-full max-w-7xl grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-10 items-center">
+      <div className="relative z-10 min-h-screen flex items-center justify-center px-8 py-6 nb-fade-in">
+        <div className="grid w-full max-w-[60rem] grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-8 items-center">
           {/* ---------------- kolom kiri: isian ---------------- */}
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-5">
             <Wordmark />
-            <div className="space-y-3">
-              <h1 className="text-5xl md:text-6xl font-black tracking-tight">{t("pair.title")}</h1>
-              <p className="text-neutral-300/80 text-xl md:text-2xl max-w-2xl leading-relaxed">{t("pair.lead")}</p>
+            <div className="space-y-2">
+              <h1 className="text-4xl font-black tracking-tight leading-tight">{t("pair.title")}</h1>
+              <p className="text-neutral-300/80 text-lg leading-snug">{t("pair.lead")}</p>
             </div>
 
             <div>
-              <div className="mb-3 text-sm tracking-[0.3em] text-neutral-400 uppercase">{t("pair.codeLabel")}</div>
-              <div className={`inline-flex gap-3 p-5 rounded-3xl ${GLASS}`}>
+              <div className="mb-2 text-xs tracking-[0.3em] text-neutral-400 uppercase">{t("pair.codeLabel")}</div>
+              <div className={`flex w-full max-w-[26rem] gap-2 p-3 rounded-3xl ${GLASS}`}>
                 {Array.from({ length: 6 }, (_, i) => {
                   const active = code.length === i && !busy;
                   const filled = !!code[i];
                   return (
                     <div
                       key={i}
-                      className={`w-14 h-20 md:w-20 md:h-28 rounded-2xl flex items-center justify-center text-4xl md:text-6xl font-bold tabular-nums transition-all duration-300 ${
-                        active ? "border-2 border-cyan-300 bg-cyan-300/10 shadow-[0_0_40px_rgba(34,211,238,0.45)] scale-105" : filled ? "border border-white/25 bg-white/[0.07]" : "border border-white/10 bg-black/30"
+                      className={`flex-1 min-w-0 h-[4.75rem] rounded-xl flex items-center justify-center text-4xl font-bold tabular-nums leading-none transition-colors duration-300 ${
+                        active ? "border-2 border-cyan-300 bg-cyan-300/10 shadow-[0_0_24px_rgba(34,211,238,0.45)]" : filled ? "border border-white/25 bg-white/[0.07]" : "border border-white/10 bg-black/30"
                       }`}
                     >
                       {code[i] ?? ""}
@@ -383,32 +388,32 @@ function PairingScreen({ onPaired, lang, onLang }: { onPaired: (token: string) =
                   );
                 })}
               </div>
-              <div className="mt-4 min-h-8">
-                {busy && <div className="text-cyan-300 text-2xl animate-pulse">{t("pair.connecting")}</div>}
-                {error && !busy && <div className="text-rose-300 text-xl md:text-2xl max-w-2xl">{error}</div>}
+              <div className="mt-2 min-h-7">
+                {busy && <div className="text-cyan-300 text-xl animate-pulse">{t("pair.connecting")}</div>}
+                {error && !busy && <div className="text-rose-300 text-lg leading-snug">{error}</div>}
               </div>
             </div>
 
-            <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 text-left">
+            <ol className="grid grid-cols-3 gap-2 text-left">
               {[
                 ["1", t("pair.s1t"), t("pair.s1")],
                 ["2", t("pair.s2t"), t("pair.s2")],
                 ["3", t("pair.s3t"), t("pair.s3")],
               ].map(([n, title, body]) => (
-                <li key={n} className={`rounded-2xl p-4 ${GLASS}`}>
-                  <div className="flex items-center gap-3">
-                    <span className="h-8 w-8 rounded-full bg-cyan-300/15 text-cyan-200 flex items-center justify-center font-bold">{n}</span>
-                    <span className="text-base font-semibold">{title}</span>
+                <li key={n} className={`min-w-0 rounded-2xl p-3 ${GLASS}`}>
+                  <div className="flex items-center gap-2">
+                    <span className="h-6 w-6 shrink-0 rounded-full bg-cyan-300/15 text-cyan-200 flex items-center justify-center text-sm font-bold">{n}</span>
+                    <span className="text-sm font-semibold leading-tight">{title}</span>
                   </div>
-                  <p className="mt-2 text-neutral-400 text-sm leading-relaxed">{body}</p>
+                  <p className="mt-1.5 text-neutral-400 text-xs leading-snug">{body}</p>
                 </li>
               ))}
             </ol>
           </div>
 
           {/* ---------------- kolom kanan: tombol angka & bahasa ---------------- */}
-          <div className={`rounded-[2rem] p-6 md:p-8 flex flex-col items-center gap-5 ${GLASS}`}>
-            <div className="grid grid-cols-3 gap-3">
+          <div className={`min-w-0 rounded-[2rem] p-5 flex flex-col items-center gap-3 ${GLASS}`}>
+            <div className="grid w-full max-w-[17rem] grid-cols-3 gap-2.5">
               {["1", "2", "3", "4", "5", "6", "7", "8", "9", "hapus", "0", "ok"].map((key) => (
                 <button
                   key={key}
@@ -420,7 +425,7 @@ function PairingScreen({ onPaired, lang, onLang }: { onPaired: (token: string) =
                     else if (key === "ok") void submit(code);
                     else setCode((p) => (p.length >= 6 ? p : p + key));
                   }}
-                  className={`w-24 h-20 md:w-28 md:h-24 rounded-2xl border text-3xl font-semibold transition focus:outline-none focus:border-cyan-300 focus:bg-cyan-300/15 focus:shadow-[0_0_30px_rgba(34,211,238,0.35)] disabled:opacity-40 ${
+                  className={`h-14 w-full rounded-2xl border text-3xl font-semibold leading-none transition-colors focus:outline-none focus:border-cyan-300 focus:bg-cyan-300/15 focus:shadow-[0_0_20px_rgba(34,211,238,0.35)] disabled:opacity-40 ${
                     key === "ok" ? "bg-cyan-400/15 border-cyan-300/40 text-cyan-100" : "bg-white/[0.05] border-white/10 hover:bg-white/10"
                   }`}
                 >
@@ -428,15 +433,15 @@ function PairingScreen({ onPaired, lang, onLang }: { onPaired: (token: string) =
                 </button>
               ))}
             </div>
-            <p className="text-neutral-400 text-base text-center max-w-sm leading-relaxed">{t("pair.keypadHint")}</p>
-            <div className="w-full border-t border-white/10 pt-4">
+            <p className="text-neutral-400 text-sm text-center leading-snug">{t("pair.keypadHint")}</p>
+            <div className="w-full border-t border-white/10 pt-3">
               <div className="mb-2 text-center text-xs tracking-[0.3em] text-neutral-500 uppercase">{t("pair.language")}</div>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="flex flex-wrap justify-center gap-1.5">
                 {TV_LANGS.map((l) => (
                   <button
                     key={l}
                     onClick={() => onLang(l)}
-                    className={`rounded-full border px-3.5 py-1.5 text-base transition focus:outline-none focus:border-cyan-300 focus:bg-cyan-300/15 ${l === lang ? "border-cyan-300/60 bg-cyan-400/15 text-cyan-100" : "border-white/10 text-neutral-300 hover:bg-white/10"}`}
+                    className={`rounded-full border px-3 py-1 text-sm transition focus:outline-none focus:border-cyan-300 focus:bg-cyan-300/15 ${l === lang ? "border-cyan-300/60 bg-cyan-400/15 text-cyan-100" : "border-white/10 text-neutral-300 hover:bg-white/10"}`}
                   >
                     {TV_LANG_NAMES[l]}
                   </button>
