@@ -15,6 +15,8 @@ import { resolveSendToKitchen } from "@/lib/kitchen/routing";
 import "@/lib/i18n/dict-inventory";
 import "@/lib/i18n/dict-inventory-draft";
 import "@/lib/i18n/dict-inventory-opname";
+import "@/lib/i18n/dict-inventory-export";
+import { Download } from "lucide-react";
 import { isStockTracked } from "@/lib/inventory/stock-tracking-rules";
 import { recipeUnitCost } from "@/lib/inventory/recipe-cost-rules";
 import "@/lib/i18n/dict-accounting";
@@ -591,6 +593,7 @@ function ProductTab({ outletId }: { outletId: string }) {
             }}
           />
           )}
+          <OpnameExportMenu />
           {canDelete && (
             <Button variant={countMode ? "primary" : "secondary"} className="text-xs whitespace-nowrap" onClick={() => setCountMode((v) => !v)}>
               {countMode ? t("inventory.count.exit", "Keluar Mode Hitung") : t("inventory.count.enter", "Mode Hitung Stok")}
@@ -2232,6 +2235,45 @@ function PurchaseOrderTab({ outletId }: { outletId: string }) {
           </Card>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Download Lembar Stock Opname (Excel) — untuk SEMUA pengguna yang membuka Inventory (tidak dikunci
+ * izin, hanya membaca daftar produk; lihat api/products/export-opname). Dua pilihan: dengan stok
+ * sistem (selisih terhitung otomatis di Excel) atau hitung buta.
+ */
+function OpnameExportMenu() {
+  const { t, lang } = useDashboardLang();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+  const href = (blind: boolean) => `/api/products/export-opname?lang=${lang}${blind ? "&blind=1" : ""}`;
+  return (
+    <div ref={ref} className="relative">
+      <Button variant="secondary" className="text-xs whitespace-nowrap" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        <Download size={14} className="inline -mt-0.5 mr-1" />
+        {t("invExport.button", "Download Lembar Stock Opname")}
+      </Button>
+      {open && (
+        <div className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-neutral-700 bg-neutral-900 p-2 shadow-xl">
+          <p className="px-2 pb-2 text-[11px] text-neutral-500">{t("invExport.help", "Daftar semua produk yang stoknya dilacak untuk dihitung fisik. Bisa diunduh semua pengguna.")}</p>
+          <a href={href(false)} download onClick={() => setOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-neutral-200 hover:bg-white/10">
+            {t("invExport.withSystem", "Excel — dengan stok sistem")}
+          </a>
+          <a href={href(true)} download onClick={() => setOpen(false)} className="block rounded-lg px-2 py-2 text-xs text-neutral-200 hover:bg-white/10">
+            {t("invExport.blind", "Excel — hitung buta (tanpa stok sistem)")}
+          </a>
+        </div>
+      )}
     </div>
   );
 }
