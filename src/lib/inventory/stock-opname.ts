@@ -9,6 +9,7 @@ import { lockEntity, postJournal, voidJournal, type JournalSourceType } from "@/
 import { isPeriodLocked } from "@/lib/accounting/periods";
 import { isStockTracked } from "./stock-tracking-rules";
 import { logAudit } from "@/lib/audit/log";
+import { opnameDateFromCountDate } from "./opname-date";
 
 // PARALLEL_CHUNK_SIZE used to live here, bounding how many stock updates ran per Promise.all
 // batch. completeStockOpname now applies them sequentially inside a single transaction instead —
@@ -20,7 +21,10 @@ export interface CreateStockOpnameInput {
   warehouseId?: string;
   staffUserId?: string;
   items: { productId: string; actualQty: number }[];
+  /** Tanggal hitung fisik (YYYY-MM-DD, zona outlet). Kosong = sekarang. */
+  countDate?: string | null;
 }
+
 
 /** Snapshot current system stock vs. counted actual stock — differences are applied when the opname is completed. */
 export async function createStockOpname(input: CreateStockOpnameInput) {
@@ -51,7 +55,7 @@ export async function createStockOpname(input: CreateStockOpnameInput) {
   // meninggalkan draf kosong di Riwayat Stock Opname.
   const [opname] = await db
     .insert(stockOpnames)
-    .values({ outletId: input.outletId, warehouseId: input.warehouseId, staffUserId: input.staffUserId, status: "draft" })
+    .values({ outletId: input.outletId, warehouseId: input.warehouseId, staffUserId: input.staffUserId, status: "draft", opnameDate: opnameDateFromCountDate(input.countDate) })
     .returning();
 
   const rows = input.items.map((item) => {

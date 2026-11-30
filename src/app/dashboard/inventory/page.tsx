@@ -227,6 +227,9 @@ function ProductTab({ outletId }: { outletId: string }) {
   // terpisah dihapus. Kotak kosong = tidak ikut dihitung; "Simpan & Terapkan" membuat opname dan
   // langsung menerapkannya (satu langkah, tidak ada draf basi).
   const [countMode, setCountMode] = useState(false);
+  // Tanggal hitung fisik (zona outlet) — default hari ini; dicatat di riwayat stock opname.
+  const [todayYmd] = useState(() => outletDateYmd(new Date()));
+  const [countDate, setCountDate] = useState(todayYmd);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const countsRef = useRef<Record<string, number>>({});
   countsRef.current = counts;
@@ -270,13 +273,13 @@ function ProductTab({ outletId }: { outletId: string }) {
     const items = Object.entries(counts).map(([productId, actualQty]) => ({ productId, actualQty }));
     if (items.length === 0) return showAlert(t("inventory.count.nothing", "Belum ada produk yang dihitung. Isi kolom Fisik atau scan barang."));
     const ok = await showConfirm(
-      t("inventory.count.confirm", "Terapkan hasil hitung {n} produk? Stok sistem disamakan dengan hitungan fisik; selisihnya dicatat sebagai Koreksi Persediaan (tidak masuk Laba Rugi).").replace("{n}", String(items.length)),
+      `${t("inventory.count.confirm", "Terapkan hasil hitung {n} produk? Stok sistem disamakan dengan hitungan fisik; selisihnya dicatat sebagai Koreksi Persediaan (tidak masuk Laba Rugi).").replace("{n}", String(items.length))}\n\n${t("inventory.count.confirmMeta", "Tanggal hitung: {date} · Dicatat oleh: {name}").replace("{date}", countDate).replace("{name}", user?.name ?? "-")}`,
       { confirmLabel: t("inventory.count.apply", "Simpan & Terapkan") }
     );
     if (!ok) return;
     setApplying(true);
     try {
-      const res = await fetch("/api/stock-opnames", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, apply: true }) });
+      const res = await fetch("/api/stock-opnames", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, apply: true, countDate }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return showAlert(data.error ?? res.statusText);
       showAlert(t("inventory.opname.completeMsg", "Selesai. {n} item disesuaikan.").replace("{n}", String(data.itemsApplied ?? 0)));
@@ -636,6 +639,22 @@ function ProductTab({ outletId }: { outletId: string }) {
         {countMode && (
           <div className="mb-3 rounded-lg border border-cyan-500/30 bg-cyan-500/5 p-3 text-xs text-neutral-300 space-y-2">
             <p>{t("inventory.count.help", "Isi jumlah barang yang benar-benar ada di kolom Fisik (atau scan barang satu per satu). Kosongkan produk yang tidak dihitung. Saat diterapkan, stok sistem disamakan dengan hitungan; selisihnya dicatat sebagai Koreksi Persediaan — tidak masuk Laba Rugi. Produk tidak dilacak dilewati.")}</p>
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="space-y-1">
+                <span className="block text-[11px] text-neutral-400">{t("inventory.count.dateLabel", "Tanggal hitung")}</span>
+                <input
+                  type="date"
+                  value={countDate}
+                  max={todayYmd}
+                  onChange={(e) => setCountDate(e.target.value)}
+                  className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs text-neutral-100"
+                />
+              </label>
+              <div className="space-y-1">
+                <span className="block text-[11px] text-neutral-400">{t("inventory.count.byLabel", "Dicatat oleh")}</span>
+                <span className="inline-block rounded-lg bg-neutral-800/60 border border-neutral-700 px-2 py-1 text-xs text-neutral-100">{user?.name ?? "-"}</span>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-3">
               <span>{t("inventory.count.summary", "{n} produk dihitung").replace("{n}", String(countSummary.total))}</span>
               {countSummary.more > 0 && <span className="text-emerald-400">{t("inventory.opname.overCount", "{n} selisih lebih").replace("{n}", String(countSummary.more))}</span>}
@@ -2438,7 +2457,8 @@ function StockOpnameHistory({ productName, onChanged }: { productName: (id: stri
               <div key={o.id} className="rounded-lg border border-neutral-800 p-3">
                 <div className="flex items-center justify-between gap-2">
                   <button className="text-left flex-1" onClick={() => setExpandedId(expanded ? null : o.id)}>
-                    <div className="text-sm">{t("inventory.opname.headerLine", "Opname {date} — {n} item").replace("{date}", new Date(o.opnameDate).toLocaleString("id-ID")).replace("{n}", String(items.length))}</div>
+                    <div className="text-sm">{t("inventory.opname.headerLine", "Opname {date} — {n} item").replace("{date}", new Date(o.opnameDate).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })).replace("{n}", String(items.length))}</div>
+                    <div className="text-[11px] text-neutral-500">{t("inventory.opname.byLine", "Dicatat oleh {name}").replace("{name}", o.staffName ?? "-")}</div>
                     <div className="text-xs text-neutral-500 mt-0.5">
                       {over.length > 0 && <span className="text-emerald-400">{t("inventory.opname.overCount", "{n} selisih lebih").replace("{n}", String(over.length))}</span>}
                       {over.length > 0 && under.length > 0 && " · "}
