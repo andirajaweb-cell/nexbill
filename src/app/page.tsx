@@ -249,6 +249,7 @@ function LandingPageInner() {
       return;
     }
 
+    const isPhone = window.matchMedia("(max-width: 767px)").matches;
     let lenis: Lenis | undefined;
     let rafCallback: ((time: number) => void) | undefined;
     const effectCleanups: Array<() => void> = [];
@@ -260,286 +261,296 @@ function LandingPageInner() {
       gsap.ticker.add(rafCallback);
       gsap.ticker.lagSmoothing(0);
 
-      // Minimal hero entrance: wordmark, video frame, corner copy and the grow-video card fading
-      // in on first paint.
-      gsap.timeline({ delay: 0.1, defaults: { ease: "power3.out" } })
-        .fromTo(".hero-wordmark", { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.9 })
-        .fromTo(".hero-scroll-video-frame", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.7 }, "-=0.5")
-        .fromTo(".hero-corner-copy", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6 }, "-=0.4")
-        .fromTo(".hero-grow-video-frame", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6 }, "-=0.4");
+      // HP (≤767px): hero stik PS5 + video demo TIDAK dipakai — halaman langsung dibuka dengan
+      // section "Rental PS makin ramai…" (.intro-section). Hero disembunyikan lewat CSS
+      // (landing.css, @media max-width 767px); di sini animasi hero, 85 frame 4K stik, dan video
+      // dilewati sama sekali (hemat kuota & baterai HP), lalu nav & isi section 2 langsung tampil.
+      if (isPhone) {
+        gsap.set(".hero-mono-sticky", { display: "none" });
+        gsap.set([".intro-copy", ".intro-media"], { autoAlpha: 1, y: 0 });
+        gsap.set("nav", { autoAlpha: 1 });
+      } else {
+        // Minimal hero entrance: wordmark, video frame, corner copy and the grow-video card fading
+        // in on first paint.
+        gsap.timeline({ delay: 0.1, defaults: { ease: "power3.out" } })
+          .fromTo(".hero-wordmark", { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: 0.9 })
+          .fromTo(".hero-scroll-video-frame", { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0, duration: 0.7 }, "-=0.5")
+          .fromTo(".hero-corner-copy", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6 }, "-=0.4")
+          .fromTo(".hero-grow-video-frame", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.6 }, "-=0.4");
 
-      // Nav starts hidden (it would otherwise sit, sticky, right over the minimal hero) and fades
-      // in almost immediately — ~33px of scroll, roughly "frame 5" of the spin sequence — rather
-      // than waiting for the whole hero to pass, matching brikken.co's own hero where the nav
-      // appears within the first few pixels of scroll. Reverses on scroll back above that point.
-      gsap.set("nav", { autoAlpha: 0 });
-      ScrollTrigger.create({
-        trigger: ".hero",
-        start: "top top",
-        end: "+=33",
-        onLeave: () => gsap.to("nav", { autoAlpha: 1, duration: 0.4 }),
-        onEnterBack: () => gsap.to("nav", { autoAlpha: 0, duration: 0.3 }),
-      });
+        // Nav starts hidden (it would otherwise sit, sticky, right over the minimal hero) and fades
+        // in almost immediately — ~33px of scroll, roughly "frame 5" of the spin sequence — rather
+        // than waiting for the whole hero to pass, matching brikken.co's own hero where the nav
+        // appears within the first few pixels of scroll. Reverses on scroll back above that point.
+        gsap.set("nav", { autoAlpha: 0 });
+        ScrollTrigger.create({
+          trigger: ".hero",
+          start: "top top",
+          end: "+=33",
+          onLeave: () => gsap.to("nav", { autoAlpha: 1, duration: 0.4 }),
+          onEnterBack: () => gsap.to("nav", { autoAlpha: 0, duration: 0.3 }),
+        });
 
-      // Hero "spin frame" sequence (the PS-stick spin): 85 preloaded JPGs drawn onto a canvas,
-      // advancing across the hero's whole pinned scroll range (100vh + ~500px, see landing.css)
-      // — the same 360°-product-shot technique agency sites use, and steadier than seeking a
-      // compressed <video>. It's hidden behind the grow-video once that covers the screen (see
-      // below), so it's only actually visible during the first chunk of the scroll. Scroll down
-      // slowly to see it — a static screenshot always looks like a still frame.
-      const canvas = heroCanvasRef.current;
-      if (canvas) {
-        const ctx = canvas.getContext("2d");
-        const images: HTMLImageElement[] = [];
-        let currentFrame = 0;
+        // Hero "spin frame" sequence (the PS-stick spin): 85 preloaded JPGs drawn onto a canvas,
+        // advancing across the hero's whole pinned scroll range (100vh + ~500px, see landing.css)
+        // — the same 360°-product-shot technique agency sites use, and steadier than seeking a
+        // compressed <video>. It's hidden behind the grow-video once that covers the screen (see
+        // below), so it's only actually visible during the first chunk of the scroll. Scroll down
+        // slowly to see it — a static screenshot always looks like a still frame.
+        const canvas = heroCanvasRef.current;
+        if (canvas) {
+          const ctx = canvas.getContext("2d");
+          const images: HTMLImageElement[] = [];
+          let currentFrame = 0;
 
-        const drawFrame = (index: number) => {
-          const img = images[index];
-          if (!ctx || !img || !img.complete || img.naturalWidth === 0) return;
-          const dpr = Math.min(window.devicePixelRatio || 1, 2);
-          const displayW = canvas.clientWidth;
-          const displayH = canvas.clientHeight;
-          if (!displayW || !displayH) return;
-          if (canvas.width !== displayW * dpr || canvas.height !== displayH * dpr) {
-            canvas.width = displayW * dpr;
-            canvas.height = displayH * dpr;
-          }
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          ctx.clearRect(0, 0, displayW, displayH);
-          // Layar potret (HP): "cover" pada frame 16:9 memperbesar stik sampai ~3x lebar layar dan
-          // terpotong ("gambar terlalu besar"). Di layar potret, frame diskalakan dari LEBAR (stik
-          // ±85% lebar layar), diletakkan sedikit di atas tengah, dan sisa atas/bawah diisi warna
-          // latar frame itu sendiri (atas gelap, bawah biru) dengan tepi gambar dilebur gradien,
-          // jadi tidak terlihat sambungan kotak.
-          const portrait = displayW / displayH < 0.9;
-          if (!portrait) {
-            const scale = Math.max(displayW / SPIN_FRAME_W, displayH / SPIN_FRAME_H);
+          const drawFrame = (index: number) => {
+            const img = images[index];
+            if (!ctx || !img || !img.complete || img.naturalWidth === 0) return;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const displayW = canvas.clientWidth;
+            const displayH = canvas.clientHeight;
+            if (!displayW || !displayH) return;
+            if (canvas.width !== displayW * dpr || canvas.height !== displayH * dpr) {
+              canvas.width = displayW * dpr;
+              canvas.height = displayH * dpr;
+            }
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.clearRect(0, 0, displayW, displayH);
+            // Layar potret (HP): "cover" pada frame 16:9 memperbesar stik sampai ~3x lebar layar dan
+            // terpotong ("gambar terlalu besar"). Di layar potret, frame diskalakan dari LEBAR (stik
+            // ±85% lebar layar), diletakkan sedikit di atas tengah, dan sisa atas/bawah diisi warna
+            // latar frame itu sendiri (atas gelap, bawah biru) dengan tepi gambar dilebur gradien,
+            // jadi tidak terlihat sambungan kotak.
+            const portrait = displayW / displayH < 0.9;
+            if (!portrait) {
+              const scale = Math.max(displayW / SPIN_FRAME_W, displayH / SPIN_FRAME_H);
+              const drawW = SPIN_FRAME_W * scale;
+              const drawH = SPIN_FRAME_H * scale;
+              ctx.drawImage(img, (displayW - drawW) / 2, (displayH - drawH) / 2, drawW, drawH);
+              return;
+            }
+            const scale = (displayW / SPIN_FRAME_W) * 1.6;
             const drawW = SPIN_FRAME_W * scale;
             const drawH = SPIN_FRAME_H * scale;
-            ctx.drawImage(img, (displayW - drawW) / 2, (displayH - drawH) / 2, drawW, drawH);
-            return;
-          }
-          const scale = (displayW / SPIN_FRAME_W) * 1.6;
-          const drawW = SPIN_FRAME_W * scale;
-          const drawH = SPIN_FRAME_H * scale;
-          const x = (displayW - drawW) / 2;
-          const y = Math.max(0, displayH * 0.46 - drawH / 2);
-          const TOP = "rgb(5,10,19)";
-          const BOTTOM = "rgb(30,45,63)";
-          ctx.fillStyle = TOP;
-          ctx.fillRect(0, 0, displayW, y + drawH / 2);
-          ctx.fillStyle = BOTTOM;
-          ctx.fillRect(0, y + drawH / 2, displayW, displayH - (y + drawH / 2));
-          ctx.drawImage(img, x, y, drawW, drawH);
-          const fade = drawH * 0.18;
-          const gTop = ctx.createLinearGradient(0, y, 0, y + fade);
-          gTop.addColorStop(0, TOP);
-          gTop.addColorStop(1, "rgba(5,10,19,0)");
-          ctx.fillStyle = gTop;
-          ctx.fillRect(0, y, displayW, fade);
-          const gBot = ctx.createLinearGradient(0, y + drawH - fade, 0, y + drawH);
-          gBot.addColorStop(0, "rgba(30,45,63,0)");
-          gBot.addColorStop(1, BOTTOM);
-          ctx.fillStyle = gBot;
-          ctx.fillRect(0, y + drawH - fade, displayW, fade + 1);
-        };
+            const x = (displayW - drawW) / 2;
+            const y = Math.max(0, displayH * 0.46 - drawH / 2);
+            const TOP = "rgb(5,10,19)";
+            const BOTTOM = "rgb(30,45,63)";
+            ctx.fillStyle = TOP;
+            ctx.fillRect(0, 0, displayW, y + drawH / 2);
+            ctx.fillStyle = BOTTOM;
+            ctx.fillRect(0, y + drawH / 2, displayW, displayH - (y + drawH / 2));
+            ctx.drawImage(img, x, y, drawW, drawH);
+            const fade = drawH * 0.18;
+            const gTop = ctx.createLinearGradient(0, y, 0, y + fade);
+            gTop.addColorStop(0, TOP);
+            gTop.addColorStop(1, "rgba(5,10,19,0)");
+            ctx.fillStyle = gTop;
+            ctx.fillRect(0, y, displayW, fade);
+            const gBot = ctx.createLinearGradient(0, y + drawH - fade, 0, y + drawH);
+            gBot.addColorStop(0, "rgba(30,45,63,0)");
+            gBot.addColorStop(1, BOTTOM);
+            ctx.fillStyle = gBot;
+            ctx.fillRect(0, y + drawH - fade, displayW, fade + 1);
+          };
 
-        let loadedCount = 0;
-        const onFrameLoaded = () => {
-          loadedCount += 1;
-          if (loadedCount === SPIN_FRAME_COUNT) ScrollTrigger.refresh();
-        };
+          let loadedCount = 0;
+          const onFrameLoaded = () => {
+            loadedCount += 1;
+            if (loadedCount === SPIN_FRAME_COUNT) ScrollTrigger.refresh();
+          };
 
-        // Perf fix ("opening lambat" report): this used to fire all 85 full-4K JPGs (~14MB total)
-        // as simultaneous requests the instant the page mounted, saturating bandwidth against
-        // fonts/hero video/first paint on every load. Frame 0 is the only one visible before any
-        // scrolling happens, so it still loads eagerly at normal priority; frames 1-84 are only
-        // needed once the user actually scrolls into the hero's pinned range, so they're deferred
-        // to the browser's idle time and marked low-priority — same end state (all 85 cached,
-        // ScrollTrigger.refresh() once the last one lands), just no longer competing with what the
-        // very first paint actually needs.
-        let cancelled = false;
-        effectCleanups.push(() => { cancelled = true; });
+          // Perf fix ("opening lambat" report): this used to fire all 85 full-4K JPGs (~14MB total)
+          // as simultaneous requests the instant the page mounted, saturating bandwidth against
+          // fonts/hero video/first paint on every load. Frame 0 is the only one visible before any
+          // scrolling happens, so it still loads eagerly at normal priority; frames 1-84 are only
+          // needed once the user actually scrolls into the hero's pinned range, so they're deferred
+          // to the browser's idle time and marked low-priority — same end state (all 85 cached,
+          // ScrollTrigger.refresh() once the last one lands), just no longer competing with what the
+          // very first paint actually needs.
+          let cancelled = false;
+          effectCleanups.push(() => { cancelled = true; });
 
-        const frame0 = new Image();
-        frame0.src = spinFrameSrc(0);
-        frame0.onload = () => { drawFrame(0); onFrameLoaded(); };
-        frame0.onerror = onFrameLoaded;
-        images[0] = frame0;
+          const frame0 = new Image();
+          frame0.src = spinFrameSrc(0);
+          frame0.onload = () => { drawFrame(0); onFrameLoaded(); };
+          frame0.onerror = onFrameLoaded;
+          images[0] = frame0;
 
-        const loadRest = () => {
-          if (cancelled) return;
-          for (let i = 1; i < SPIN_FRAME_COUNT; i++) {
-            const img = new Image();
-            if ("fetchPriority" in img) (img as HTMLImageElement & { fetchPriority: string }).fetchPriority = "low";
-            img.src = spinFrameSrc(i);
-            img.onload = onFrameLoaded;
-            img.onerror = onFrameLoaded;
-            images[i] = img;
-          }
-        };
-        const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
-        const cic = window.cancelIdleCallback ?? window.clearTimeout;
-        const idleHandle = ric(loadRest);
-        effectCleanups.push(() => cic(idleHandle as never));
+          const loadRest = () => {
+            if (cancelled) return;
+            for (let i = 1; i < SPIN_FRAME_COUNT; i++) {
+              const img = new Image();
+              if ("fetchPriority" in img) (img as HTMLImageElement & { fetchPriority: string }).fetchPriority = "low";
+              img.src = spinFrameSrc(i);
+              img.onload = onFrameLoaded;
+              img.onerror = onFrameLoaded;
+              images[i] = img;
+            }
+          };
+          const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+          const cic = window.cancelIdleCallback ?? window.clearTimeout;
+          const idleHandle = ric(loadRest);
+          effectCleanups.push(() => cic(idleHandle as never));
 
+          ScrollTrigger.create({
+            trigger: ".hero",
+            start: "top top",
+            end: `+=${HERO_SCROLL_PX}`,
+            scrub: true,
+            onUpdate: (self) => {
+              currentFrame = Math.min(SPIN_FRAME_COUNT - 1, Math.round(self.progress * (SPIN_FRAME_COUNT - 1)));
+              drawFrame(currentFrame);
+            },
+          });
+
+          const handleCanvasResize = () => drawFrame(currentFrame);
+          window.addEventListener("resize", handleCanvasResize);
+          effectCleanups.push(() => window.removeEventListener("resize", handleCanvasResize));
+        }
+
+        // .hero-mono-sticky is position:fixed (see landing.css) rather than position:sticky. A
+        // sticky element always costs its OWN full height (100vh here) worth of extra scroll to
+        // physically leave view once it unpins — that's inherent to how sticky works, no amount of
+        // tuning the parent's height avoids it. That 100vh of scrolling past a frozen last-frame
+        // background before .intro-section ever appeared was exactly the "section 2 terlalu jauh"
+        // gap being reported. Fixed positioning has no such cost: the element doesn't occupy
+        // document flow at all, so hiding it the instant .hero's scroll range ends means
+        // .intro-section — which sits immediately after .hero in the DOM — is right there to
+        // reveal with no extra scroll required. display:none (not just opacity) is used so it's
+        // unambiguously out of the way, not just invisible. Restored on scroll back up so re-
+        // entering the hero range still shows the sequence. (display:"flex" here matches
+        // .hero-mono-sticky's own authored `display: flex` in landing.css — restoring plain
+        // "block" would silently break its centering.)
         ScrollTrigger.create({
           trigger: ".hero",
           start: "top top",
           end: `+=${HERO_SCROLL_PX}`,
-          scrub: true,
-          onUpdate: (self) => {
-            currentFrame = Math.min(SPIN_FRAME_COUNT - 1, Math.round(self.progress * (SPIN_FRAME_COUNT - 1)));
-            drawFrame(currentFrame);
-          },
+          onLeave: () => gsap.set(".hero-mono-sticky", { display: "none" }),
+          onEnterBack: () => gsap.set(".hero-mono-sticky", { display: "flex" }),
         });
 
-        const handleCanvasResize = () => drawFrame(currentFrame);
-        window.addEventListener("resize", handleCanvasResize);
-        effectCleanups.push(() => window.removeEventListener("resize", handleCanvasResize));
-      }
-
-      // .hero-mono-sticky is position:fixed (see landing.css) rather than position:sticky. A
-      // sticky element always costs its OWN full height (100vh here) worth of extra scroll to
-      // physically leave view once it unpins — that's inherent to how sticky works, no amount of
-      // tuning the parent's height avoids it. That 100vh of scrolling past a frozen last-frame
-      // background before .intro-section ever appeared was exactly the "section 2 terlalu jauh"
-      // gap being reported. Fixed positioning has no such cost: the element doesn't occupy
-      // document flow at all, so hiding it the instant .hero's scroll range ends means
-      // .intro-section — which sits immediately after .hero in the DOM — is right there to
-      // reveal with no extra scroll required. display:none (not just opacity) is used so it's
-      // unambiguously out of the way, not just invisible. Restored on scroll back up so re-
-      // entering the hero range still shows the sequence. (display:"flex" here matches
-      // .hero-mono-sticky's own authored `display: flex` in landing.css — restoring plain
-      // "block" would silently break its centering.)
-      ScrollTrigger.create({
-        trigger: ".hero",
-        start: "top top",
-        end: `+=${HERO_SCROLL_PX}`,
-        onLeave: () => gsap.set(".hero-mono-sticky", { display: "none" }),
-        onEnterBack: () => gsap.set(".hero-mono-sticky", { display: "flex" }),
-      });
-
-      // "Rental PS" demo video: starts as a small card bottom-right of the hero, then — like
-      // brikken.co's own hero media panel — the wordmark/corner copy fade away first, and the
-      // card grows to true 100vw × 100vh (border, radius and shadow animating out to zero right
-      // along with it, not just left at their small-card values) exactly by the time the hero's
-      // scroll range ends, handing off cleanly into .intro-section.
-      //
-      // The "small" starting box is read from getComputedStyle (the authored 340×191/40/40 —
-      // or 130×73/20/20 under the mobile media query), NOT getBoundingClientRect(). A rect is
-      // measured relative to the current scroll position, and this element sits inside a
-      // position:sticky container — if this effect happened to run while the page was already
-      // scrolled (e.g. a dev-server hot reload preserving scroll position), the rect would
-      // capture the WRONG box as "small" and every frame of the scrub would come out wrong for
-      // the rest of the session (the exact "stuck partway, never reaches full-screen" bug seen
-      // during testing). Computed style values are scroll-position-independent.
-      const growFrame = heroGrowVideoFrameRef.current;
-      if (growFrame) {
-        const cs = window.getComputedStyle(growFrame);
-        const small = {
-          w: parseFloat(cs.width) || 340,
-          h: parseFloat(cs.height) || 191,
-          right: parseFloat(cs.right) || 40,
-          bottom: parseFloat(cs.bottom) || 40,
-          radius: parseFloat(cs.borderTopLeftRadius) || 16,
-          borderWidth: parseFloat(cs.borderTopWidth) || 1,
-        };
-        ScrollTrigger.create({
-          trigger: ".hero",
-          start: "top top",
-          end: `+=${HERO_SCROLL_PX}`,
-          scrub: true,
-          // Belt-and-suspenders on top of the autoAlpha fade below: growFrame is position:fixed,
-          // so it sits in the viewport independent of document scroll — its opacity fade should
-          // be enough on its own, but since it's fixed, any edge case that leaves it at even a
-          // hair of opacity (or just blocks clicks despite being invisible) reads as hero content
-          // "covering" section 2, which is worse than a plain fade glitch elsewhere on the page.
-          // display:none is unambiguous: once you've scrolled past the hero entirely, the element
-          // is out of the render tree, not just faded — no ambiguity possible. Restored on scroll
-          // back up so the fade-in animation still has something to animate.
-          onLeave: () => {
-            gsap.set(growFrame, { display: "none" });
-            // Single source of truth for revealing section 2's headline/CTA/badges (see the
-            // gsap.set(...autoAlpha:0...) above where they start hidden) — this onLeave fires
-            // exactly once, exactly when the hero's scroll range is fully exited, same trigger
-            // that hides growFrame itself. A short animated fade (not an instant gsap.set) still
-            // gives a soft handoff feel without a second, independently-scrubbed tween that could
-            // race with this one.
-            gsap.to([".intro-copy", ".intro-media"], { autoAlpha: 1, y: 0, duration: 0.5, ease: "power2.out" });
-          },
-          onEnterBack: () => {
-            gsap.set(growFrame, { display: "block" });
-            // Symmetric counterpart to onLeave above — without this, scrolling back UP past the
-            // hero's exit point restores the fixed hero content (wordmark/canvas/corner-copy) but
-            // left section 2's headline/CTA/badges still visible underneath it (they were only
-            // ever wired to show, never to hide again), so both stacked and overlapped. Hide them
-            // again the instant we re-enter the hero's range, mirroring growFrame's own
-            // show/hide symmetry exactly.
-            //
-            // Duration cut 0.35s -> 0.15s (and a snappier ease) after "onEnterBack masih belum
-            // smooth, sedikit masih terlihat" — the hero content reappearing (growFrame/wordmark/
-            // corner-copy) is scroll-LINKED: their own autoAlpha comes from onUpdate below, which
-            // reacts to scroll position on essentially the same frame, no ramp-up. .intro-copy/
-            // .intro-media hiding was, by contrast, a fixed-duration tween running on its own
-            // independent clock regardless of scroll speed — on a fast scroll-up, the hero content
-            // was already fully back before this fade even finished, leaving a visible window
-            // where both were partly on screen at once. Shortening this closes that gap without
-            // losing the soft-handoff feel entirely (the forward direction's onLeave reveal above
-            // stays at 0.5s — that one doesn't have this scroll-speed mismatch, since nothing is
-            // racing it back into view underneath).
-            gsap.to([".intro-copy", ".intro-media"], { autoAlpha: 0, y: 40, duration: 0.15, ease: "power3.in" });
-          },
-          onUpdate: (self) => {
-            const p = self.progress;
-            const vw = window.innerWidth;
-            const vh = window.innerHeight;
-            // Growth finishes at 80% of the hero's scroll range, then HOLDS full-screen (gp
-            // stays at 1) for a short dwell, instead of hitting full size right as the pin
-            // releases and immediately scrolling away half-seen.
-            const gp = Math.min(1, p / 0.8);
-            // Frame is position:fixed (see landing.css), so it no longer physically scrolls
-            // away with the hero when the sticky container unpins — instead it snaps out via a
-            // quick opacity fade in the last 10% of the range, overlapping with .intro-copy's own
-            // fade-in (which now starts at 85%, see below) so the two crossfade instead of
-            // running back-to-back. Sequential (video fully gone, THEN text starts) left a blank
-            // instant if you paused exactly at the handoff — nothing but the persistent 3D
-            // background blob, which read as a stuck/broken gap. Overlapping them means there's
-            // never a frame with neither visible.
-            const fadeStart = 0.9;
-            const exitAlpha = p <= fadeStart ? 1 : Math.max(0, 1 - (p - fadeStart) / (1 - fadeStart));
-            // Layar potret (HP): video 16:9 yang dibesarkan sampai penuh layar (cover) jadi
-            // terpotong & terlalu besar. Di sana target akhirnya selebar layar dengan rasio video
-            // asli, di tengah vertikal (sudut tetap sedikit membulat); desktop tetap penuh layar.
-            const portrait = vw / vh < 0.9;
-            const targetW = vw;
-            const targetH = portrait ? Math.round(vw * (small.h / small.w)) : vh;
-            const targetBottom = portrait ? Math.round((vh - targetH) / 2) : 0;
-            const targetRadius = portrait ? 12 : 0;
-            gsap.set(growFrame, {
-              width: gp >= 1 ? targetW : small.w + (targetW - small.w) * gp,
-              height: gp >= 1 ? targetH : small.h + (targetH - small.h) * gp,
-              right: small.right * (1 - gp),
-              bottom: small.bottom + (targetBottom - small.bottom) * gp,
-              borderRadius: small.radius + (targetRadius - small.radius) * gp,
-              borderWidth: small.borderWidth * (1 - gp),
-              boxShadow: `0 ${20 * (1 - gp)}px ${50 * (1 - gp)}px -15px rgba(0,0,0,${(0.7 * (1 - gp)).toFixed(2)})`,
-              autoAlpha: exitAlpha,
-            });
-            // The background spin-frame canvas fades out on the same curve as growFrame itself.
-            // Without this, the canvas would flash briefly visible right at the very end — as
-            // growFrame's own opacity approaches 0 it becomes see-through, revealing the (still
-            // fully opaque) canvas behind it for an instant, right before .hero-mono-sticky gets
-            // display:none'd entirely — a visible "pop" at the exact handoff point.
-            // Di HP video tidak menutup seluruh layar, jadi stik di belakangnya diredupkan seiring
-            // video membesar supaya tidak "mengintip" di atas/bawah video.
-            gsap.set(".hero-scroll-video-frame", { autoAlpha: portrait ? Math.min(exitAlpha, 1 - 0.85 * gp) : exitAlpha });
-            // Wordmark and corner copy disappear early (fully faded by 40% of the way through,
-            // well before the video finishes growing) so the card reads as taking over the hero.
-            const contentOpacity = Math.max(0, 1 - p / 0.4);
-            gsap.set([".hero-wordmark", ".hero-corner-copy"], { autoAlpha: contentOpacity });
-          },
-        });
+        // "Rental PS" demo video: starts as a small card bottom-right of the hero, then — like
+        // brikken.co's own hero media panel — the wordmark/corner copy fade away first, and the
+        // card grows to true 100vw × 100vh (border, radius and shadow animating out to zero right
+        // along with it, not just left at their small-card values) exactly by the time the hero's
+        // scroll range ends, handing off cleanly into .intro-section.
+        //
+        // The "small" starting box is read from getComputedStyle (the authored 340×191/40/40 —
+        // or 130×73/20/20 under the mobile media query), NOT getBoundingClientRect(). A rect is
+        // measured relative to the current scroll position, and this element sits inside a
+        // position:sticky container — if this effect happened to run while the page was already
+        // scrolled (e.g. a dev-server hot reload preserving scroll position), the rect would
+        // capture the WRONG box as "small" and every frame of the scrub would come out wrong for
+        // the rest of the session (the exact "stuck partway, never reaches full-screen" bug seen
+        // during testing). Computed style values are scroll-position-independent.
+        const growFrame = heroGrowVideoFrameRef.current;
+        if (growFrame) {
+          const cs = window.getComputedStyle(growFrame);
+          const small = {
+            w: parseFloat(cs.width) || 340,
+            h: parseFloat(cs.height) || 191,
+            right: parseFloat(cs.right) || 40,
+            bottom: parseFloat(cs.bottom) || 40,
+            radius: parseFloat(cs.borderTopLeftRadius) || 16,
+            borderWidth: parseFloat(cs.borderTopWidth) || 1,
+          };
+          ScrollTrigger.create({
+            trigger: ".hero",
+            start: "top top",
+            end: `+=${HERO_SCROLL_PX}`,
+            scrub: true,
+            // Belt-and-suspenders on top of the autoAlpha fade below: growFrame is position:fixed,
+            // so it sits in the viewport independent of document scroll — its opacity fade should
+            // be enough on its own, but since it's fixed, any edge case that leaves it at even a
+            // hair of opacity (or just blocks clicks despite being invisible) reads as hero content
+            // "covering" section 2, which is worse than a plain fade glitch elsewhere on the page.
+            // display:none is unambiguous: once you've scrolled past the hero entirely, the element
+            // is out of the render tree, not just faded — no ambiguity possible. Restored on scroll
+            // back up so the fade-in animation still has something to animate.
+            onLeave: () => {
+              gsap.set(growFrame, { display: "none" });
+              // Single source of truth for revealing section 2's headline/CTA/badges (see the
+              // gsap.set(...autoAlpha:0...) above where they start hidden) — this onLeave fires
+              // exactly once, exactly when the hero's scroll range is fully exited, same trigger
+              // that hides growFrame itself. A short animated fade (not an instant gsap.set) still
+              // gives a soft handoff feel without a second, independently-scrubbed tween that could
+              // race with this one.
+              gsap.to([".intro-copy", ".intro-media"], { autoAlpha: 1, y: 0, duration: 0.5, ease: "power2.out" });
+            },
+            onEnterBack: () => {
+              gsap.set(growFrame, { display: "block" });
+              // Symmetric counterpart to onLeave above — without this, scrolling back UP past the
+              // hero's exit point restores the fixed hero content (wordmark/canvas/corner-copy) but
+              // left section 2's headline/CTA/badges still visible underneath it (they were only
+              // ever wired to show, never to hide again), so both stacked and overlapped. Hide them
+              // again the instant we re-enter the hero's range, mirroring growFrame's own
+              // show/hide symmetry exactly.
+              //
+              // Duration cut 0.35s -> 0.15s (and a snappier ease) after "onEnterBack masih belum
+              // smooth, sedikit masih terlihat" — the hero content reappearing (growFrame/wordmark/
+              // corner-copy) is scroll-LINKED: their own autoAlpha comes from onUpdate below, which
+              // reacts to scroll position on essentially the same frame, no ramp-up. .intro-copy/
+              // .intro-media hiding was, by contrast, a fixed-duration tween running on its own
+              // independent clock regardless of scroll speed — on a fast scroll-up, the hero content
+              // was already fully back before this fade even finished, leaving a visible window
+              // where both were partly on screen at once. Shortening this closes that gap without
+              // losing the soft-handoff feel entirely (the forward direction's onLeave reveal above
+              // stays at 0.5s — that one doesn't have this scroll-speed mismatch, since nothing is
+              // racing it back into view underneath).
+              gsap.to([".intro-copy", ".intro-media"], { autoAlpha: 0, y: 40, duration: 0.15, ease: "power3.in" });
+            },
+            onUpdate: (self) => {
+              const p = self.progress;
+              const vw = window.innerWidth;
+              const vh = window.innerHeight;
+              // Growth finishes at 80% of the hero's scroll range, then HOLDS full-screen (gp
+              // stays at 1) for a short dwell, instead of hitting full size right as the pin
+              // releases and immediately scrolling away half-seen.
+              const gp = Math.min(1, p / 0.8);
+              // Frame is position:fixed (see landing.css), so it no longer physically scrolls
+              // away with the hero when the sticky container unpins — instead it snaps out via a
+              // quick opacity fade in the last 10% of the range, overlapping with .intro-copy's own
+              // fade-in (which now starts at 85%, see below) so the two crossfade instead of
+              // running back-to-back. Sequential (video fully gone, THEN text starts) left a blank
+              // instant if you paused exactly at the handoff — nothing but the persistent 3D
+              // background blob, which read as a stuck/broken gap. Overlapping them means there's
+              // never a frame with neither visible.
+              const fadeStart = 0.9;
+              const exitAlpha = p <= fadeStart ? 1 : Math.max(0, 1 - (p - fadeStart) / (1 - fadeStart));
+              // Layar potret (HP): video 16:9 yang dibesarkan sampai penuh layar (cover) jadi
+              // terpotong & terlalu besar. Di sana target akhirnya selebar layar dengan rasio video
+              // asli, di tengah vertikal (sudut tetap sedikit membulat); desktop tetap penuh layar.
+              const portrait = vw / vh < 0.9;
+              const targetW = vw;
+              const targetH = portrait ? Math.round(vw * (small.h / small.w)) : vh;
+              const targetBottom = portrait ? Math.round((vh - targetH) / 2) : 0;
+              const targetRadius = portrait ? 12 : 0;
+              gsap.set(growFrame, {
+                width: gp >= 1 ? targetW : small.w + (targetW - small.w) * gp,
+                height: gp >= 1 ? targetH : small.h + (targetH - small.h) * gp,
+                right: small.right * (1 - gp),
+                bottom: small.bottom + (targetBottom - small.bottom) * gp,
+                borderRadius: small.radius + (targetRadius - small.radius) * gp,
+                borderWidth: small.borderWidth * (1 - gp),
+                boxShadow: `0 ${20 * (1 - gp)}px ${50 * (1 - gp)}px -15px rgba(0,0,0,${(0.7 * (1 - gp)).toFixed(2)})`,
+                autoAlpha: exitAlpha,
+              });
+              // The background spin-frame canvas fades out on the same curve as growFrame itself.
+              // Without this, the canvas would flash briefly visible right at the very end — as
+              // growFrame's own opacity approaches 0 it becomes see-through, revealing the (still
+              // fully opaque) canvas behind it for an instant, right before .hero-mono-sticky gets
+              // display:none'd entirely — a visible "pop" at the exact handoff point.
+              // Di HP video tidak menutup seluruh layar, jadi stik di belakangnya diredupkan seiring
+              // video membesar supaya tidak "mengintip" di atas/bawah video.
+              gsap.set(".hero-scroll-video-frame", { autoAlpha: portrait ? Math.min(exitAlpha, 1 - 0.85 * gp) : exitAlpha });
+              // Wordmark and corner copy disappear early (fully faded by 40% of the way through,
+              // well before the video finishes growing) so the card reads as taking over the hero.
+              const contentOpacity = Math.max(0, 1 - p / 0.4);
+              gsap.set([".hero-wordmark", ".hero-corner-copy"], { autoAlpha: contentOpacity });
+            },
+          });
+        }
       }
 
       // Showcase marquee: a continuous auto-scroll (right-to-left, the actual "marquee" behavior)
@@ -741,7 +752,7 @@ function LandingPageInner() {
       // then a single gsap.to(...) fade INSIDE the SAME onLeave callback that hides growFrame —
       // i.e. .intro-copy/.intro-media only ever get shown by that one onLeave firing, never by a
       // second, independent scroll-scrubbed tween. See the ScrollTrigger's onLeave above.
-      gsap.set([".intro-copy", ".intro-media"], { autoAlpha: 0, y: 40 });
+      if (!isPhone) gsap.set([".intro-copy", ".intro-media"], { autoAlpha: 0, y: 40 });
 
       const revealGroups = [".section-head", ".feat-card", ".step", ".price-card", ".addon-card", ".faq-item"];
       revealGroups.forEach((sel) => {
@@ -930,7 +941,8 @@ function LandingPageInner() {
 
           <div className="hero-grow-video-frame" ref={heroGrowVideoFrameRef}>
             <video muted playsInline loop autoPlay preload="auto" className="hero-grow-video">
-              <source src="/videos/rental-ps.mp4" type="video/mp4" />
+              {/* media: HP (≤767px) tidak mengunduh video hero — hero disembunyikan di sana. */}
+              <source src="/videos/rental-ps.mp4" type="video/mp4" media="(min-width: 768px)" />
             </video>
           </div>
         </div>

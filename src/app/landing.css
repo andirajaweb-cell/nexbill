@@ -1329,3 +1329,23 @@
 .nb-landing .pc-no { color: var(--text-dim); opacity: .55; }
 .nb-landing .pc-text { font-size: 13px; }
 .nb-landing .plan-compare-note { color: var(--text-dim); font-size: 13px; margin: 12px 0 0; text-align: center; }
+
+/* ============================================================
+   HP (≤767px): tanpa hero stik PS5 & video demo. Halaman langsung dibuka dengan section
+   "Rental PS makin ramai. Jangan biarkan uang & unit lepas kendali" (.intro-section). Ditaruh
+   paling akhir supaya menang atas aturan hero/intro di atas. JS-nya (page.tsx, isPhone) juga
+   melewati animasi hero & tidak memuat 85 frame stik.
+   ============================================================ */
+@media (max-width: 767px) {
+  .nb-landing .hero,
+  .nb-landing .hero-mono-sticky,
+  .nb-landing .hero-grow-video-frame {
+    display: none !important;
+  }
+  .nb-landing .intro-copy,
+  .nb-landing .intro-media {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
+}

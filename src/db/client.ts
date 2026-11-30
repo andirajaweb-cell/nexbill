@@ -40,7 +40,15 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not set — required for the Postgres (Supabase) client.");
 }
 
-const client = postgres(connectionString, { max: 10, prepare: false });
+/*
+ * idle_timeout / max_lifetime (2026-11-30, galat login "(EMAXCONN) max client connections reached,
+ * limit: 200"): postgres.js bawaannya TIDAK pernah menutup koneksi menganggur, jadi setiap instance
+ * serverless Vercel yang masih hangat memegang sampai `max` koneksi ke pooler Supabase selamanya.
+ * Dengan puluhan instance (dashboard polling, TV, relay, cron) jatah 200 klien pooler habis dan
+ * login pun gagal. Sekarang koneksi menganggur dilepas setelah 20 detik dan diganti tiap 5 menit,
+ * dan batas per instance diturunkan ke 5 (Promise.all paralel di satu request tetap cukup).
+ */
+const client = postgres(connectionString, { max: 5, idle_timeout: 20, max_lifetime: 60 * 5, connect_timeout: 15, prepare: false });
 
 export const db = drizzle(client, { schema });
 export type DB = typeof db;
