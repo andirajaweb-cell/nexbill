@@ -27,7 +27,7 @@ import { listCatalogPlans } from "@/lib/subscription/plan-catalog";
 import { ANNUAL_MONTHS_GRANTED, DEFAULT_PRICING, minUnitsOf, planTierOf } from "@/lib/subscription/pricing";
 import { SITE_URL } from "@/lib/site-config";
 import { DASHBOARD_URL, notifyOnCall, recordBotError } from "@/lib/telegram/support-service";
-import { toWhatsAppText } from "@/lib/whatsapp-support/rules";
+import { isAcknowledgement, isFollowUpNudge, toWhatsAppText } from "@/lib/whatsapp-support/rules";
 import { waText } from "@/lib/whatsapp-support/text";
 import { logAiMessage } from "./ai-conversations";
 import { askN8n, N8N_URL } from "./n8n-bridge";
@@ -39,12 +39,15 @@ import {
   BOT_REPLY_PREFIX,
   botMayReply,
   conversationTurns,
+  countryOfPhone,
   guessLang,
   HANDOFF_NOTE,
   handoffNotice,
   handoffNotifyDue,
   isGreetingOrPrefill,
   isOptOut,
+  lastBotOffersMenu,
+  MENU_FRESH_MS,
   leadPatchFrom,
   localPhone,
   MARKETING_BOT_NAME,
@@ -82,7 +85,9 @@ export interface MarketingIncoming {
 
 /** Env (dibaca saat modul dimuat oleh proses bot). */
 export const MARKETING_ON = parseOnOff(process.env.WA_MARKETING, true);
-const TAKEOVER_HOURS = parsePositiveInt(process.env.WA_MARKETING_TAKEOVER_HOURS, 24, 24 * 30);
+// Admin membalas manual → bot diam untuk pesan bebas selama sekian jam (menu angka tetap dijawab).
+// Dulu 24 jam: satu sapaan admin membuat prospek yang memilih "1"/"2" tidak dijawab seharian.
+const TAKEOVER_HOURS = parsePositiveInt(process.env.WA_MARKETING_TAKEOVER_HOURS, 2, 24 * 30);
 const AI_DAILY_LIMIT = parsePositiveInt(process.env.WA_MARKETING_AI_DAILY, 400);
 const NOTIFY_NEW = parseOnOff(process.env.WA_MARKETING_NOTIFY_NEW, true);
 const MARKETING_MODEL = process.env.WA_MARKETING_MODEL || AI_CHATBOT_MODEL;
@@ -90,7 +95,6 @@ const MARKETING_MODEL = process.env.WA_MARKETING_MODEL || AI_CHATBOT_MODEL;
 const BOT_REF = { sub: null, name: MARKETING_BOT_NAME };
 const LEADS_URL = `${DASHBOARD_URL}/platform-admin/leads`;
 const SUPPORT_LINK_URL = `${DASHBOARD_URL}/dashboard/chat`;
-const MENU_FRESH_MS = 30 * 60_000;
 
 /** Menu angka terakhir per nomor (memori proses) — supaya "5" sebagai jumlah unit tidak dibaca sebagai menu. */
 const menuShownAt = new Map<string, number>();
@@ -189,7 +193,7 @@ async function createWhatsappLead(msg: MarketingIncoming): Promise<LeadRow> {
       status: "baru",
       temperature: "warm",
       category: "Rental PS",
-      notes: "Chat masuk sendiri ke WhatsApp NEXBILL (dibuat otomatis oleh bot marketing).",
+      notes: `Chat masuk sendiri ke WhatsApp NEXBILL (dibuat otomatis oleh bot marketing).${countryOfPhone(msg.phone).code === "ID" ? "" : ` Negara nomor: ${countryOfPhone(msg.phone).flag} ${countryOfPhone(msg.phone).name}.`}`,
       createdAt: now,
       updatedAt: now,
     })
@@ -264,7 +268,10 @@ async function aiReply(out: MarketingSender, lead: LeadRow, msg: MarketingIncomi
       max_tokens: 700,
       system: [
         { type: "text", text: marketingSystemPrompt(facts), cache_control: { type: "ephemeral" } },
-        { type: "text", text: `Data lead saat ini: nama="${lead.name}", kota=${lead.city ?? "?"}, unit=${lead.unitCount ?? "?"}, billing sekarang=${lead.currentBilling ?? "?"}, kontak=${lead.contactName ?? "?"}. Bahasa pelanggan kemungkinan: ${lang}.` },
+        {
+          type: "text",
+          text: `Data lead saat ini: nama="${lead.name}", kota=${lead.city ?? "?"}, unit=${lead.unitCount ?? "?"}, billing sekarang=${lead.currentBilling ?? "?"}, kontak=${lead.contactName ?? "?"}. Negara nomor WhatsApp: ${countryOfPhone(msg.phone).name}. Bahasa pelanggan kemungkinan: ${lang} — balas dalam bahasa itu kecuali pelanggan jelas memakai bahasa lain.`,
+        },
       ],
       messages: turns,
     });
@@ -366,15 +373,25 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
   await recordInbound(msg.phone, text || "[media]");
   await logAiMessage({ phone: msg.phone, leadId: lead.id, role: "user", content: text || "[media]" });
   if (isNew && NOTIFY_NEW) {
-    await notifyOnCall(`🆕 Prospek baru chat WhatsApp — ${lead.name} (${localPhone(msg.phone)})\n${text.slice(0, 200)}\n${LEADS_URL}`).catch(() => 0);
+    const country = countryOfPhone(msg.phone);
+    const from = country.code === "ID" ? "" : ` ${country.flag} ${country.name}`;
+    await notifyOnCall(`🆕 Prospek baru chat WhatsApp${from} — ${lead.name} (${localPhone(msg.phone)})\n${text.slice(0, 200)}\n${LEADS_URL}`).catch(() => 0);
   }
 
   const activities = await recentActivities(lead.id);
-  const may = botMayReply({ source: lead.source, status: lead.status, activities, now: new Date(), takeoverHours: TAKEOVER_HOURS });
+  // Menu angka: berlaku bila balasan bot terakhir (riwayat lead) menawarkan menu — tahan restart proses
+  // bot — atau menu ditampilkan proses ini dalam 1 jam terakhir.
+  const now = new Date();
+  const menuFresh = lastBotOffersMenu(activities, now) || now.getTime() - (menuShownAt.get(msg.phone) ?? 0) < MENU_FRESH_MS;
+  const choice = menuFresh ? parseMenuChoice(text) : null;
+  // Menu angka & "mau bicara dengan admin" selalu ditanggapi, walau admin sempat membalas manual.
+  const may = botMayReply({ source: lead.source, status: lead.status, activities, now, takeoverHours: TAKEOVER_HOURS, menuChoice: !!choice || wantsHuman(text) });
   if (!may.ok) return "handled";
 
   const userText = activities.filter((a) => a.type === "whatsapp" && a.content.startsWith("↩")).map((a) => a.content).join(" ");
-  const lang = guessLang(text, guessLang(userText, "id"));
+  // Bahasa: pesan ini → riwayat chat → negara nomor WhatsApp (+65 Singapura → English, +60 → Melayu, …).
+  // Dulu jatuh ke Bahasa Indonesia, jadi calon pelanggan luar negeri yang membalas "1" dijawab Bahasa Indonesia.
+  const lang = guessLang(text, guessLang(userText, countryOfPhone(msg.phone).lang));
   const facts = await loadMarketingFacts();
 
   try {
@@ -382,8 +399,6 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
       await optOut(out, lead, msg.phone, lang);
       return "handled";
     }
-    const menuFresh = Date.now() - (menuShownAt.get(msg.phone) ?? 0) < MENU_FRESH_MS;
-    const choice = menuFresh ? parseMenuChoice(text) : null;
     // Workflow n8n (self-host) memutuskan balasan bila dipasang; gagal → lanjut otak bawaan di bawah.
     if (await n8nReply(out, lead, msg, { lang, isNew, activities, facts, menuChoice: choice })) return "handled";
     if (msg.mediaOnly) {
@@ -405,12 +420,22 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
       return "handled";
     }
     if (isGreetingOrPrefill(text)) {
-      await reply(out, lead, mkText(lang, "welcome", factVars(facts)), { phone: msg.phone, menu: true });
+      // Sudah disambut dalam 1 jam terakhir → jangan kirim menu yang sama lagi; tanya kebutuhannya.
+      const key = lastBotOffersMenu(activities, now) ? "clarify" : "welcome";
+      await reply(out, lead, mkText(lang, key, factVars(facts, lang)), { phone: msg.phone, menu: key === "welcome" });
+      return "handled";
+    }
+    // "ok", "siap", "sudah daftar/login" — dijawab hangat tanpa AI; yang sudah daftar langsung dipandu setup.
+    if (isAcknowledgement(text)) {
+      const registered = /\b(daftar|register|registered|registrasi|terdaftar|login|logged|masuk|akun|account|signed)\b/i.test(text);
+      await reply(out, lead, mkText(lang, registered ? "ackRegistered" : "ack", factVars(facts, lang)), { phone: msg.phone, menu: !registered });
+      if (registered) await patchLead(lead.id, { temperature: "hot", nextAction: "Prospek bilang sudah daftar — cek akun trial & bantu setup" });
       return "handled";
     }
     if (await aiReply(out, lead, msg, lang, activities, facts)) return "handled";
-    // Cadangan tanpa AI: menu tetap.
-    await reply(out, lead, mkText(lang, "welcome", factVars(facts)), { phone: msg.phone, menu: true });
+    // Cadangan tanpa AI: pertanyaan lanjutan / setelah disambut → tanya kebutuhannya; selain itu menu sambutan.
+    const fallback = isFollowUpNudge(text) || lastBotOffersMenu(activities, now) ? "clarify" : "welcome";
+    await reply(out, lead, mkText(lang, fallback, factVars(facts, lang)), { phone: msg.phone, menu: fallback === "welcome" });
   } catch (err) {
     await recordBotError("bot marketing WhatsApp", err).catch(() => undefined);
   }

@@ -221,3 +221,29 @@ export async function notLinkedNoticeSentSince(chatId: string, sinceMs: number):
     .limit(1);
   return !!row;
 }
+
+/**
+ * Tiket asal WhatsApp yang masih terbuka dan dibuat untuk chat ini dalam `withinMs` terakhir — dipakai
+ * ulang supaya pesan lanjutan ("Gimana?") tidak membuat tiket baru setiap kali. null bila tidak ada.
+ */
+export async function recentOpenWaTicket(chatId: string, withinMs: number): Promise<string | null> {
+  const since = new Date(Date.now() - withinMs).toISOString();
+  const rows = await db
+    .select({ threadId: telegramSupportMessages.supportThreadId })
+    .from(telegramSupportMessages)
+    .where(
+      and(
+        eq(telegramSupportMessages.chatId, chatId),
+        eq(telegramSupportMessages.role, "bot"),
+        inArray(telegramSupportMessages.resolution, ["ticket", "urgent"]),
+        gte(telegramSupportMessages.createdAt, since)
+      )
+    )
+    .orderBy(desc(telegramSupportMessages.createdAt))
+    .limit(5);
+  const ids = [...new Set(rows.map((r) => r.threadId).filter((v): v is string => !!v))];
+  if (ids.length === 0) return null;
+  const open = await db.select({ id: supportThreads.id }).from(supportThreads).where(and(inArray(supportThreads.id, ids), eq(supportThreads.status, "open")));
+  const openIds = new Set(open.map((o) => o.id));
+  return ids.find((id) => openIds.has(id)) ?? null;
+}

@@ -59,16 +59,98 @@ export function parsePositiveInt(v: string | undefined, fallback: number, max = 
 
 /* ------------------------------------------------------------------ bahasa & teks masuk ------------------------------------------------------------------ */
 
-/** Tebakan bahasa dari teks prospek (pesan isi-otomatis situs ada di 6 bahasa). */
-export function guessLang(text: string, fallback: MarketingLang = "id"): MarketingLang {
+/*
+ * Deteksi bahasa berbasis skor (2026-12): dulu satu kata Indonesia saja ("bisa", "kak") atau tidak adanya
+ * kata Inggris yang dikenal ("Can you tell me about the features?") membuat calon pelanggan luar negeri
+ * dibalas dalam Bahasa Indonesia. Sekarang tiap bahasa diberi skor: penanda khas bobot 3, kata umum bobot 1.
+ * Thai & Vietnam dikenali dari hurufnya. Hasil ragu → bahasa riwayat chat → bahasa negara nomor WhatsApp.
+ */
+const LANG_WORDS: Record<"id" | "ms" | "fil" | "en", { strong: string[]; weak: string[] }> = {
+  id: {
+    strong: "gimana nggak ngga gak enggak kak kakak dong banget aja udah sih kok mas mbak bang gan min rupiah ribu berlangganan kayak pengen pingin gmn bgmn".split(" "),
+    weak: "saya ingin mau harga halo bagaimana berapa bisa tidak apa ada untuk dengan yang dan ini itu sudah belum aku kami kita boleh tolong ya nya kah jualan rental usaha".split(" "),
+  },
+  ms: {
+    strong: "mahu melanggan sembang helo nak tak awak kedai ringgit macam bila-bila kenapa percuma pakej cawangan".split(" "),
+    weak: "saya ingin harga berapa boleh tidak apa ada untuk dengan yang dan ini itu sudah belum kami kita terima kasih".split(" "),
+  },
+  fil: {
+    strong: "gusto po ako ng salamat magkano paano kayo namin natin pwede puwede ba opo hindi talaga mag-subscribe".split(" "),
+    weak: "sa mga ang na lang naman".split(" "),
+  },
+  en: {
+    strong: "hello hey would subscribe pricing price prices cost features feature interested information details please thanks thank looking english".split(" "),
+    weak: "hi want like how much what can could do does is are trial free demo info plan plans system software my our shop store business we i'm i have has need for available support the and you your with about which when where".split(" "),
+  },
+};
+
+export interface LangDetection {
+  lang: MarketingLang;
+  /** true = cukup yakin (skor tertinggi jelas di atas yang lain). */
+  confident: boolean;
+}
+
+/** Skor bahasa dari teks. Pesan tanpa penanda (angka, emoji, "ok") → confident=false. */
+export function detectLang(text: string): LangDetection {
+  if (/[\u0E00-\u0E7F]/.test(text)) return { lang: "th", confident: true };
   const s = text.toLowerCase();
-  if (/[\u0E00-\u0E7F]/.test(text)) return "th";
-  if (/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/.test(s)) return "vi";
-  if (/\b(gusto|po|ako|ng|salamat|magkano|paano)\b/.test(s)) return "fil";
-  if (/\b(mahu|melanggan|sembang|berapa harga|helo)\b/.test(s)) return "ms";
-  if (/\b(saya|ingin|mau|berlangganan|harga|halo|kak|gimana|bagaimana|berapa|bisa|tidak|nggak|gak)\b/.test(s)) return "id";
-  if (/\b(hello|hi|want|would like|subscribe|price|how much|please|thanks)\b/.test(s)) return "en";
-  return fallback;
+  if (/[ăâđêôơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/.test(s)) return { lang: "vi", confident: true };
+  const words = s.replace(/[^\p{L}\p{N}'\s-]/gu, " ").split(/\s+/).filter(Boolean);
+  const scores = (Object.keys(LANG_WORDS) as (keyof typeof LANG_WORDS)[]).map((l) => {
+    const { strong, weak } = LANG_WORDS[l];
+    let score = 0;
+    for (const w of words) {
+      if (strong.includes(w)) score += 3;
+      else if (weak.includes(w)) score += 1;
+    }
+    if (l === "fil" && /\bmag-\w+/.test(s)) score += 2;
+    if (l === "ms" && /\b(macam mana|boleh tak|terima kasih)\b/.test(s)) score += 2;
+    if (l === "en" && /\b(how much|would like|free trial|tell me|do you)\b/.test(s)) score += 2;
+    return { l, score };
+  });
+  // Seri antara Indonesia & Melayu (kata yang sama) → Indonesia (pasar utama).
+  scores.sort((a, b) => b.score - a.score || (a.l === "id" ? -1 : b.l === "id" ? 1 : 0));
+  const [best, second] = scores;
+  if (best.score === 0) return { lang: "id", confident: false };
+  return { lang: best.l, confident: best.score >= 2 && best.score > second.score };
+}
+
+/** Tebakan bahasa dari teks prospek; ragu → `fallback` (bahasa riwayat chat / negara nomor). */
+export function guessLang(text: string, fallback: MarketingLang = "id"): MarketingLang {
+  const d = detectLang(text);
+  return d.confident ? d.lang : fallback;
+}
+
+export interface PhoneCountry {
+  code: string;
+  name: string;
+  flag: string;
+  lang: MarketingLang;
+}
+
+const COUNTRIES: [prefix: string, c: PhoneCountry][] = [
+  ["62", { code: "ID", name: "Indonesia", flag: "🇮🇩", lang: "id" }],
+  ["60", { code: "MY", name: "Malaysia", flag: "🇲🇾", lang: "ms" }],
+  ["673", { code: "BN", name: "Brunei", flag: "🇧🇳", lang: "ms" }],
+  ["65", { code: "SG", name: "Singapore", flag: "🇸🇬", lang: "en" }],
+  ["66", { code: "TH", name: "Thailand", flag: "🇹🇭", lang: "th" }],
+  ["84", { code: "VN", name: "Vietnam", flag: "🇻🇳", lang: "vi" }],
+  ["63", { code: "PH", name: "Philippines", flag: "🇵🇭", lang: "en" }],
+  ["670", { code: "TL", name: "Timor-Leste", flag: "🇹🇱", lang: "en" }],
+  ["855", { code: "KH", name: "Cambodia", flag: "🇰🇭", lang: "en" }],
+  ["856", { code: "LA", name: "Laos", flag: "🇱🇦", lang: "en" }],
+  ["95", { code: "MM", name: "Myanmar", flag: "🇲🇲", lang: "en" }],
+  ["91", { code: "IN", name: "India", flag: "🇮🇳", lang: "en" }],
+  ["61", { code: "AU", name: "Australia", flag: "🇦🇺", lang: "en" }],
+  ["44", { code: "GB", name: "United Kingdom", flag: "🇬🇧", lang: "en" }],
+  ["1", { code: "US", name: "USA/Canada", flag: "🇺🇸", lang: "en" }],
+];
+
+/** Negara dari nomor WhatsApp (format 62…/65…). Nomor tak dikenal → negara lain, bahasa Inggris. */
+export function countryOfPhone(phone: string): PhoneCountry {
+  const digits = phone.replace(/\D/g, "");
+  const hit = [...COUNTRIES].sort((a, b) => b[0].length - a[0].length).find(([p]) => digits.startsWith(p));
+  return hit ? hit[1] : { code: "XX", name: "luar negeri", flag: "🌏", lang: "en" };
 }
 
 /** "… Nama outlet: Arena PS Jaya" (pesan isi-otomatis tombol WhatsApp di nexbill.id) → "Arena PS Jaya". */
@@ -88,7 +170,7 @@ export function isGreetingOrPrefill(text: string): boolean {
   if (!s) return true;
   if (/(nama outlet|outlet name|pangalan ng outlet|tên cửa hàng|ชื่อร้าน)\s*:/i.test(s) && !/\?/.test(s.split(/:\s*/)[0])) return true;
   if (s.length > 40 || /\?/.test(s)) return false;
-  return /^(halo+|hal+o|hai+|hi+|hello|helo|hey|p|pagi|siang|sore|malam|selamat (pagi|siang|sore|malam)|assalamu.?alaikum|permisi|min|admin|kak|gan|sawasdee|สวัสดี\S*|xin chào|kumusta|good (morning|afternoon|evening))([ ,.!]+(admin|min|kak|nexbill|gan|sis|bro|ka|po))*[ ,.!🙏👋]*$/u.test(s);
+  return /^(halo+|hal+o|hai+|hi+|hello|helo|hey|p|pagi|siang|sore|malam|selamat (pagi|siang|sore|malam)|assalamu.?alaikum|permisi|min|admin|kak|gan|sawasdee|สวัสดี\S*|xin chào|kumusta|good (morning|afternoon|evening|day)|hiya|greetings|hello there|hi there)([ ,.!]+(admin|min|kak|nexbill|gan|sis|bro|ka|po|team|there|sir|madam))*[ ,.!🙏👋]*$/u.test(s);
 }
 
 export function isOptOut(text: string): boolean {
@@ -100,7 +182,7 @@ export function isOptOut(text: string): boolean {
 export function wantsHuman(text: string): boolean {
   const s = text.trim().toLowerCase();
   if (/^(admin|tim|team|cs|human|manusia|sales|operator)[.!?\s]*$/.test(s)) return true;
-  return /(bicara|ngobrol|chat|bicaranya|sambung(kan)?|hubungkan|minta)\s+(dengan|sama|ke)?\s*(admin|orang|manusia|cs|sales|tim)\b|telepon saya|telpon saya|hubungi saya|call me|talk to (a |an )?(human|person|admin|agent)|bukan bot/.test(s);
+  return /(bicara|ngobrol|chat|bicaranya|sambung(kan)?|hubungkan|minta)\s+(dengan|sama|ke)?\s*(admin|orang|manusia|cs|sales|tim)\b|telepon saya|telpon saya|hubungi saya|call me|(talk|speak|chat) (to|with) (a |an |the |your )?(real )?(human|person|admin|agent|someone|sales|team|staff|representative)|real person|customer service|contact (sales|admin|support)|not a bot|bukan bot/.test(s);
 }
 
 export type MenuChoice = "price" | "features" | "trial" | "human" | "customer";
@@ -109,6 +191,25 @@ const MENU_ORDER: MenuChoice[] = ["price", "features", "trial", "human", "custom
 export function parseMenuChoice(text: string): MenuChoice | null {
   const m = text.trim().match(/^([1-5])[.)]?$/);
   return m ? MENU_ORDER[Number(m[1]) - 1] : null;
+}
+
+/** Berapa lama menu angka bot masih berlaku untuk balasan "1"–"5". */
+export const MENU_FRESH_MS = 60 * 60_000;
+
+/**
+ * Balasan bot TERAKHIR (dari riwayat lead, bukan memori proses) menawarkan menu angka? Menu sambutan
+ * (daftar 1–5), jawaban harga/fitur/trial (💰/🎮/🚀), atau pesan "balas 4". Dibaca dari riwayat supaya
+ * "1" tetap dijawab walau proses bot baru restart, dan walau admin sempat menyapa di antaranya
+ * (dulu menu yang dipilih diam saja). Balasan bebas AI yang bertanya ("berapa unit?") TIDAK
+ * dihitung, jadi "5" sebagai jumlah unit tidak terbaca sebagai menu.
+ */
+export function lastBotOffersMenu(activities: LeadActivityLite[], now: Date, freshMs = MENU_FRESH_MS): boolean {
+  const bots = activities.filter((a) => a.type === "whatsapp" && a.content.startsWith(BOT_REPLY_PREFIX)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const last = bots[bots.length - 1];
+  if (!last || now.getTime() - Date.parse(last.createdAt) > freshMs) return false;
+  const body = last.content.slice(BOT_REPLY_PREFIX.length);
+  const numbered = (body.match(/^\s*[1-5][ .)]/gm) ?? []).length;
+  return numbered >= 3 || /^\s*(💰|🎮|🚀)/u.test(body) || /\b(balas|reply|i-reply|ตอบ|trả lời)\s+(angka\s+|nombor\s+|ang\s+)?[1-5]\b/i.test(body);
 }
 
 /* ------------------------------------------------------------------ siapa boleh dibalas ------------------------------------------------------------------ */
@@ -139,12 +240,14 @@ export function botMayReply(input: {
   activities: LeadActivityLite[];
   now: Date;
   takeoverHours: number;
+  /** Prospek memilih menu angka bot ("1"–"5") — tetap dijawab walau admin sempat menyapa di chat ini. */
+  menuChoice?: boolean;
 }): { ok: true } | { ok: false; reason: BotSkipReason } {
   if (input.source !== "whatsapp") return { ok: false, reason: "not_whatsapp_lead" };
   if (!(BOT_REPLY_STATUSES as readonly string[]).includes(input.status)) return { ok: false, reason: "status" };
   if (botSwitchedOff(input.activities)) return { ok: false, reason: "switched_off" };
   const since = input.now.getTime() - input.takeoverHours * 3600_000;
-  if (input.activities.some((a) => isHumanTouch(a) && Date.parse(a.createdAt) >= since)) return { ok: false, reason: "human_active" };
+  if (!input.menuChoice && input.activities.some((a) => isHumanTouch(a) && Date.parse(a.createdAt) >= since)) return { ok: false, reason: "human_active" };
   const tenMin = input.now.getTime() - 10 * 60_000;
   const inbound = input.activities.filter((a) => a.type === "whatsapp" && a.content.startsWith(INBOUND_PREFIX) && Date.parse(a.createdAt) >= tenMin).length;
   if (inbound > MAX_INBOUND_PER_10_MIN) return { ok: false, reason: "flood" };
@@ -207,8 +310,9 @@ export function formatRp(n: number): string {
   return `Rp${Math.round(n).toLocaleString("en-US").replace(/,/g, ".")}`;
 }
 
-export function marketingLinks(f: Pick<MarketingFacts, "siteUrl">) {
-  return { daftar: `${f.siteUrl}/daftar`, harga: `${f.siteUrl}/#harga`, katalog: `${f.siteUrl}/downloads/katalog-fitur-nexbill.html` };
+export function marketingLinks(f: Pick<MarketingFacts, "siteUrl">, lang: MarketingLang = "id") {
+  // Katalog fitur punya 6 bahasa (?lang=); tautan lain mengikuti pilihan bahasa di situs.
+  return { daftar: `${f.siteUrl}/daftar`, harga: `${f.siteUrl}/#harga`, katalog: `${f.siteUrl}/downloads/katalog-fitur-nexbill.html${lang === "id" ? "" : `?lang=${lang}`}` };
 }
 
 /** Daftar fitur Starter vs Pro dari tabel "Bandingkan paket" (satu sumber kebenaran dengan situs). */
@@ -221,8 +325,15 @@ export function featureFactLines(f: Pick<MarketingFacts, "starterMinUnits" | "mu
 export function marketingSystemPrompt(f: MarketingFacts): string {
   const l = marketingLinks(f);
   return [
-    "Anda adalah asisten penjualan NEXBILL di WhatsApp resmi NEXBILL. NEXBILL adalah aplikasi kasir & billing untuk usaha rental PlayStation (juga rental konsol/TV lain): timer per unit, kontrol TV/stop kontak otomatis, kasir F&B, shift & kas, booking, laporan dan akuntansi.",
-    "Tugas: menjawab calon pelanggan dengan ramah dan singkat, membantu mereka memilih paket, dan mengajak mencoba gratis. Sambil menjawab, gali SATU per SATU (jangan semua sekaligus): nama outlet, kota, jumlah unit PS/TV, sistem billing yang dipakai sekarang, nama kontak.",
+    "Anda menjawab sebagai admin penjualan NEXBILL di WhatsApp resmi NEXBILL. NEXBILL adalah aplikasi kasir & billing untuk usaha rental PlayStation (juga rental konsol/TV lain): timer per unit, kontrol TV/stop kontak otomatis, kasir F&B, shift & kas, booking, laporan dan akuntansi.",
+    "Tugas: membuat calon pelanggan merasa disambut, menjawab pertanyaan mereka, membantu memilih paket, dan mengajak mencoba gratis. Sambil mengobrol, gali SATU per SATU (jangan semua sekaligus): nama outlet, kota, jumlah unit PS/TV, sistem billing yang dipakai sekarang, nama kontak.",
+    "",
+    "GAYA (paling penting — harus terasa seperti admin yang akrab, bukan mesin):",
+    "- Hangat, ramah, dan antusias seperti admin yang senang membantu usaha rental mereka. Bahasa santai tapi sopan: \"aku\" untuk diri sendiri, \"Kak\"/\"Kakak\" untuk pelanggan berbahasa Indonesia.",
+    "- Tanggapi dulu apa yang mereka katakan (\"Wah, 8 unit sudah lumayan ramai ya Kak!\"), baru jawab atau bertanya. Satu pertanyaan per balasan.",
+    "- Variasikan pembuka dan kalimat — jangan selalu mulai dengan \"Halo Kak\" atau mengulang kalimat yang sama dengan balasan sebelumnya. Sebut nama mereka bila sudah diketahui.",
+    "- Kalimat pendek, 1–3 paragraf kecil, emoji secukupnya (0–2). Jangan menulis menu angka, daftar panjang, atau kata \"tiket\".",
+    "- Jangan menyebut diri bot/AI/asisten otomatis tanpa ditanya. Bila pelanggan bertanya apakah ini bot atau manusia, jawab jujur bahwa ini asisten otomatis tim NEXBILL dan admin manusia bisa langsung ambil alih (handoff=true bila mereka mau).",
     "",
     "FAKTA HARGA (hanya pakai angka ini, jangan mengarang diskon/promo lain):",
     `- Starter: ${formatRp(f.starterPerUnit)} per unit per bulan, minimal ${f.starterMinUnits} unit (= ${formatRp(f.starterPerUnit * f.starterMinUnits)}/bulan untuk ${f.starterMinUnits} unit).`,
@@ -235,14 +346,18 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     "FITUR PER PAKET (hanya klaim yang ada di daftar ini; bila ditanya fitur yang tidak ada di sini, katakan admin akan memastikan dan set handoff=true):",
     ...featureFactLines(f),
     "",
+    "KONTROL PERANGKAT (untuk menjawab \"bagaimana TV mati-nyala otomatis?\"):",
+    "- Android TV / Google TV: aplikasi NEXBILL TV di TV (tanpa PC). TV Samsung/LG: lewat NexbillAgent di PC kasir, TV masuk standby tanpa diputus listriknya. TV lain: smart plug (Tuya/Smart Life, smart plug NEXBILL, Tasmota). Bisa digabung dengan jalur cadangan otomatis.",
+    "- Saat coba gratis: 1 TV Android dan smart plug belum bisa dipakai; semuanya terbuka setelah berlangganan. Panduan setup langkah demi langkah tersedia di dashboard dan dibantu tim lewat chat.",
+    "",
     "ATURAN:",
-    "- Balas dalam bahasa yang dipakai pelanggan. Gaya chat WhatsApp: hangat, sopan (sapa \"Kak\" untuk bahasa Indonesia), maksimal sekitar 80 kata, boleh *tebal* WhatsApp, tanpa judul markdown/tabel.",
+    "- Balas dalam bahasa yang dipakai pelanggan. Maksimal sekitar 80 kata, boleh *tebal* WhatsApp, tanpa judul markdown/tabel.",
+    "- PELANGGAN LUAR INDONESIA (menulis dalam bahasa selain Indonesia, atau nomor bukan +62): balas SEPENUHNYA dalam bahasa mereka (paling sering English) dengan gaya akrab yang sama. Tulis harga dalam IDR dengan format \"IDR 6,000\" dan sebut \"Indonesian Rupiah\"; JANGAN mengonversi ke mata uang lain atau mengarang kurs. Boleh sampaikan: dashboard NEXBILL tersedia dalam English, Bahasa Melayu, ภาษาไทย, Tiếng Việt, dan Filipino, dan bisa menampilkan mata uang negara Asia Tenggara (MYR, SGD, THB, PHP, VND, BND, KHR, LAK, MMK) — negara di luar Asia Tenggara belum. Pertanyaan cara bayar dari luar negeri, invoice mata uang lain, pajak lokal, atau dukungan perangkat di negaranya → jawab singkat bahwa admin akan memastikan, handoff=true.",
     "- Jangan menyebut atau menjelekkan produk pesaing. Jangan menjanjikan hal di luar fakta di atas (harga khusus, integrasi, jadwal rilis, garansi).",
     "- Hitung estimasi biaya bila jumlah unit diketahui (Starter = unit × harga per unit, minimal sesuai batas; bandingkan dengan Pro).",
     "- Jika pelanggan minta bicara dengan orang, minta ditelepon, minta demo langsung, mau negosiasi harga, atau komplain → intent sesuai dan handoff=true, beri tahu bahwa admin NEXBILL akan segera membalas di chat ini.",
     "- Jika pelanggan ternyata SUDAH memakai NEXBILL dan butuh bantuan teknis/akun → intent=support.",
     "- Jika pelanggan minta berhenti dihubungi → intent=stop, balas singkat dan sopan.",
-    "- Anda asisten otomatis; bila ditanya, jujur bahwa Anda asisten otomatis dan admin bisa mengambil alih.",
     "",
     "FORMAT KELUARAN: HANYA satu objek JSON tanpa teks lain:",
     '{"reply":"teks balasan WhatsApp","intent":"subscribe|demo|question|human|support|stop|other","handoff":false,"extracted":{"outletName":null,"city":null,"unitCount":null,"currentBilling":null,"contactName":null}}',
@@ -360,20 +475,20 @@ type T6 = Record<MarketingLang, string>;
 
 export const MK_TEXT = {
   welcome: {
-    id: "Halo Kak, terima kasih sudah menghubungi NEXBILL 👋 Saya asisten otomatis tim NEXBILL, siap 24 jam.\n\nBalas angka:\n1 Harga paket\n2 Fitur\n3 Coba gratis {trial} hari\n4 Bicara dengan admin\n5 Saya sudah pelanggan NEXBILL\n\nAtau tulis saja pertanyaannya 🙂",
-    en: "Hi, thanks for contacting NEXBILL 👋 I'm the NEXBILL team's automatic assistant, available 24/7.\n\nReply with a number:\n1 Plan prices\n2 Features\n3 Free {trial}-day trial\n4 Talk to an admin\n5 I'm already a NEXBILL customer\n\nOr just type your question 🙂",
-    ms: "Hai, terima kasih kerana menghubungi NEXBILL 👋 Saya pembantu automatik pasukan NEXBILL, sedia 24 jam.\n\nBalas nombor:\n1 Harga pakej\n2 Ciri-ciri\n3 Cuba percuma {trial} hari\n4 Bercakap dengan admin\n5 Saya sudah pelanggan NEXBILL\n\nAtau taip sahaja soalan anda 🙂",
-    th: "สวัสดีค่ะ ขอบคุณที่ติดต่อ NEXBILL 👋 ฉันคือผู้ช่วยอัตโนมัติของทีม NEXBILL พร้อม 24 ชม.\n\nตอบด้วยตัวเลข:\n1 ราคาแพ็กเกจ\n2 ฟีเจอร์\n3 ทดลองใช้ฟรี {trial} วัน\n4 คุยกับแอดมิน\n5 ฉันเป็นลูกค้า NEXBILL อยู่แล้ว\n\nหรือพิมพ์คำถามได้เลย 🙂",
-    vi: "Xin chào, cảm ơn bạn đã liên hệ NEXBILL 👋 Tôi là trợ lý tự động của đội NEXBILL, sẵn sàng 24/7.\n\nTrả lời bằng số:\n1 Giá các gói\n2 Tính năng\n3 Dùng thử miễn phí {trial} ngày\n4 Nói chuyện với admin\n5 Tôi đã là khách hàng NEXBILL\n\nHoặc cứ gõ câu hỏi 🙂",
-    fil: "Hi, salamat sa pag-contact sa NEXBILL 👋 Ako ang automatic assistant ng NEXBILL team, handa 24/7.\n\nI-reply ang numero:\n1 Presyo ng plano\n2 Features\n3 Libreng {trial}-araw na trial\n4 Makipag-usap sa admin\n5 Customer na ako ng NEXBILL\n\nO i-type lang ang tanong 🙂",
+    id: "Halo Kak, makasih banyak sudah chat NEXBILL! 👋😊 Senang bisa kenalan.\n\nBiar cepat, Kakak bisa balas angka:\n1 Harga paket\n2 Fitur lengkap\n3 Coba gratis {trial} hari\n4 Ngobrol langsung dengan admin\n5 Saya sudah pakai NEXBILL\n\nAtau cerita aja kebutuhan outletnya, aku bantu jelasin 🙌",
+    en: "Hi there, thanks so much for messaging NEXBILL! 👋😊 Great to meet you.\n\nFor a quick start, reply with a number:\n1 Plan prices\n2 All features\n3 Free {trial}-day trial\n4 Chat with an admin\n5 I already use NEXBILL\n\nOr just tell me about your outlet — happy to help 🙌",
+    ms: "Hai, terima kasih banyak kerana chat NEXBILL! 👋😊 Gembira berkenalan.\n\nUntuk cepat, balas nombor:\n1 Harga pakej\n2 Semua ciri\n3 Cuba percuma {trial} hari\n4 Sembang terus dengan admin\n5 Saya sudah guna NEXBILL\n\nAtau ceritakan sahaja keperluan outlet anda, saya bantu terangkan 🙌",
+    th: "สวัสดีค่ะ ขอบคุณมากที่ทักมาหา NEXBILL! 👋😊 ยินดีที่ได้รู้จักนะคะ\n\nตอบตัวเลขเพื่อเริ่มได้เลย:\n1 ราคาแพ็กเกจ\n2 ฟีเจอร์ทั้งหมด\n3 ทดลองใช้ฟรี {trial} วัน\n4 คุยกับแอดมินโดยตรง\n5 ใช้ NEXBILL อยู่แล้ว\n\nหรือเล่าเรื่องร้านมาได้เลย ยินดีช่วยค่ะ 🙌",
+    vi: "Chào bạn, cảm ơn bạn đã nhắn NEXBILL! 👋😊 Rất vui được làm quen.\n\nĐể nhanh, bạn trả lời bằng số:\n1 Giá các gói\n2 Tất cả tính năng\n3 Dùng thử miễn phí {trial} ngày\n4 Trò chuyện trực tiếp với admin\n5 Tôi đang dùng NEXBILL\n\nHoặc cứ kể về cửa hàng, mình sẵn lòng giúp 🙌",
+    fil: "Hi, maraming salamat sa pag-message sa NEXBILL! 👋😊 Nice to meet you.\n\nPara mabilis, i-reply ang numero:\n1 Presyo ng plano\n2 Lahat ng features\n3 Libreng {trial}-araw na trial\n4 Makipag-chat sa admin\n5 Gumagamit na ako ng NEXBILL\n\nO ikuwento lang ang outlet mo, tutulong ako 🙌",
   },
   price: {
     id: "💰 *Harga NEXBILL*\n• *Starter*: {starter}/unit/bulan, min. {min} unit ({starterMin}/bulan)\n• *Pro*: {pro}/outlet/bulan — unit tak terbatas + asisten AI. Cabang ke-2 dst. diskon {pct}%\n• Bayar tahunan: bayar {charged} bulan, aktif {granted} bulan\n• Coba gratis {trial} hari\n\nDetail: {harga}\nBerapa unit PS di outlet Kakak? Saya bantu hitung paket yang paling hemat 🙂",
-    en: "💰 *NEXBILL pricing*\n• *Starter*: {starter}/unit/month, min. {min} units ({starterMin}/month)\n• *Pro*: {pro}/outlet/month — unlimited units + AI assistant. {pct}% off from the 2nd branch\n• Annual: pay {charged} months, get {granted}\n• Free {trial}-day trial\n\nDetails: {harga}\nHow many PS units do you have? I'll work out the cheapest plan 🙂",
-    ms: "💰 *Harga NEXBILL*\n• *Starter*: {starter}/unit/bulan, min. {min} unit ({starterMin}/bulan)\n• *Pro*: {pro}/outlet/bulan — unit tanpa had + pembantu AI. Diskaun {pct}% dari cawangan ke-2\n• Tahunan: bayar {charged} bulan, aktif {granted} bulan\n• Cuba percuma {trial} hari\n\nButiran: {harga}\nBerapa unit PS di outlet anda? Saya bantu kira pakej paling jimat 🙂",
-    th: "💰 *ราคา NEXBILL*\n• *Starter*: {starter}/เครื่อง/เดือน ขั้นต่ำ {min} เครื่อง ({starterMin}/เดือน)\n• *Pro*: {pro}/ร้าน/เดือน — ไม่จำกัดเครื่อง + ผู้ช่วย AI ส่วนลด {pct}% ตั้งแต่สาขาที่ 2\n• รายปี: จ่าย {charged} เดือน ใช้ได้ {granted} เดือน\n• ทดลองใช้ฟรี {trial} วัน\n\nรายละเอียด: {harga}\nร้านมี PS กี่เครื่องคะ? จะช่วยคำนวณแพ็กเกจที่คุ้มที่สุด 🙂",
-    vi: "💰 *Giá NEXBILL*\n• *Starter*: {starter}/máy/tháng, tối thiểu {min} máy ({starterMin}/tháng)\n• *Pro*: {pro}/cửa hàng/tháng — không giới hạn máy + trợ lý AI. Giảm {pct}% từ chi nhánh thứ 2\n• Theo năm: trả {charged} tháng, dùng {granted} tháng\n• Dùng thử miễn phí {trial} ngày\n\nChi tiết: {harga}\nCửa hàng bạn có bao nhiêu máy PS? Tôi sẽ tính gói tiết kiệm nhất 🙂",
-    fil: "💰 *Presyo ng NEXBILL*\n• *Starter*: {starter}/unit/buwan, min. {min} unit ({starterMin}/buwan)\n• *Pro*: {pro}/outlet/buwan — walang limit na unit + AI assistant. {pct}% diskwento mula sa ika-2 branch\n• Taunan: magbayad ng {charged} buwan, aktibo {granted} buwan\n• Libreng {trial}-araw na trial\n\nDetalye: {harga}\nIlang PS unit ang nasa outlet mo? Tutulungan kitang kalkulahin ang pinakamatipid 🙂",
+    en: "💰 *NEXBILL pricing*\n• *Starter*: {starter}/unit/month, min. {min} units ({starterMin}/month)\n• *Pro*: {pro}/outlet/month — unlimited units + AI assistant. {pct}% off from the 2nd branch\n• Annual: pay {charged} months, get {granted}\n• Free {trial}-day trial\n\nPrices are in IDR (Indonesian Rupiah); the dashboard can display Southeast Asian currencies (MYR, SGD, THB, PHP, VND and more).\nDetails: {harga}\nHow many PS units do you have? I'll work out the cheapest plan 🙂",
+    ms: "💰 *Harga NEXBILL*\n• *Starter*: {starter}/unit/bulan, min. {min} unit ({starterMin}/bulan)\n• *Pro*: {pro}/outlet/bulan — unit tanpa had + pembantu AI. Diskaun {pct}% dari cawangan ke-2\n• Tahunan: bayar {charged} bulan, aktif {granted} bulan\n• Cuba percuma {trial} hari\n\nHarga dalam IDR (Rupiah Indonesia); dashboard boleh memaparkan mata wang Asia Tenggara (MYR, SGD, BND dan lain-lain).\nButiran: {harga}\nBerapa unit PS di outlet anda? Saya bantu kira pakej paling jimat 🙂",
+    th: "💰 *ราคา NEXBILL*\n• *Starter*: {starter}/เครื่อง/เดือน ขั้นต่ำ {min} เครื่อง ({starterMin}/เดือน)\n• *Pro*: {pro}/ร้าน/เดือน — ไม่จำกัดเครื่อง + ผู้ช่วย AI ส่วนลด {pct}% ตั้งแต่สาขาที่ 2\n• รายปี: จ่าย {charged} เดือน ใช้ได้ {granted} เดือน\n• ทดลองใช้ฟรี {trial} วัน\n\nราคาเป็นสกุลเงิน IDR (รูเปียห์อินโดนีเซีย) แดชบอร์ดแสดงเป็นเงินบาท (THB) ได้\nรายละเอียด: {harga}\nร้านมี PS กี่เครื่องคะ? จะช่วยคำนวณแพ็กเกจที่คุ้มที่สุด 🙂",
+    vi: "💰 *Giá NEXBILL*\n• *Starter*: {starter}/máy/tháng, tối thiểu {min} máy ({starterMin}/tháng)\n• *Pro*: {pro}/cửa hàng/tháng — không giới hạn máy + trợ lý AI. Giảm {pct}% từ chi nhánh thứ 2\n• Theo năm: trả {charged} tháng, dùng {granted} tháng\n• Dùng thử miễn phí {trial} ngày\n\nGiá tính bằng IDR (Rupiah Indonesia); dashboard có thể hiển thị bằng VND.\nChi tiết: {harga}\nCửa hàng bạn có bao nhiêu máy PS? Tôi sẽ tính gói tiết kiệm nhất 🙂",
+    fil: "💰 *Presyo ng NEXBILL*\n• *Starter*: {starter}/unit/buwan, min. {min} unit ({starterMin}/buwan)\n• *Pro*: {pro}/outlet/buwan — walang limit na unit + AI assistant. {pct}% diskwento mula sa ika-2 branch\n• Taunan: magbayad ng {charged} buwan, aktibo {granted} buwan\n• Libreng {trial}-araw na trial\n\nAng presyo ay nasa IDR (Indonesian Rupiah); kayang ipakita ng dashboard ang halaga sa PHP.\nDetalye: {harga}\nIlang PS unit ang nasa outlet mo? Tutulungan kitang kalkulahin ang pinakamatipid 🙂",
   },
   features: {
     id: "🎮 *Yang bisa dilakukan NEXBILL*\n• Timer & billing per unit, TV/stop kontak mati-nyala otomatis\n• Kasir makanan-minuman & stok\n• Shift, setoran & kas\n• Booking online & member\n• Laporan, laba rugi & neraca\n\nPerbandingan lengkap per paket: {harga}\nKatalog fitur: {katalog}\nFitur mana yang paling Kakak butuhkan?",
@@ -392,12 +507,12 @@ export const MK_TEXT = {
     fil: "🚀 Subukan ang NEXBILL nang libre sa {trial} araw — mag-sign up nang mga 2 minuto sa:\n{daftar}\n\nPagkatapos, idagdag ang PS units mo at magagamit na agad. Gusto ng tulong sa setup? I-reply ang 4 para makausap ang admin 🙂",
   },
   handoff: {
-    id: "Siap Kak 🙏 Admin NEXBILL sudah kami kabari dan akan membalas di chat ini secepatnya (jam kerja biasanya beberapa menit). Sambil menunggu, boleh info nama outlet, kota, dan jumlah unit PS-nya?",
-    en: "Sure 🙏 We've notified a NEXBILL admin, who will reply in this chat as soon as possible (usually within minutes during working hours). Meanwhile, could you share your outlet name, city and number of PS units?",
-    ms: "Baik 🙏 Admin NEXBILL telah dimaklumkan dan akan membalas di chat ini secepat mungkin. Sementara menunggu, boleh kongsi nama outlet, bandar dan jumlah unit PS?",
-    th: "ได้เลยค่ะ 🙏 แจ้งแอดมิน NEXBILL แล้ว จะตอบในแชตนี้โดยเร็วที่สุด ระหว่างรอ ขอชื่อร้าน เมือง และจำนวนเครื่อง PS ได้ไหมคะ?",
-    vi: "Vâng 🙏 Chúng tôi đã báo admin NEXBILL, admin sẽ trả lời trong chat này sớm nhất có thể. Trong lúc chờ, bạn cho biết tên cửa hàng, thành phố và số máy PS nhé?",
-    fil: "Sige 🙏 Naabisuhan na namin ang admin ng NEXBILL at sasagot sa chat na ito sa lalong madaling panahon. Habang naghihintay, puwede bang ibigay ang pangalan ng outlet, lungsod at bilang ng PS units?",
+    id: "Siap Kak 🙏 Aku sudah kabari admin, sebentar lagi langsung dibalas di chat ini ya (jam kerja biasanya cuma beberapa menit). Sambil nunggu, boleh tahu nama outlet, kota, dan jumlah unit PS-nya? Biar admin bisa langsung bantu tanpa nanya ulang 😊",
+    en: "Sure 🙏 I've let an admin know — you'll get a reply right here shortly (usually within minutes during working hours). While you wait, could you share your outlet name, city and number of PS units? That way the admin can help right away 😊",
+    ms: "Baik 🙏 Saya sudah maklumkan admin, sebentar lagi dibalas terus di chat ini. Sementara menunggu, boleh kongsi nama outlet, bandar dan jumlah unit PS? Supaya admin boleh terus bantu 😊",
+    th: "ได้เลยค่ะ 🙏 แจ้งแอดมินแล้ว เดี๋ยวจะตอบในแชทนี้เลย ระหว่างรอ ขอชื่อร้าน เมือง และจำนวนเครื่อง PS หน่อยได้ไหมคะ แอดมินจะได้ช่วยได้ทันที 😊",
+    vi: "Vâng 🙏 Mình đã báo admin, admin sẽ trả lời ngay tại đây. Trong lúc chờ, bạn cho mình xin tên cửa hàng, thành phố và số máy PS nhé, để admin hỗ trợ được ngay 😊",
+    fil: "Sige 🙏 Naabisuhan ko na ang admin, sasagot sila dito maya-maya. Habang naghihintay, puwede bang malaman ang pangalan ng outlet, lungsod at bilang ng PS units? Para makatulong agad ang admin 😊",
   },
   optOut: {
     id: "Baik Kak, kami tidak akan menghubungi lagi 🙏 Kalau suatu saat butuh, cukup chat ke nomor ini. Terima kasih!",
@@ -408,12 +523,36 @@ export const MK_TEXT = {
     fil: "Sige, hindi na kami makikipag-ugnayan 🙏 Kung kailangan mo kami, mag-message lang sa number na ito. Salamat!",
   },
   mediaOnly: {
-    id: "Terima kasih Kak 🙏 Untuk saat ini saya baru bisa membaca pesan teks. Tulis pertanyaannya di sini ya, atau balas 4 untuk bicara dengan admin.",
-    en: "Thank you 🙏 For now I can only read text messages. Please type your question here, or reply 4 to talk to an admin.",
-    ms: "Terima kasih 🙏 Buat masa ini saya hanya boleh membaca teks. Taip soalan anda di sini, atau balas 4 untuk bercakap dengan admin.",
-    th: "ขอบคุณค่ะ 🙏 ตอนนี้อ่านได้เฉพาะข้อความ พิมพ์คำถามที่นี่ หรือตอบ 4 เพื่อคุยกับแอดมิน",
-    vi: "Cảm ơn bạn 🙏 Hiện tôi chỉ đọc được tin nhắn văn bản. Hãy gõ câu hỏi ở đây, hoặc trả lời 4 để nói chuyện với admin.",
-    fil: "Salamat 🙏 Text lang ang nababasa ko sa ngayon. I-type ang tanong dito, o i-reply ang 4 para makausap ang admin.",
+    id: "Makasih Kak 🙏 Untuk sekarang aku baru bisa baca pesan teks. Tulis aja pertanyaannya di sini ya, atau balas 4 kalau mau ngobrol langsung dengan admin.",
+    en: "Thank you 🙏 For now I can only read text messages. Just type your question here, or reply 4 to chat with an admin.",
+    ms: "Terima kasih 🙏 Buat masa ini saya hanya boleh membaca teks. Taip sahaja soalan anda di sini, atau balas 4 untuk sembang dengan admin.",
+    th: "ขอบคุณค่ะ 🙏 ตอนนี้อ่านได้เฉพาะข้อความ พิมพ์คำถามที่นี่ได้เลย หรือตอบ 4 เพื่อคุยกับแอดมิน",
+    vi: "Cảm ơn bạn 🙏 Hiện mình chỉ đọc được tin nhắn văn bản. Cứ gõ câu hỏi ở đây, hoặc trả lời 4 để trò chuyện với admin.",
+    fil: "Salamat 🙏 Text lang muna ang nababasa ko. I-type lang ang tanong dito, o i-reply ang 4 para makausap ang admin.",
+  },
+  ack: {
+    id: "Siap Kak 😊 Kalau ada yang mau ditanyakan soal NEXBILL — harga, fitur, atau cara mulai coba gratis — chat aja ya, aku standby. Mau langsung coba? Balas 3, gratis {trial} hari 🙌",
+    en: "Got it 😊 If you have any questions about NEXBILL — pricing, features or how to start the free trial — just message me, I'm here. Want to try it now? Reply 3, free for {trial} days 🙌",
+    ms: "Baik 😊 Jika ada soalan tentang NEXBILL — harga, ciri atau cara mula cuba percuma — chat sahaja, saya sedia. Mahu cuba terus? Balas 3, percuma {trial} hari 🙌",
+    th: "รับทราบค่ะ 😊 ถ้ามีคำถามเรื่อง NEXBILL — ราคา ฟีเจอร์ หรือวิธีเริ่มทดลองฟรี — ทักมาได้เลย อยากลองเลยไหมคะ? ตอบ 3 ฟรี {trial} วัน 🙌",
+    vi: "Ok bạn 😊 Có câu hỏi gì về NEXBILL — giá, tính năng hay cách dùng thử miễn phí — cứ nhắn mình nhé. Muốn thử ngay? Trả lời 3, miễn phí {trial} ngày 🙌",
+    fil: "Sige 😊 Kung may tanong tungkol sa NEXBILL — presyo, features o paano magsimula ng libreng trial — mag-message lang. Gusto mong subukan agad? I-reply ang 3, libre nang {trial} araw 🙌",
+  },
+  ackRegistered: {
+    id: "Mantap Kak, selamat datang di NEXBILL! 🎉 Langkah pertama: tambahkan unit PS di menu *Rental PS › Tambah Unit* (nama unit + tarif per jam), lalu sambungkan TV-nya di *Kontrol Perangkat*. Di outlet ada berapa unit, Kak? Aku pandu sampai lancar 😊",
+    en: "Awesome, welcome to NEXBILL! 🎉 First step: add your PS units in *PS Rental › Add Unit* (unit name + hourly rate), then connect the TVs in *Device Control*. How many units do you have? I'll guide you until it runs smoothly 😊",
+    ms: "Hebat, selamat datang ke NEXBILL! 🎉 Langkah pertama: tambah unit PS di menu *Rental PS › Tambah Unit* (nama unit + kadar sejam), kemudian sambungkan TV di *Kawalan Peranti*. Ada berapa unit di outlet? Saya pandu sampai lancar 😊",
+    th: "เยี่ยมเลย ยินดีต้อนรับสู่ NEXBILL! 🎉 ขั้นแรก: เพิ่มเครื่อง PS ที่ *Rental PS › เพิ่มเครื่อง* (ชื่อเครื่อง + ราคาต่อชั่วโมง) แล้วเชื่อมทีวีที่ *การควบคุมอุปกรณ์* ร้านมีกี่เครื่องคะ? จะช่วยแนะนำจนใช้งานได้ลื่น 😊",
+    vi: "Tuyệt quá, chào mừng bạn đến với NEXBILL! 🎉 Bước đầu: thêm máy PS ở *Thuê PS › Thêm máy* (tên máy + giá theo giờ), rồi kết nối TV ở *Điều khiển thiết bị*. Cửa hàng có bao nhiêu máy? Mình hướng dẫn đến khi chạy mượt 😊",
+    fil: "Astig, welcome sa NEXBILL! 🎉 Unang hakbang: idagdag ang PS units sa *PS Rental › Add Unit* (pangalan + rate kada oras), saka ikonekta ang TV sa *Device Control*. Ilang unit ang nasa outlet mo? Gagabayan kita hanggang maayos 😊",
+  },
+  clarify: {
+    id: "Boleh banget Kak 😊 Biar aku bisa bantu pas, Kakak lagi cari info apa nih — harga paket, fitur tertentu, atau mau langsung coba gratis? Ceritain aja sedikit soal outletnya (berapa unit PS, di kota mana) ya 🙌",
+    en: "Of course 😊 So I can help properly, what are you looking for — plan prices, a specific feature, or trying it free right away? Tell me a little about your outlet (how many PS units, which city) 🙌",
+    ms: "Boleh sangat 😊 Supaya saya boleh bantu dengan tepat, anda cari maklumat apa — harga pakej, ciri tertentu, atau mahu terus cuba percuma? Ceritakan sedikit tentang outlet (berapa unit PS, di bandar mana) 🙌",
+    th: "ได้เลยค่ะ 😊 เพื่อให้ช่วยได้ตรงจุด กำลังหาข้อมูลอะไรอยู่คะ — ราคาแพ็กเกจ ฟีเจอร์ไหน หรืออยากลองฟรีเลย? เล่าเรื่องร้านนิดนึงก็ได้ค่ะ (มี PS กี่เครื่อง อยู่เมืองไหน) 🙌",
+    vi: "Được chứ 😊 Để mình giúp đúng ý, bạn đang tìm thông tin gì — giá gói, tính năng nào đó, hay muốn dùng thử miễn phí ngay? Kể mình nghe chút về cửa hàng nhé (bao nhiêu máy PS, ở thành phố nào) 🙌",
+    fil: "Oo naman 😊 Para matulungan kita nang tama, ano ang hinahanap mo — presyo ng plano, isang feature, o gusto mong subukan agad nang libre? Ikuwento lang nang kaunti ang outlet mo (ilang PS unit, saang lungsod) 🙌",
   },
 } satisfies Record<string, T6>;
 
@@ -425,14 +564,19 @@ export function mkText(lang: MarketingLang, key: MkTextKey, vars: Record<string,
   return Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), base);
 }
 
+/** Harga untuk teks tetap: "Rp6.000" bagi pelanggan Indonesia, "IDR 6,000" bagi pelanggan luar negeri (tanpa konversi kurs). */
+export function formatPriceFor(n: number, lang: MarketingLang): string {
+  return lang === "id" ? formatRp(n) : `IDR ${Math.round(n).toLocaleString("en-US")}`;
+}
+
 /** Variabel harga/tautan untuk teks tetap. */
-export function factVars(f: MarketingFacts): Record<string, string | number> {
-  const l = marketingLinks(f);
+export function factVars(f: MarketingFacts, lang: MarketingLang = "id"): Record<string, string | number> {
+  const l = marketingLinks(f, lang);
   return {
-    starter: formatRp(f.starterPerUnit),
+    starter: formatPriceFor(f.starterPerUnit, lang),
     min: f.starterMinUnits,
-    starterMin: formatRp(f.starterPerUnit * f.starterMinUnits),
-    pro: formatRp(f.proFlat),
+    starterMin: formatPriceFor(f.starterPerUnit * f.starterMinUnits, lang),
+    pro: formatPriceFor(f.proFlat, lang),
     pct: f.multiDiscountPct,
     charged: f.annualMonthsCharged,
     granted: f.annualMonthsGranted,
@@ -446,7 +590,7 @@ export function factVars(f: MarketingFacts): Record<string, string | number> {
 /** Jawaban menu angka tanpa AI. "customer" ditangani pemanggil (teks cara menautkan akun support). */
 export function menuReply(choice: Exclude<MenuChoice, "customer" | "human">, lang: MarketingLang, f: MarketingFacts): string {
   const key: MkTextKey = choice === "price" ? "price" : choice === "features" ? "features" : "trial";
-  return mkText(lang, key, factVars(f));
+  return mkText(lang, key, factVars(f, lang));
 }
 
 /** Pesan ringkas untuk petugas jaga (Telegram) saat prospek perlu admin. */

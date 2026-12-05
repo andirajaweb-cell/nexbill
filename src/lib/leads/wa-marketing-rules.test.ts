@@ -8,6 +8,8 @@ import {
   featureFactLines,
   formatRp,
   guessLang,
+  detectLang,
+  countryOfPhone,
   handoffNotifyDue,
   HANDOFF_NOTE,
   INBOUND_PREFIX,
@@ -19,6 +21,8 @@ import {
   marketingSystemPrompt,
   menuReply,
   MK_TEXT,
+  lastBotOffersMenu,
+  mkText,
   outletNameFromPrefill,
   parseMarketingAi,
   parseMenuChoice,
@@ -115,6 +119,12 @@ describe("botMayReply", () => {
     expect(botMayReply({ ...base, activities: [act({ createdBy: "admin-1", createdAt: ago(25 * 60) })] })).toEqual({ ok: true });
     // catatan admin biasa bukan pengambilalihan
     expect(botMayReply({ ...base, activities: [act({ type: "catatan", createdBy: "admin-1", content: "prospek bagus" })] })).toEqual({ ok: true });
+  });
+
+  it("menu angka tetap dijawab walau admin sempat menyapa (dulu prospek yang memilih 1/2 didiamkan)", () => {
+    const admin = act({ createdByName: ADMIN_PHONE_NAME, content: `${ADMIN_PHONE_PREFIX}Halo kak bisa dibantu?`, createdAt: ago(1) });
+    expect(botMayReply({ ...base, activities: [admin] })).toEqual({ ok: false, reason: "human_active" });
+    expect(botMayReply({ ...base, activities: [admin], menuChoice: true })).toEqual({ ok: true });
   });
 
   it("saklar #bot-off / #bot-on lewat catatan", () => {
@@ -214,5 +224,73 @@ describe("fakta & teks", () => {
     expect(price).toContain("Rp6.000/unit/bulan");
     expect(price).not.toMatch(/\{[a-z]+\}/i);
     expect(menuReply("trial", "en", FACTS)).toContain("https://www.nexbill.id/daftar");
+  });
+});
+
+describe("lastBotOffersMenu — menu dari riwayat lead (tahan restart bot)", () => {
+  const welcome = mkText("id", "welcome", { trial: 30 });
+  it("menu sambutan & jawaban harga/fitur/trial menawarkan menu", () => {
+    expect(lastBotOffersMenu([act({ createdByName: MARKETING_BOT_NAME, content: `${BOT_REPLY_PREFIX}${welcome}`, createdAt: ago(5) })], NOW)).toBe(true);
+    expect(lastBotOffersMenu([act({ createdByName: MARKETING_BOT_NAME, content: `${BOT_REPLY_PREFIX}💰 *Harga NEXBILL* ...`, createdAt: ago(5) })], NOW)).toBe(true);
+  });
+  it("admin menyapa setelah menu tidak membatalkan menu", () => {
+    expect(
+      lastBotOffersMenu(
+        [
+          act({ createdByName: MARKETING_BOT_NAME, content: `${BOT_REPLY_PREFIX}${welcome}`, createdAt: ago(3) }),
+          act({ createdByName: ADMIN_PHONE_NAME, content: `${ADMIN_PHONE_PREFIX}Halo kak bisa dibantu?`, createdAt: ago(2) }),
+        ],
+        NOW
+      )
+    ).toBe(true);
+  });
+  it("balasan bebas AI yang bertanya, atau menu yang sudah basi, tidak dihitung", () => {
+    expect(lastBotOffersMenu([act({ createdByName: MARKETING_BOT_NAME, content: `${BOT_REPLY_PREFIX}Wah mantap! Di outlet ada berapa unit PS, Kak?`, createdAt: ago(1) })], NOW)).toBe(false);
+    expect(lastBotOffersMenu([act({ createdByName: MARKETING_BOT_NAME, content: `${BOT_REPLY_PREFIX}${welcome}`, createdAt: ago(90) })], NOW)).toBe(false);
+    expect(lastBotOffersMenu([], NOW)).toBe(false);
+  });
+});
+
+describe("nada sambutan", () => {
+  it("sambutan tidak lagi memperkenalkan diri sebagai asisten otomatis", () => {
+    for (const l of MARKETING_LANGS) expect(mkText(l, "welcome", { trial: 30 }).toLowerCase()).not.toMatch(/otomatis|automatic|automatik|อัตโนมัติ|tự động/);
+  });
+});
+
+describe("calon pelanggan luar negeri (bahasa Inggris dll.)", () => {
+  it("kalimat Inggris tanpa kata kunci lama tetap terbaca English", () => {
+    for (const t of ["Can you tell me more about the features?", "What does this system do for my shop?", "Do you have a free trial?", "is it available in Singapore", "how much for 10 units"]) {
+      expect(detectLang(t), t).toEqual({ lang: "en", confident: true });
+    }
+  });
+  it("Indonesia & Melayu tidak tertukar dengan Inggris; pesan tanpa penanda = ragu", () => {
+    expect(guessLang("Fitur nya apa aja dan hrg brp ya")).toBe("id");
+    expect(guessLang("Boleh tak saya tahu harga pakej?", "en")).toBe("ms");
+    expect(detectLang("1").confident).toBe(false);
+    expect(detectLang("ok").confident).toBe(false);
+  });
+  it("negara nomor WhatsApp menentukan bahasa bila pesan ragu", () => {
+    expect(countryOfPhone("6281234567890")).toMatchObject({ code: "ID", lang: "id" });
+    expect(countryOfPhone("6591234567")).toMatchObject({ code: "SG", lang: "en" });
+    expect(countryOfPhone("60123456789")).toMatchObject({ code: "MY", lang: "ms" });
+    expect(countryOfPhone("6731234567")).toMatchObject({ code: "BN" });
+    expect(countryOfPhone("66812345678").lang).toBe("th");
+    expect(countryOfPhone("639171234567").lang).toBe("en");
+    expect(countryOfPhone("4915112345678")).toMatchObject({ code: "XX", lang: "en" });
+    expect(guessLang("1", guessLang("", countryOfPhone("6591234567").lang))).toBe("en");
+  });
+  it("harga untuk pelanggan luar negeri ditulis IDR, katalog dalam bahasanya", () => {
+    const f = { starterPerUnit: 6000, starterMinUnits: 5, proFlat: 199000, multiDiscountPct: 20, annualMonthsCharged: 10, annualMonthsGranted: 12, aiAddonMonthly: 149000, trialDays: 30, siteUrl: "https://nexbill.id" };
+    const en = menuReply("price", "en", f);
+    expect(en).toContain("IDR 6,000");
+    expect(en).toContain("IDR 199,000");
+    expect(en).toContain("Indonesian Rupiah");
+    expect(menuReply("price", "id", f)).toContain("Rp6.000");
+    expect(menuReply("features", "en", f)).toContain("katalog-fitur-nexbill.html?lang=en");
+    expect(menuReply("features", "id", f)).not.toContain("?lang=");
+  });
+  it("kosakata Inggris: minta admin & sapaan", () => {
+    for (const t of ["Can I speak to a real person?", "talk with the sales team", "contact sales please"]) expect(wantsHuman(t), t).toBe(true);
+    for (const t of ["Hi there!", "Good day", "hey team"]) expect(isGreetingOrPrefill(t), t).toBe(true);
   });
 });

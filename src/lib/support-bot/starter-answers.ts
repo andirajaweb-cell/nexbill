@@ -9,6 +9,8 @@
  * database yang dipakai. Menambah jawaban baru: tambahkan entri dengan `key` unik (jangan ganti key lama).
  */
 
+import { DEVICE_SETUP_ANSWERS, DEVICE_SETUP_TOPIC } from "./device-setup-answers";
+
 export interface StarterAnswer {
   key: string;
   topic: string;
@@ -30,6 +32,7 @@ export const STARTER_TOPICS = [
   "NEXBILL TV — instalasi",
   "NEXBILL TV — pemakaian",
   "NEXBILL TV — masalah",
+  "Setup kontrol perangkat (lengkap)",
   "Kontrol perangkat (Agent & smart plug)",
   "Internet putus / Mode Offline",
   "Printer & struk",
@@ -707,4 +710,8 @@ export const STARTER_ANSWERS: StarterAnswer[] = [
     answer:
       "Langkah darurat sambil menunggu tim: (1) dashboard tidak terbuka/internet mati → pakai Mode Offline di Rental PS (tunai); (2) TV terkunci → mulai sesi dari panel kasir NEXBILL TV (OK → PIN); (3) kontrol otomatis gagal → nyalakan TV/PS manual, sesi tetap dicatat. Tulis di Customer Service atau Telegram — kata \"semua TV\" / \"tidak bisa login\" ditandai darurat dan petugas jaga diberi tahu.",
   },
+
+  /* ------------------------------------------------------------- Setup kontrol perangkat (lengkap, 6 bahasa) ------------------------------------------------------------- */
+  // Versi Indonesia dari device-setup-answers.ts; versi bahasa lain dipakai knowledge.ts sesuai bahasa merchant.
+  ...DEVICE_SETUP_ANSWERS.map((a) => ({ key: a.key, topic: DEVICE_SETUP_TOPIC, question: a.question.id, answer: a.answer.id })),
 ];

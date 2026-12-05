@@ -62,7 +62,7 @@ export function buildN8nPayload(input: {
   model: string;
   now: Date;
 }): N8nPayload {
-  const vars = factVars(input.facts);
+  const vars = factVars(input.facts, input.lang);
   const templates = Object.fromEntries((Object.keys(MK_TEXT) as MkTextKey[]).map((k) => [k, mkText(input.lang, k, vars)])) as Record<MkTextKey, string>;
   const local = input.msg.phone.startsWith("62") ? `0${input.msg.phone.slice(2)}` : input.msg.phone;
   return {

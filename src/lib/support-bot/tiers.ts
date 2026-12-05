@@ -16,7 +16,7 @@ export type Intent = "urgent" | "human" | "greeting" | "thanks" | "not_resolved"
 
 const HUMAN_RE = /\b(bicara|ngobrol|hubungi|sambungkan|minta|mau)\b.{0,25}\b(tim|staf|staff|admin|cs|orang|manusia|operator|petugas)\b|\b(talk|speak)\b.{0,20}\b(human|person|agent|staff|team)\b|^\/tim\b/i;
 const GREETING_RE =
-  /^(halo+|hai+|hallo|hello|hi+|pagi|siang|sore|malam|selamat (pagi|siang|sore|malam)|assalamu.?alaikum|permisi|p+|min|kak|gan)([\s,]+(kak|kakak|min|admin|gan|bang|mas|mbak|tim|nexbill|cs|semua))*[\s!.,?🙏]*$/i;
+  /^(halo+|hai+|hallo|hello|hi+|hey+|hiya|pagi|siang|sore|malam|selamat (pagi|siang|sore|malam)|good (morning|afternoon|evening|day)|assalamu.?alaikum|permisi|p+|min|kak|gan)([\s,]+(kak|kakak|min|admin|gan|bang|mas|mbak|tim|team|nexbill|cs|semua|there|sir|madam|everyone))*[\s!.,?🙏👋]*$/i;
 const THANKS_RE = /^(ok(e|ay)?|sip+|siap|mantap|makasih|terima ?kasih|thanks?|thank you|thx|tq|ty|beres|done|sudah bisa|udah bisa|berhasil)[\s!.,?🙏👍]*$/i;
 const NOT_RESOLVED_RE = /\b(belum|masih|tetap|tetep|tidak|gak|ga|nggak|enggak|ndak)\b.{0,20}\b(bisa|berhasil|jalan|muncul|nyala|work|beres|terselesaikan|solved)\b|\bmasih (error|gagal|sama|belum)\b|\b(not|still) (working|solved|fixed)\b/i;
 const IS_BOT_RE = /\b(ini|kamu|anda)\b.{0,15}\b(bot|robot|ai|mesin|otomatis)\b|\b(are you|is this) (a )?(bot|robot|ai|human)\b|\bmanusia (atau|apa) (bot|robot)\b/i;
@@ -91,19 +91,53 @@ function pick<T>(arr: T[], seed: string): T {
  * Balasan tingkat 1 bergaya tim manusia: sapaan empatik → isi jawaban → langkah berikutnya. Tanpa
  * "Sumber:" kaku; bila panduan lengkap ada, disebut secara alami. `name` = nama staf merchant.
  */
-export function composeTier1Reply(match: Tier1Match, ctx: { name?: string | null; frustrated?: boolean; seed: string }): string {
-  const who = ctx.name && ctx.name !== "Staf" ? ` Kak ${ctx.name.split(" ")[0]}` : "";
-  const opener = ctx.frustrated
-    ? pick(
-        [
-          `Mohon maaf atas kendalanya${who}, kami paham ini bikin repot. Kita selesaikan pelan-pelan ya:`,
-          `Maaf ya${who}, pasti tidak nyaman. Coba langkah berikut dulu ya:`,
-        ],
-        ctx.seed
-      )
-    : pick([`Baik${who}, kami bantu ya.`, `Siap${who}, ini caranya:`, `Terima kasih sudah bertanya${who}.`, `Bisa${who}, begini langkahnya:`], ctx.seed);
+const OPENERS: Record<string, { calm: (who: string) => string[]; sorry: (who: string) => string[]; close: string; who: (first: string) => string }> = {
+  id: {
+    who: (f) => (f ? ` Kak ${f}` : ""),
+    calm: (w) => [`Baik${w}, kami bantu ya.`, `Siap${w}, ini caranya:`, `Terima kasih sudah bertanya${w}.`, `Bisa${w}, begini langkahnya:`],
+    sorry: (w) => [`Mohon maaf atas kendalanya${w}, kami paham ini bikin repot. Kita selesaikan pelan-pelan ya:`, `Maaf ya${w}, pasti tidak nyaman. Coba langkah berikut dulu ya:`],
+    close: 'Kalau setelah dicoba masih belum beres, tekan "Belum terselesaikan" — kami cek lebih detail dengan melihat kondisi akun outletmu.',
+  },
+  en: {
+    who: (f) => (f ? `, ${f}` : ""),
+    calm: (w) => [`Sure${w}, happy to help.`, `Of course${w}, here's how:`, `Thanks for asking${w}!`, `No problem${w}, here are the steps:`],
+    sorry: (w) => [`Sorry about the trouble${w} — we know it's a hassle. Let's fix it step by step:`, `So sorry${w}, that's frustrating. Try these steps first:`],
+    close: 'If it still isn\'t sorted after trying, tap "Not solved yet" — we\'ll dig deeper by checking your outlet\'s account.',
+  },
+  ms: {
+    who: (f) => (f ? `, ${f}` : ""),
+    calm: (w) => [`Baik${w}, kami bantu.`, `Boleh${w}, ini caranya:`, `Terima kasih kerana bertanya${w}.`, `Tiada masalah${w}, ini langkahnya:`],
+    sorry: (w) => [`Maaf atas masalah ini${w}. Kita selesaikan langkah demi langkah:`, `Maaf ya${w}, mesti tidak selesa. Cuba langkah berikut dahulu:`],
+    close: 'Jika masih belum selesai selepas dicuba, tekan "Belum selesai" — kami semak lebih lanjut termasuk akaun outlet anda.',
+  },
+  th: {
+    who: (f) => (f ? ` คุณ${f}` : ""),
+    calm: (w) => [`ได้เลยค่ะ${w} ยินดีช่วย`, `ได้ค่ะ${w} ทำแบบนี้นะคะ:`, `ขอบคุณที่ถามค่ะ${w}`, `ไม่มีปัญหาค่ะ${w} ขั้นตอนตามนี้:`],
+    sorry: (w) => [`ขออภัยในความไม่สะดวกค่ะ${w} ค่อย ๆ แก้ไปด้วยกันนะคะ:`, `ขอโทษนะคะ${w} ลองทำตามขั้นตอนนี้ก่อน:`],
+    close: 'ถ้าลองแล้วยังไม่หาย กด "ยังไม่หาย" — เราจะตรวจละเอียดขึ้นรวมถึงบัญชีร้านของคุณ',
+  },
+  fil: {
+    who: (f) => (f ? `, ${f}` : ""),
+    calm: (w) => [`Sige${w}, tutulong kami.`, `Oo naman${w}, ganito:`, `Salamat sa tanong${w}!`, `Walang problema${w}, narito ang mga hakbang:`],
+    sorry: (w) => [`Pasensya na sa abala${w}. Ayusin natin hakbang-hakbang:`, `Sorry${w}, nakakainis talaga. Subukan muna ang mga hakbang na ito:`],
+    close: 'Kung hindi pa rin ayos pagkatapos subukan, pindutin ang "Hindi pa ayos" — mas susuriin namin kasama ang account ng outlet mo.',
+  },
+  vi: {
+    who: (f) => (f ? ` ${f}` : ""),
+    calm: (w) => [`Vâng${w}, mình hỗ trợ ngay.`, `Được chứ${w}, làm thế này nhé:`, `Cảm ơn bạn đã hỏi${w}!`, `Không sao${w}, đây là các bước:`],
+    sorry: (w) => [`Xin lỗi vì sự bất tiện${w}. Mình cùng xử lý từng bước nhé:`, `Xin lỗi${w}, chắc khó chịu lắm. Thử các bước sau trước nhé:`],
+    close: 'Nếu thử xong vẫn chưa được, bấm "Chưa giải quyết" — chúng tôi sẽ kiểm tra kỹ hơn cả tài khoản cửa hàng của bạn.',
+  },
+};
+
+/** Balasan tingkat 1 (Jawaban Bot) dengan pembuka & penutup dalam bahasa merchant (bawaan Indonesia). */
+export function composeTier1Reply(match: Tier1Match, ctx: { name?: string | null; frustrated?: boolean; seed: string; lang?: string }): string {
+  const t = OPENERS[ctx.lang ?? "id"] ?? OPENERS.id;
+  const first = ctx.name && ctx.name !== "Staf" ? ctx.name.split(" ")[0] : "";
+  const who = t.who(first);
+  const opener = pick(ctx.frustrated ? t.sorry(who) : t.calm(who), ctx.seed);
   const title = match.chunk.title.replace(/[?.!]+$/, "");
-  return `${opener}\n\n${title}:\n${match.chunk.text.replace(/\n\([^)]*\)\s*$/, "").trim()}\n\nKalau setelah dicoba masih belum beres, tekan "Belum terselesaikan" — kami cek lebih detail dengan melihat kondisi akun outletmu.`;
+  return `${opener}\n\n${title}:\n${match.chunk.text.replace(/\n\([^)]*\)\s*$/, "").trim()}\n\n${t.close}`;
 }
 
 /* -------------------------------------------------------------- penanda tingkat -------------------------------------------------------------- */

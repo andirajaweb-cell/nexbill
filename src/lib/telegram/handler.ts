@@ -22,6 +22,7 @@ import {
   type TgUpdate,
 } from "./api";
 import { STARTER_TOPICS } from "@/lib/support-bot/starter-answers";
+import { topicLabelFor } from "@/lib/support-bot/device-setup-answers";
 import { TELEGRAM_GROUP_URL } from "@/lib/support/community";
 import { aiAvailable, escalateWithNotify, runSupportBrain, type BrainInput, type BrainResult } from "@/lib/support-bot/brain";
 import { helpMenu, tier1Answer } from "@/lib/support-bot/knowledge";
@@ -107,12 +108,13 @@ const TOPIC_ICON: Record<string, string> = {
   "NEXBILL TV — instalasi": "📺",
   "NEXBILL TV — pemakaian": "🕹️",
   "NEXBILL TV — masalah": "🛠️",
+  "Setup kontrol perangkat (lengkap)": "🧰",
   "Kontrol perangkat (Agent & smart plug)": "🔌",
   "Internet putus / Mode Offline": "📶",
   "Printer & struk": "🖨️",
   "Bantuan & Telegram": "💬",
 };
-const topicLabel = (topic: string) => `${TOPIC_ICON[topic] ?? "•"} ${topic}`;
+const topicLabel = (topic: string, lang = "id") => `${TOPIC_ICON[topic] ?? "•"} ${topicLabelFor(topic, lang)}`;
 const short = (s: string, n = 60) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 /** Tombol tetap di atas keyboard HP. */
@@ -134,11 +136,11 @@ function keyboardAction(text: string): "menu" | "status" | "team" | "group" | nu
 }
 
 async function menuHome(lang: string): Promise<TgInlineButton[][]> {
-  const items = await helpMenu();
+  const items = await helpMenu(lang);
   const topics = STARTER_TOPICS.map((topic, i) => ({ topic, i })).filter(({ topic }) => items.some((x) => x.topic === topic));
   const rows: TgInlineButton[][] = [];
   for (let k = 0; k < topics.length; k += 2) {
-    rows.push(topics.slice(k, k + 2).map(({ topic, i }) => ({ text: topicLabel(topic), callback_data: `mn:t:${i}` })));
+    rows.push(topics.slice(k, k + 2).map(({ topic, i }) => ({ text: topicLabel(topic, lang), callback_data: `mn:t:${i}` })));
   }
   rows.push([
     { text: botText(lang, "btnStatus"), callback_data: "mn:st" },
@@ -180,11 +182,11 @@ async function handleMenu(cq: TgCallbackQuery, data: string) {
   }
   if (kind === "t") {
     const topic = STARTER_TOPICS[Number(arg)];
-    const items = topic ? (await helpMenu()).filter((x) => x.topic === topic) : [];
+    const items = topic ? (await helpMenu(lang)).filter((x) => x.topic === topic) : [];
     if (!topic || items.length === 0) return;
     const rows: TgInlineButton[][] = items.map((x) => [{ text: short(x.question), callback_data: `mn:q:${x.key}` }]);
     rows.push([{ text: botText(lang, "btnBack"), callback_data: "mn:home" }]);
-    await editTelegramText(chatId, cq.message.message_id, botText(lang, "menuTopic", { topic: topicLabel(topic) }), rows);
+    await editTelegramText(chatId, cq.message.message_id, botText(lang, "menuTopic", { topic: topicLabel(topic, lang) }), rows);
     return;
   }
   if (kind === "st") {
@@ -196,7 +198,7 @@ async function handleMenu(cq: TgCallbackQuery, data: string) {
   const fresh = await logUserMessage({
     chatId,
     outletId: link.outletId,
-    body: kind === "q" ? `📖 ${(await helpMenu()).find((x) => x.key === arg)?.question ?? arg}` : botText(lang, "btnTeam"),
+    body: kind === "q" ? `📖 ${(await helpMenu(lang)).find((x) => x.key === arg)?.question ?? arg}` : botText(lang, "btnTeam"),
     // Ketukan berulang pada tombol yang sama (HP lambat/merchant menekan berkali-kali) dalam 1 menit = satu aksi.
     updateId: `cb:${chatId}:${cq.message.message_id}:${data}:${Math.floor(Date.now() / 60_000)}`,
   });
@@ -207,11 +209,11 @@ async function handleMenu(cq: TgCallbackQuery, data: string) {
     return;
   }
   if (kind === "q") {
-    const item = (await helpMenu()).find((x) => x.key === arg);
+    const item = (await helpMenu(lang)).find((x) => x.key === arg);
     if (!item) return;
     const body = composeTier1Reply(
       { chunk: { source: "Jawaban tim NEXBILL", title: item.question, text: item.answer }, score: 99, coverage: 1, confident: true },
-      { name: link.staffName, seed: `${chatId}:${cq.id}` }
+      { name: link.staffName, seed: `${chatId}:${cq.id}`, lang }
     );
     await reply(chatId, lang, body, link.outletId, { resolution: "faq", buttons: true });
   }
@@ -358,7 +360,7 @@ export async function handleTelegramUpdate(update: TgUpdate) {
   if (intent === "question") {
     const m = await tier1Answer(text, lang).catch(() => null);
     if (m) {
-      const body = composeTier1Reply(m, { name: link.staffName, frustrated: isFrustrated(text), seed: `${chatId}:${update.update_id}` });
+      const body = composeTier1Reply(m, { name: link.staffName, frustrated: isFrustrated(text), seed: `${chatId}:${update.update_id}`, lang });
       await reply(chatId, lang, body, link.outletId, { resolution: "faq", buttons: true });
       return;
     }

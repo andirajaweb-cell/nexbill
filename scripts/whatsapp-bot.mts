@@ -449,11 +449,15 @@ async function start() {
         const n = await recordInbound(phone, text);
         if (n > 0) console.log(`Balasan dari ${phone} dicatat ke ${n} lead.`);
         else if (SUPPORT_ON) {
-          await replyNotLinkedIfDue(phone, {
-            send: async (body) => {
-              return sendText(sock, replyJid, body);
+          await replyNotLinkedIfDue(
+            phone,
+            {
+              send: async (body) => {
+                return sendText(sock, replyJid, body);
+              },
             },
-          });
+            text
+          );
         }
       } catch (err) {
         console.error("Gagal mencatat balasan WhatsApp:", err);

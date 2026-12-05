@@ -148,3 +148,49 @@ export function pickStaff<T extends { outletId: string; role: string }>(matches:
   }
   return matches.find((x) => x.role === "owner") ?? matches[0];
 }
+
+/* ------------------------------------------------------------------ obrolan ringan & merchant baru ------------------------------------------------------------------ */
+
+const ACK_CORE = new Set(
+  "ok oke okey okay okee okeh oce sip siap baik noted done mantap mantab beres berhasil udah sudah sdh udh dah alright sure cool great nice registered signed logged got".split(" ")
+);
+const ACK_FILL = new Set(
+  "kak ka kakak min admin gan bro sis mas mba mbak ya yaa yah deh dong nih sih aja kok login masuk daftar register registrasi terdaftar bisa akun nya saya aku juga sekarang skrg barusan tadi ok oke sip siap udah sudah i ve im m i've ive have has already just it got up in now thanks thank you sir account".split(" ")
+);
+
+/**
+ * Balasan pendek tanpa pertanyaan — "ok", "siap kak", "sudah login kak", "udah daftar". Dijawab ramah
+ * tanpa AI dan TANPA tiket (dulu "Sudah login Kak." langsung jadi tiket support).
+ */
+export function isAcknowledgement(text: string): boolean {
+  const s = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").trim();
+  if (!s || /\?/.test(text)) return false;
+  const words = s.split(/\s+/);
+  if (words.length > 6) return false;
+  return words.some((w) => ACK_CORE.has(w)) && words.every((w) => ACK_CORE.has(w) || ACK_FILL.has(w));
+}
+
+/** Pertanyaan lanjutan tanpa topik: "gimana?", "terus?", "selanjutnya apa", "next" — lanjutkan percakapan, bukan tiket baru. */
+export function isFollowUpNudge(text: string): boolean {
+  const s = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!s || s.split(" ").length > 5) return false;
+  if (/^(so|and|ok|okay|then)?\s?(what('s| s| is)? next|now what|then what|what now|next step|next|how|so|and then|then|what should i do( next| now)?)( please| pls)?$/.test(s)) return true;
+  return /^(terus |trus |lalu |jadi |nah |kak |min |)(gimana|gmn|bagaimana|bgmn|gimn|terus|trus|lalu|selanjutnya|next|lanjut|habis itu|abis itu|setelah itu|apa lagi|terus apa|trus apa|langkah selanjutnya|caranya|gimana caranya|terus gimana|trus gmn)( kak| min| ya| nih| dong| sekarang| selanjutnya)*$/.test(s);
+}
+
+/** Outlet masih masa coba / belum pernah bayar → disambut sebagai merchant baru (onboarding), bukan tiket support. */
+export function isTrialJourney(subscriptionStatus: string | null | undefined): boolean {
+  return !subscriptionStatus || subscriptionStatus === "trial" || subscriptionStatus === "trial_expired" || subscriptionStatus === "pending_payment";
+}
+
+export type OnboardingStep = "units" | "devices" | "session";
+
+/** Langkah setup berikutnya merchant baru, dari status akun (unit & layar TV). */
+export function onboardingStep(s: { activeRentalUnits: number; tvScreens: { paired: boolean }[] } | null | undefined): OnboardingStep {
+  if (!s || s.activeRentalUnits <= 0) return "units";
+  if (!s.tvScreens.some((t) => t.paired)) return "devices";
+  return "session";
+}
+
+/** Tiket WhatsApp yang masih terbuka dalam jendela ini dipakai ulang (pesan lanjutan ditambahkan, bukan tiket baru). */
+export const WA_TICKET_REUSE_MS = 6 * 3600_000;

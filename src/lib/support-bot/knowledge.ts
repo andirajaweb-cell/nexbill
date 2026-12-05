@@ -28,6 +28,7 @@ import "@/lib/i18n/dict-devices-tvsetup";
 import "@/lib/i18n/dict-local-control";
 import { starterKeyOf, topicOfTags } from "./starter-tags";
 import { STARTER_ANSWERS } from "./starter-answers";
+import { DEVICE_SETUP_ANSWERS, localizedSetupAnswer, setupLangOf } from "./device-setup-answers";
 import { tier1Match, type Tier1Match } from "./tiers";
 import { formatChunks, groupDictEntries, searchChunks, splitMarkdownSections, type KnowledgeChunk } from "./knowledge-rules";
 
@@ -122,9 +123,26 @@ async function savedAnswerChunks(): Promise<KnowledgeChunk[]> {
   return (await loadSaved()).chunks;
 }
 
-/** Daftar menu bantuan (topik → pertanyaan) yang aktif. */
-export async function helpMenu(): Promise<MenuItem[]> {
-  return (await loadSaved()).menu;
+/**
+ * Daftar menu bantuan (topik → pertanyaan) yang aktif. `lang` ≠ "id": jawaban setup kontrol perangkat
+ * (device-setup-answers.ts) tampil dalam bahasa merchant — bila admin belum mengubahnya di Jawaban Bot.
+ */
+export async function helpMenu(lang = "id"): Promise<MenuItem[]> {
+  const menu = (await loadSaved()).menu;
+  if (setupLangOf(lang) === "id") return menu;
+  return menu.map((m) => {
+    const loc = localizedSetupAnswer(m.key, lang);
+    const original = STARTER_ANSWERS.find((a) => a.key === m.key);
+    // Diubah admin di Platform Admin (teks berbeda dari bawaan) → versi admin yang dipakai.
+    const edited = original && (original.question !== m.question || original.answer !== m.answer);
+    return loc && !edited ? { ...m, question: loc.question, answer: loc.answer } : m;
+  });
+}
+
+/** Jawaban setup kontrol perangkat dalam bahasa merchant sebagai potongan pengetahuan (tingkat 1 & AI). */
+function setupChunks(lang: string): KnowledgeChunk[] {
+  const l = setupLangOf(lang);
+  return DEVICE_SETUP_ANSWERS.map((a) => ({ source: "Jawaban tim NEXBILL", title: a.question[l], text: `${a.answer[l]}\n(${a.keywords})` }));
 }
 
 export function clearSavedAnswerCache() {
@@ -133,7 +151,7 @@ export function clearSavedAnswerCache() {
 
 /** Cari di panduan perangkat, kendala NEXBILL TV yang diketahui, dan jawaban tim tersimpan. */
 export async function searchKnowledge(query: string, lang: string): Promise<string> {
-  const saved = await savedAnswerChunks();
+  const saved = [...(await savedAnswerChunks()), ...(setupLangOf(lang) === "id" ? [] : setupChunks(lang))];
   const all = [...saved, ...(await docChunks()), ...deviceChunks(lang)];
   // Jawaban tim diutamakan: dicari terpisah lalu ditaruh di depan.
   const fromSaved = searchChunks(query, saved, { limit: 3, maxChars: 3500 });
@@ -142,12 +160,13 @@ export async function searchKnowledge(query: string, lang: string): Promise<stri
 }
 
 /**
- * Tingkat 1 (tanpa AI): cocokkan pertanyaan dengan Jawaban Bot (jawaban tim + bawaan). Hanya untuk outlet
- * berbahasa Indonesia — jawaban bawaan berbahasa Indonesia; bahasa lain langsung ke tingkat 2.
+ * Tingkat 1 (tanpa AI): cocokkan pertanyaan dengan Jawaban Bot (jawaban tim + bawaan). Bahasa Indonesia:
+ * semua jawaban; bahasa lain: jawaban setup kontrol perangkat (6 bahasa) — sisanya ke tingkat 2.
  */
 export async function tier1Answer(query: string, lang: string): Promise<Tier1Match | null> {
-  if (lang !== "id") return null;
-  const chunks = await savedAnswerChunks();
+  // Bahasa selain Indonesia: tingkat 1 hanya dari jawaban setup kontrol perangkat yang tersedia 6 bahasa;
+  // pertanyaan lain langsung ke tingkat 2 (AI).
+  const chunks = setupLangOf(lang) === "id" ? await savedAnswerChunks() : setupChunks(lang);
   // Pertanyaan yang sama persis dengan judul Jawaban Bot (mis. dipilih dari menu) → pasti cocok.
   const norm = (x: string) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const exact = chunks.find((c) => norm(c.title) === norm(query));

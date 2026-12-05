@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  isAcknowledgement,
+  isFollowUpNudge,
+  isTrialJourney,
+  onboardingStep,
   botPhoneFromJid,
   isWaChatId,
   makeWaCode,
@@ -98,5 +102,37 @@ describe("support WhatsApp — aturan", () => {
         expect(ph(e[l]), `${key}.${l}`).toBe(ph(e.id));
       }
     }
+  });
+});
+
+
+describe("obrolan ringan merchant baru (tanpa tiket)", () => {
+  it("balasan pendek dikenali sebagai acknowledgement", () => {
+    for (const t of ["Sudah login Kak.", "ok", "Oke kak", "siap min 🙏", "udah daftar", "sudah register kak", "sip", "Berhasil login"]) expect(isAcknowledgement(t), t).toBe(true);
+  });
+  it("pertanyaan dan kalimat berisi masalah bukan acknowledgement", () => {
+    for (const t of ["sudah login tapi unit tidak muncul", "ok?", "gimana caranya tutup shift", "TV tidak mau nyala", "makasih banyak ya kak sudah dibantu sampai beres semua"]) expect(isAcknowledgement(t), t).toBe(false);
+  });
+  it("pertanyaan lanjutan tanpa topik", () => {
+    for (const t of ["Gimana", "gimana kak?", "terus?", "selanjutnya", "trus gmn", "next"]) expect(isFollowUpNudge(t), t).toBe(true);
+    for (const t of ["gimana cara tutup shift", "terus TV nya mati"]) expect(isFollowUpNudge(t), t).toBe(false);
+  });
+  it("masa coba / belum bayar = onboarding", () => {
+    for (const s of [null, undefined, "trial", "trial_expired", "pending_payment"]) expect(isTrialJourney(s)).toBe(true);
+    for (const s of ["active", "grace", "free_forever"]) expect(isTrialJourney(s)).toBe(false);
+  });
+  it("langkah onboarding mengikuti isi akun", () => {
+    expect(onboardingStep(null)).toBe("units");
+    expect(onboardingStep({ activeRentalUnits: 0, tvScreens: [] })).toBe("units");
+    expect(onboardingStep({ activeRentalUnits: 4, tvScreens: [] })).toBe("devices");
+    expect(onboardingStep({ activeRentalUnits: 4, tvScreens: [{ paired: true }] })).toBe("session");
+  });
+});
+
+describe("obrolan ringan dalam bahasa Inggris", () => {
+  it("acknowledgement & pertanyaan lanjutan English", () => {
+    for (const t of ["ok thanks", "got it", "alright", "I've registered", "already signed up", "logged in now"]) expect(isAcknowledgement(t), t).toBe(true);
+    for (const t of ["what's next?", "now what", "then?", "what should I do next"]) expect(isFollowUpNudge(t), t).toBe(true);
+    expect(isAcknowledgement("ok but the TV won't turn on")).toBe(false);
   });
 });

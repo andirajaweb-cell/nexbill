@@ -11,6 +11,7 @@
 import { aiAvailable, escalateWithNotify, runSupportBrain, type BrainInput, type BrainResult } from "@/lib/support-bot/brain";
 import { helpMenu, tier1Answer } from "@/lib/support-bot/knowledge";
 import { STARTER_TOPICS } from "@/lib/support-bot/starter-answers";
+import { topicLabelFor } from "@/lib/support-bot/device-setup-answers";
 import { composeTier1Reply, detectIntent, isFeedbackEcho, isFrustrated, MAX_MESSAGES_PER_10_MIN, nameVar, nextTier, type Feedback } from "@/lib/support-bot/tiers";
 import { TELEGRAM_GROUP_URL } from "@/lib/support/community";
 import { botText } from "@/lib/telegram/bot-text";
@@ -21,6 +22,7 @@ import {
   DASHBOARD_URL,
   logMessage,
   logUserMessage,
+  notifyOnCall,
   outletLang,
   recentConversation,
   recordBotError,
@@ -28,18 +30,44 @@ import {
   threadForTelegramMessage,
   userMessagesSince,
 } from "@/lib/telegram/support-service";
-import { numberedList, parseLinkMessage, parseNumberReply, parseWaCommand, stateFresh, toWhatsAppText, waChatId, WA_NOT_LINKED_COOLDOWN_MS, type WaMenuState } from "./rules";
+import {
+  isAcknowledgement,
+  isFollowUpNudge,
+  isTrialJourney,
+  numberedList,
+  onboardingStep,
+  parseLinkMessage,
+  parseNumberReply,
+  parseWaCommand,
+  stateFresh,
+  toWhatsAppText,
+  waChatId,
+  WA_NOT_LINKED_COOLDOWN_MS,
+  WA_TICKET_REUSE_MS,
+  type WaMenuState,
+} from "./rules";
 import {
   appendToWaTicket,
   createWaTicket,
   markWaTeamReplySent,
   notLinkedNoticeSentSince,
   pendingWaTeamReplies,
+  recentOpenWaTicket,
   redeemWaLinkCode,
   resolveWaStaff,
   type WaStaff,
 } from "./service";
 import { waText } from "./text";
+import { countryOfPhone, detectLang } from "@/lib/leads/wa-marketing-rules";
+
+/**
+ * Bahasa balasan: bahasa outlet (pengaturan dashboard), KECUALI pesan ini jelas ditulis dalam bahasa lain
+ * (mis. kasir/owner asing menulis English di outlet berbahasa Indonesia) — dijawab dalam bahasa pesannya.
+ */
+function replyLang(outletLangCode: string, text: string): string {
+  const d = detectLang(text);
+  return d.confident && d.lang !== outletLangCode ? d.lang : outletLangCode;
+}
 
 export interface WaSender {
   /** Kirim teks ke nomor ini; mengembalikan id pesan WhatsApp (untuk balasan ke pesan tim). */
@@ -81,16 +109,16 @@ async function answer(out: WaSender, staff: WaStaff, lang: string, text: string,
 }
 
 async function sendMenu(out: WaSender, staff: WaStaff, lang: string) {
-  const items = await helpMenu();
+  const items = await helpMenu(lang);
   const topics = STARTER_TOPICS.filter((t) => items.some((x) => x.topic === t));
   states.set(staff.phone, { kind: "home", topics, at: Date.now() });
-  await out.send(`${waText(lang, "menuIntro")}\n\n${numberedList(topics)}\n\n${waText(lang, "menuFooter")}`);
+  await out.send(`${waText(lang, "menuIntro")}\n\n${numberedList(topics.map((t) => topicLabelFor(t, lang)))}\n\n${waText(lang, "menuFooter")}`);
 }
 
 async function sendTopic(out: WaSender, staff: WaStaff, lang: string, topic: string) {
-  const items = (await helpMenu()).filter((x) => x.topic === topic);
+  const items = (await helpMenu(lang)).filter((x) => x.topic === topic);
   states.set(staff.phone, { kind: "topic", topic, keys: items.map((x) => x.key), at: Date.now() });
-  await out.send(`${waText(lang, "topicIntro", { topic })}\n\n${numberedList(items.map((x) => x.question))}`);
+  await out.send(`${waText(lang, "topicIntro", { topic: topicLabelFor(topic, lang) })}\n\n${numberedList(items.map((x) => x.question))}`);
 }
 
 /**
@@ -106,7 +134,7 @@ export async function handleWaSupportMessage(msg: WaIncoming, out: WaSender): Pr
   if (code) {
     const linked = await redeemWaLinkCode(code, msg.phone);
     if (!linked) {
-      await out.send(waText("id", "linkInvalid", { url: chatUrl }));
+      await out.send(waText(countryOfPhone(msg.phone).lang, "linkInvalid", { url: chatUrl }));
       return "handled";
     }
     const lang = await outletLang(linked.outletId);
@@ -117,7 +145,7 @@ export async function handleWaSupportMessage(msg: WaIncoming, out: WaSender): Pr
 
   const { staff, all } = await resolveWaStaff(msg.phone);
   if (!staff) return "not_staff";
-  const lang = await outletLang(staff.outletId);
+  const lang = replyLang(await outletLang(staff.outletId), text);
 
   if (!text) {
     if (msg.mediaOnly) await out.send(waText(lang, "textOnly", { url: chatUrl }));
@@ -159,11 +187,11 @@ export async function handleWaSupportMessage(msg: WaIncoming, out: WaSender): Pr
       return "handled";
     }
     if (st.kind === "topic" && st.keys[num - 1]) {
-      const item = (await helpMenu()).find((x) => x.key === st.keys[num - 1]);
+      const item = (await helpMenu(lang)).find((x) => x.key === st.keys[num - 1]);
       if (item) {
         const body = composeTier1Reply(
           { chunk: { source: "Jawaban tim NEXBILL", title: item.question, text: item.answer }, score: 99, coverage: 1, confident: true },
-          { name: staff.staffName, seed: `${chatId}:${msg.msgId}` }
+          { name: staff.staffName, seed: `${chatId}:${msg.msgId}`, lang }
         );
         await answer(out, staff, lang, body, "faq");
         return "handled";
@@ -219,6 +247,33 @@ export async function handleWaSupportMessage(msg: WaIncoming, out: WaSender): Pr
   const intent = detectIntent(text);
   const turns = await recentConversation(chatId);
   const earlierUser = turns.filter((t) => t.role === "user" && !isFeedbackEcho(t.body)).length > 1;
+  // Outlet masa coba / belum pernah bayar = merchant baru: disambut & dipandu setup, bukan dilempar ke tiket.
+  const status = await accountStatus(staff.outletId).catch(() => null);
+  const trial = isTrialJourney(status?.subscription?.status);
+
+  // Obrolan ringan ("Sudah login Kak.", "ok", "Gimana?") — dulu langsung jadi tiket support. Sekarang:
+  // tiket yang masih terbuka dipakai ulang, merchant baru dipandu langkah setup berikutnya, sisanya dijawab hangat.
+  if (intent === "question" || intent === "vague") {
+    const ack = isAcknowledgement(text);
+    const nudge = isFollowUpNudge(text);
+    if (ack || nudge) {
+      const openTicket = nudge ? await recentOpenWaTicket(chatId, WA_TICKET_REUSE_MS).catch(() => null) : null;
+      if (openTicket) {
+        await appendToWaTicket(openTicket, staff, text);
+        await say(out, chatId, staff.outletId, waText(lang, "ticketPending", { name, ticket: openTicket.slice(0, 8) }), { resolution: "ticket", threadId: openTicket });
+        return "handled";
+      }
+      if (trial) {
+        const step = onboardingStep(status);
+        await say(out, chatId, staff.outletId, waText(lang, step === "units" ? "obUnits" : step === "devices" ? "obDevices" : "obSession", { name }));
+        return "handled";
+      }
+      if (ack) {
+        await say(out, chatId, staff.outletId, waText(lang, "ackPaid", { name }));
+        return "handled";
+      }
+    }
+  }
 
   switch (intent) {
     case "human":
@@ -243,7 +298,7 @@ export async function handleWaSupportMessage(msg: WaIncoming, out: WaSender): Pr
       break;
     }
     case "vague":
-      if (!earlierUser) {
+      if (!earlierUser || (trial && !aiAvailable())) {
         await say(out, chatId, staff.outletId, botText(lang, "clarify", { name }));
         await sendMenu(out, staff, lang);
         return "handled";
@@ -256,23 +311,44 @@ export async function handleWaSupportMessage(msg: WaIncoming, out: WaSender): Pr
   if (intent === "question") {
     const m = await tier1Answer(text, lang).catch(() => null);
     if (m) {
-      await answer(out, staff, lang, composeTier1Reply(m, { name: staff.staffName, frustrated: isFrustrated(text), seed: `${chatId}:${msg.msgId}` }), "faq");
+      await answer(out, staff, lang, composeTier1Reply(m, { name: staff.staffName, frustrated: isFrustrated(text), seed: `${chatId}:${msg.msgId}`, lang }), "faq");
       return "handled";
     }
   }
-  await runAi(out, staff, lang, turns);
+  await runAi(out, staff, lang, turns, undefined, { trial });
   return "handled";
 }
 
 /** Nomor asing (bukan staf, bukan lead CRM): beri tahu cara menautkan — paling sering sekali per 24 jam. */
-export async function replyNotLinkedIfDue(phone: string, out: WaSender) {
+export async function replyNotLinkedIfDue(phone: string, out: WaSender, text = "") {
   const chatId = waChatId(phone);
   if (await notLinkedNoticeSentSince(chatId, WA_NOT_LINKED_COOLDOWN_MS).catch(() => true)) return;
-  await say(out, chatId, null, waText("id", "notLinked", { url: chatUrl }));
+  // Bahasa: isi pesan, lalu negara nomor (dulu selalu Bahasa Indonesia).
+  const d = detectLang(text);
+  const lang = d.confident ? d.lang : countryOfPhone(phone).lang;
+  await say(out, chatId, null, waText(lang, "notLinked", { url: chatUrl }));
 }
 
-async function runAi(out: WaSender, staff: WaStaff, lang: string, turns: Awaited<ReturnType<typeof recentConversation>>, tierNote?: string) {
+/** Catatan untuk asisten AI saat outlet masih masa coba (merchant baru). */
+const TRIAL_NOTE =
+  "Merchant ini BARU (masa coba gratis, belum berlangganan). Sambut dengan hangat dan antusias seperti admin yang akrab, pandu setup langkah demi langkah (tambah unit → sambungkan TV/perangkat → coba satu sesi), satu langkah per balasan. JANGAN teruskan_ke_tim kecuali merchant jelas minta bicara dengan tim, soal tagihan/pembayaran/langganan, atau darurat.";
+
+async function runAi(
+  out: WaSender,
+  staff: WaStaff,
+  lang: string,
+  turns: Awaited<ReturnType<typeof recentConversation>>,
+  tierNote?: string,
+  opts: { trial?: boolean } = {}
+) {
   const latest = [...turns].reverse().find((t) => t.role === "user" && !isFeedbackEcho(t.body))?.body ?? "";
+  if (!aiAvailable() && opts.trial) {
+    // Merchant baru + AI tidak tersedia: jangan buat tiket untuk pertanyaan biasa. Petugas jaga dikabari
+    // (Telegram) dan membalas langsung di chat ini; merchant diberi jawaban hangat.
+    await notifyOnCall(`🆕 Merchant baru (masa coba) bertanya di WhatsApp — ${staff.outletName} · ${staff.staffName} (${staff.phone})\n${latest.slice(0, 300)}`).catch(() => 0);
+    await say(out, waChatId(staff.phone), staff.outletId, waText(lang, "softHandoff", { name: nameVar(staff.staffName, lang) }));
+    return;
+  }
   if (!aiAvailable()) {
     await escalateToTeam(out, staff, lang, latest, { tried: tierNote ? "Jawaban FAQ sudah dicoba, belum terselesaikan." : "Belum ada di Jawaban Bot (FAQ).", priority: tierNote ? "P2" : "P3" });
     return;
@@ -280,8 +356,13 @@ async function runAi(out: WaSender, staff: WaStaff, lang: string, turns: Awaited
   void out.typing?.();
   let result: BrainResult;
   const refs = new Map<string, string>();
+  // Tiket WhatsApp yang masih terbuka → asisten tidak membuat tiket kedua untuk percakapan yang sama.
+  const openTicket = await recentOpenWaTicket(waChatId(staff.phone), WA_TICKET_REUSE_MS).catch(() => null);
+  const alreadyEscalated = openTicket ? { ref: openTicket.slice(0, 8), priority: "P3" as SupportPriority } : null;
+  if (openTicket) refs.set(openTicket.slice(0, 8), openTicket);
+  const note = [opts.trial ? TRIAL_NOTE : "", tierNote ?? ""].filter(Boolean).join("\n") || undefined;
   try {
-    result = await runSupportBrain({ ...brainBase(staff, lang, refs), turns, tierNote });
+    result = await runSupportBrain({ ...brainBase(staff, lang, refs), turns, tierNote: note, alreadyEscalated });
   } catch (err) {
     await recordBotError("asisten AI (WhatsApp)", err);
     await escalateToTeam(out, staff, lang, latest, { tried: "Asisten AI sedang gangguan — diteruskan otomatis.", priority: "P2" });
@@ -358,6 +439,15 @@ async function escalateToTeam(out: WaSender, staff: WaStaff, lang: string, note:
   states.delete(staff.phone);
   const turns = await recentConversation(chatId);
   const userLines = turns.filter((t) => t.role === "user" && !isFeedbackEcho(t.body)).map((t) => t.body);
+  // Sudah ada tiket terbuka dari chat ini (≤ 6 jam): tambahkan ke tiket itu, jangan buat tiket baru
+  // (dulu "Sudah login" lalu "Gimana" menghasilkan dua tiket berturut-turut). Darurat P1 tetap tiket baru.
+  const existing = opts.priority === "P1" ? null : await recentOpenWaTicket(chatId, WA_TICKET_REUSE_MS).catch(() => null);
+  if (existing) {
+    const latest = note || userLines[userLines.length - 1] || "";
+    if (latest) await appendToWaTicket(existing, staff, latest);
+    await say(out, chatId, staff.outletId, waText(lang, "ticketPending", { name: nameVar(staff.staffName, lang), ticket: existing.slice(0, 8) }), { resolution: "ticket", threadId: existing });
+    return;
+  }
   const summary = (note || userLines.slice(-3).join(" / ") || "Merchant minta bicara dengan staf lewat WhatsApp.").slice(0, 2000);
   const priority = enforcedPriority(opts.priority ?? "P3", { text: [note, ...userLines].join(" ") });
   const status = await accountStatus(staff.outletId).catch(() => null);

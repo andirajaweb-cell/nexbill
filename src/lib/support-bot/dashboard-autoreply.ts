@@ -135,7 +135,7 @@ export async function autoReplySupportThread(threadId: string, opts: { feedback?
         // Tingkat 1 hanya untuk pertanyaan baru tanpa lampiran (FAQ tidak bisa melihat foto/konteks).
         const m = intent === "question" && !hasAttachment ? await tier1Answer(text, lang).catch(() => null) : null;
         out = m
-          ? { body: composeTier1Reply(m, { name: staffName, frustrated: isFrustrated(text), seed: answering.id }), tier: "faq", escalated: pending }
+          ? { body: composeTier1Reply(m, { name: staffName, frustrated: isFrustrated(text), seed: answering.id, lang }), tier: "faq", escalated: pending }
           : await toAi();
       }
     }

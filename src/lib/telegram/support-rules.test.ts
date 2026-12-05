@@ -79,7 +79,7 @@ describe("teks Telegram", () => {
         expect(ph(entry[l]), `${key}.${l}`).toBe(base);
       }
     }
-    expect(botText("xx", "appended", { ticket: "ab12" })).toBe("Siap, sudah kami tambahkan ke tiket #ab12. Staf kami membalas di sini ya 🙏");
+    expect(botText("xx", "appended", { ticket: "ab12" })).toBe("Siap, sudah aku tambahkan ke tiket #ab12 ya 🙏 Tim kami lanjut bantu di chat ini.");
   });
 });
 
