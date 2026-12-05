@@ -38,6 +38,9 @@ import {
   normalizeHandshake,
   isRelayAction,
   checkActionAllowed,
+  checkPlatformAllowed,
+  normalizeMac,
+  validateTvPlatform,
   validateHdmiPort,
   validateAndroidPackage,
   isPrivateLanIPv4,
@@ -487,6 +490,26 @@ const httpServer = createServer((req, res) => {
       return;
     }
 
+    // 2b. v1.6: TV Samsung/LG (tvPlatform) hanya untuk agent yang melaporkan "smart_tv_lan". Agent
+    //     lama yang menerima tvPlatform akan mengabaikannya dan mencoba ADB ke TV Samsung/LG — gagal
+    //     dengan pesan yang membingungkan — jadi hub menolaknya lebih dulu dengan pesan yang jelas.
+    const platform = validateTvPlatform(payload.tvPlatform);
+    if (platform === null) {
+      reply({ ok: false, code: "INVALID_PARAMS", error: `Jenis TV "${String(payload.tvPlatform)}" tidak dikenal.` });
+      return;
+    }
+    const platformAllowed = checkPlatformAllowed(agent.capabilities, platform, agent.agentVersion);
+    if (!platformAllowed.ok) {
+      reply({ ok: false, code: "UNSUPPORTED_ACTION", error: platformAllowed.error });
+      return;
+    }
+    const smartTv: { tvPlatform?: "samsung" | "lg"; mac?: string } = {};
+    if (platform !== "android") {
+      smartTv.tvPlatform = platform;
+      const mac = normalizeMac(payload.mac);
+      if (mac) smartTv.mac = mac;
+    }
+
     // 3. Parameter khusus per perintah divalidasi di sini DAN divalidasi ulang oleh agent v1.2.
     //    Hanya parameter milik perintah itu yang ikut dikirim — perintah lain tidak pernah
     //    membawa hdmiPort/browserPackage, meski pemanggil menyertakannya.
@@ -533,6 +556,7 @@ const httpServer = createServer((req, res) => {
         port: payload.port,
         adbPath: payload.adbPath,
         ...extra,
+        ...smartTv,
       });
     });
 

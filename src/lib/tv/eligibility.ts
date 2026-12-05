@@ -52,13 +52,42 @@ export interface TvEligibility {
 const SMART_PLUG = new Set(["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic"]);
 const ADB = new Set(["android_tv_adb", "android_tv_relay"]);
 
-export function assessTvEligibility(tvType: string | null | undefined, deviceProtocol: string | null | undefined, hasTvApp = false): TvEligibility {
+/** v1.6: jenis TV di balik perangkat android_tv_relay — "samsung"/"lg" dikontrol lewat jaringan lokal TV-nya. */
+export function relayPlatformOf(deviceProtocol: string | null | undefined, deviceConfig: string | null | undefined): "samsung" | "lg" | null {
+  if (deviceProtocol !== "android_tv_relay" || !deviceConfig) return null;
+  try {
+    const p = (JSON.parse(deviceConfig) as { platform?: unknown }).platform;
+    return p === "samsung" || p === "lg" ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export function assessTvEligibility(
+  tvType: string | null | undefined,
+  deviceProtocol: string | null | undefined,
+  hasTvApp = false,
+  relayPlatform: "samsung" | "lg" | null = null
+): TvEligibility {
   if (tvType === "analog_tv") {
     return {
       level: "unsupported",
       label: "Tidak didukung",
       reason: "TV analog tidak punya sistem operasi, jadi tidak bisa membuka halaman screensaver NEXBILL.",
       control: "n/a",
+    };
+  }
+
+  // v1.6: Smart TV Samsung (Tizen) / LG (webOS) yang dikontrol NexbillAgent lewat jaringan lokal:
+  // TV masuk standby (tidak diputus listriknya) dan agent bisa membuka halaman screensaver di browser
+  // TV. Diizinkan dengan peringatan — browser bawaan sebagian model Samsung menolak dibuka dari jaringan.
+  if (tvType === "smart_tv" && relayPlatform) {
+    const brand = relayPlatform === "samsung" ? "Samsung" : "LG";
+    return {
+      level: "warning",
+      label: `Perlu dicek — TV ${brand}`,
+      reason: `TV ${brand} ini dikontrol NexbillAgent lewat jaringan lokal: saat sesi selesai TV masuk standby atau membuka screensaver, tanpa memutus listrik. Uji "Buka screensaver" di Pengaturan Layar — bila model TV ini menolaknya, TV cukup ditidurkan.`,
+      control: "adb",
     };
   }
 

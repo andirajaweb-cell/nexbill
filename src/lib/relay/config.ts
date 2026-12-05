@@ -59,7 +59,7 @@
  * 127.0.0.1 only, closing off RELAY_WS_PORT from the LAN/internet entirely.
  */
 
-import type { RelayAction, RelayCapability } from "./capabilities";
+import type { RelayAction, RelayCapability, TvPlatform } from "./capabilities";
 import type { RelayLocalConfigMessage, RelayLocalConfigRequest, RelayLocalInfo } from "./local-control";
 
 // WebSocket port: agents connect here (outbound from the outlet).
@@ -173,6 +173,10 @@ export interface RelayTvInfo {
   android?: string;
   /** Paket aplikasi di TV yang bisa membuka alamat web — dipakai dashboard untuk menawarkan pilihan browser, supaya merchant tidak perlu mengetik nama paket. */
   browsers?: string[];
+  /** v1.6: sistem operasi TV non-Android ("Tizen" / "webOS"). */
+  os?: string;
+  /** v1.6: MAC yang dibaca agent dari TV (untuk Wake-on-LAN). */
+  mac?: string;
 }
 
 /** Agent -> Hub, the result of executing a command. */
@@ -216,6 +220,10 @@ export interface RelayDispatchRequest {
   adbPath?: string;
   hdmiPort?: number;
   browserPackage?: string;
+  /** v1.6: "samsung" | "lg" = TV non-Android lewat API jaringan lokalnya. Kosong = Android (ADB). */
+  tvPlatform?: TvPlatform;
+  /** v1.6: MAC TV untuk Wake-on-LAN (opsional — agent juga membacanya sendiri dari TV). */
+  mac?: string;
 }
 
 /**

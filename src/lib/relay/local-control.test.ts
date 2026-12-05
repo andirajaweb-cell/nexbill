@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { agentBaseUrls, buildLocalUnits, parseLocalInfo, parseTasmotaLocalIp, sessionEndsAtMs, withTasmotaLocalIp } from "./local-control";
+import { agentBaseUrls, buildLocalUnits, invalidRelayTvConfig, parseLocalInfo, parseTasmotaLocalIp, sessionEndsAtMs, withTasmotaLocalIp } from "./local-control";
 import { deriveLocalSecrets } from "./local-control-secrets";
 
 const tv = (agent: string, ip = "192.168.1.50") => JSON.stringify({ relayAgentId: agent, ip, port: 5555 });
@@ -31,6 +31,24 @@ describe("buildLocalUnits", () => {
     expect(Object.fromEntries(uncovered.map((u) => [u.id, u.reason]))).toEqual({ u3: "no_local_ip", u4: "cloud_only", u5: "no_device", u6: "other_agent" });
   });
 
+  it("passes the TV platform + MAC for Samsung/LG TVs (agent v1.6) and drops a bad MAC", () => {
+    const { covered } = buildLocalUnits({
+      units: [{ id: "u1", name: "A", deviceId: "d1" }, { id: "u2", name: "B", deviceId: "d2" }, { id: "u3", name: "C", deviceId: "d3" }],
+      devices: [
+        { id: "d1", protocol: "android_tv_relay", config: JSON.stringify({ relayAgentId: "a", ip: "192.168.1.40", platform: "samsung", mac: "AA-BB-CC-DD-EE-FF" }) },
+        { id: "d2", protocol: "android_tv_relay", config: JSON.stringify({ relayAgentId: "a", ip: "192.168.1.41", platform: "lg", mac: "bukan" }) },
+        { id: "d3", protocol: "android_tv_relay", config: JSON.stringify({ relayAgentId: "a", ip: "192.168.1.42", platform: "sony" }) },
+      ],
+      screens: [],
+      agentId: "a",
+    });
+    expect(covered.map((u) => u.device)).toEqual([
+      { kind: "android_tv", ip: "192.168.1.40", port: 5555, hdmiPort: null, platform: "samsung", mac: "aa:bb:cc:dd:ee:ff" },
+      { kind: "android_tv", ip: "192.168.1.41", port: 5555, hdmiPort: null, platform: "lg" },
+      { kind: "android_tv", ip: "192.168.1.42", port: 5555, hdmiPort: null },
+    ]);
+  });
+
   it("never hands the agent an address outside the local network", () => {
     const { covered, uncovered } = buildLocalUnits({
       units: [{ id: "u1", name: "A", deviceId: "d1" }, { id: "u2", name: "B", deviceId: "d2" }],
@@ -43,6 +61,19 @@ describe("buildLocalUnits", () => {
     });
     expect(covered).toEqual([]);
     expect(uncovered.map((u) => u.reason)).toEqual(["no_local_ip", "no_local_ip"]);
+  });
+});
+
+describe("invalidRelayTvConfig (v1.6 Samsung/LG)", () => {
+  it("accepts Android, Samsung and LG configs with an empty or valid MAC", () => {
+    expect(invalidRelayTvConfig(tv("a"))).toBeNull();
+    expect(invalidRelayTvConfig(JSON.stringify({ relayAgentId: "a", ip: "192.168.1.40", platform: "samsung", mac: "aa-bb-cc-dd-ee-ff" }))).toBeNull();
+    expect(invalidRelayTvConfig(JSON.stringify({ relayAgentId: "a", ip: "192.168.1.40", platform: "lg" }))).toBeNull();
+    expect(invalidRelayTvConfig(null)).toBeNull();
+  });
+  it("rejects an unknown platform or a malformed MAC", () => {
+    expect(invalidRelayTvConfig(JSON.stringify({ platform: "sony" }))).toMatch(/Jenis TV/);
+    expect(invalidRelayTvConfig(JSON.stringify({ platform: "lg", mac: "12:34" }))).toMatch(/MAC/);
   });
 });
 

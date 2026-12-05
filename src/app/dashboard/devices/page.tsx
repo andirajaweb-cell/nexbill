@@ -79,7 +79,7 @@ const PROTOCOL_LABEL_KEYS: Record<string, { key: string; fallback: string }> = {
   http_generic: { key: "devices.form.protocol.httpGeneric", fallback: "HTTP Generik (mis. Shelly)" },
   tuya: { key: "devices.form.protocol.tuya", fallback: "Tuya Smart Life" },
   sonoff_ewelink: { key: "devices.form.protocol.ewelink", fallback: "Sonoff eWeLink" },
-  android_tv_relay: { key: "devices.form.protocol.tv", fallback: "TV (Android/Google TV)" },
+  android_tv_relay: { key: "devices.form.protocol.tv", fallback: "TV (Android/Google TV, Samsung, LG)" },
   android_tv_adb: { key: "devices.form.protocol.androidTvAdb", fallback: "Android TV / Google TV (ADB Jaringan langsung)" },
 };
 
@@ -94,9 +94,15 @@ function parseTuyaConfig(config: string | null): { deviceId: string; switchCode:
   }
 }
 
-/** Pulls { ip, port, adbPath } out of a device's config JSON for Android TV (ADB) devices — shared by both the direct and relay variants. */
-function parseAndroidTvConfig(config: string | null): { ip: string; port: string; adbPath: string; relayAgentId: string } {
-  if (!config) return { ip: "", port: "", adbPath: "", relayAgentId: "" };
+type TvPlatformChoice = "android" | "samsung" | "lg";
+
+/**
+ * Pulls { ip, port, adbPath } out of a device's config JSON for Android TV (ADB) devices — shared by both the direct and relay variants.
+ * v1.6: perangkat relay juga membawa `platform` ("samsung"/"lg" = Smart TV lewat jaringan lokal) dan `mac` (Wake-on-LAN).
+ */
+function parseAndroidTvConfig(config: string | null): { ip: string; port: string; adbPath: string; relayAgentId: string; platform: TvPlatformChoice; mac: string } {
+  const empty = { ip: "", port: "", adbPath: "", relayAgentId: "", platform: "android" as TvPlatformChoice, mac: "" };
+  if (!config) return empty;
   try {
     const parsed = JSON.parse(config);
     return {
@@ -104,9 +110,11 @@ function parseAndroidTvConfig(config: string | null): { ip: string; port: string
       port: parsed.port ? String(parsed.port) : "",
       adbPath: parsed.adbPath ?? "",
       relayAgentId: parsed.relayAgentId ?? "",
+      platform: parsed.platform === "samsung" || parsed.platform === "lg" ? parsed.platform : "android",
+      mac: typeof parsed.mac === "string" ? parsed.mac : "",
     };
   } catch {
-    return { ip: "", port: "", adbPath: "", relayAgentId: "" };
+    return empty;
   }
 }
 
@@ -144,6 +152,8 @@ const emptyForm = {
   tvPort: "5555",
   tvAdbPath: "",
   relayAgentId: "",
+  tvPlatform: "android" as TvPlatformChoice, // v1.6: Android (ADB) / Samsung (Tizen) / LG (webOS)
+  tvMac: "", // v1.6: MAC TV Samsung/LG untuk Wake-on-LAN (opsional)
   tasmotaLocalIp: "", // IP plug di WiFi outlet — dipakai NexbillAgent saat internet putus (Kontrol Lokal)
 };
 
@@ -313,6 +323,10 @@ export default function DevicesPage() {
       // exposing an agent picker (only DeviceFormFields shows one, and only when there's >1).
       const agentId = f.relayAgentId || (relayAgents.length === 1 ? relayAgents[0].id : "");
       if (!agentId) return undefined;
+      if (f.tvPlatform === "samsung" || f.tvPlatform === "lg") {
+        // Smart TV non-Android: tanpa port ADB. MAC hanya disimpan bila diisi (agent juga membacanya sendiri dari TV).
+        return JSON.stringify({ relayAgentId: agentId, ip: f.tvIp.trim(), platform: f.tvPlatform, mac: f.tvMac.trim() || undefined });
+      }
       return JSON.stringify({ relayAgentId: agentId, ip: f.tvIp, port: Number(f.tvPort) || 5555, adbPath: f.tvAdbPath || undefined });
     }
     return undefined;
@@ -358,6 +372,8 @@ export default function DevicesPage() {
   const tvTargets = devices
     .filter((d) => d.protocol === "android_tv_adb" || d.protocol === "android_tv_relay")
     .map((d) => parseAndroidTvConfig(d.config))
+    // Script sambung-ulang ADB hanya untuk TV Android — TV Samsung/LG tidak memakai ADB.
+    .filter((c) => c.platform === "android")
     .filter((cfg) => cfg.ip);
 
   const downloadReconnectScript = () => {
@@ -455,6 +471,8 @@ export default function DevicesPage() {
       tvPort: tvCfg.port || "5555",
       tvAdbPath: tvCfg.adbPath,
       relayAgentId: tvCfg.relayAgentId,
+      tvPlatform: tvCfg.platform,
+      tvMac: tvCfg.mac,
       tasmotaLocalIp: d.protocol === "tasmota_mqtt" ? parseTasmotaLocalIp(d.config) ?? "" : "",
     });
   };
@@ -517,7 +535,10 @@ export default function DevicesPage() {
     }
     if (deviceKind(d.protocol) === "tv") {
       const cfg = parseAndroidTvConfig(d.config);
-      if (cfg.ip) out.push(`${cfg.ip}:${cfg.port || "5555"}`);
+      if (cfg.platform !== "android") {
+        out.push(cfg.platform === "samsung" ? t("devices.form.tvPlatform.samsung", "Samsung Smart TV (Tizen)") : t("devices.form.tvPlatform.lg", "LG Smart TV (webOS)"));
+        if (cfg.ip) out.push(cfg.ip);
+      } else if (cfg.ip) out.push(`${cfg.ip}:${cfg.port || "5555"}`);
       if (d.protocol === "android_tv_relay" && cfg.relayAgentId && relayAgents.length > 1) {
         out.push(`via ${relayAgents.find((a) => a.id === cfg.relayAgentId)?.name ?? t("devices.relayNotFound", "agent tidak ditemukan")}`);
       }
@@ -1187,7 +1208,7 @@ function DeviceFormFields({
       <select className={cls} value={form.protocol} onChange={(e) => setForm({ ...form, protocol: e.target.value })}>
         <option value="tasmota_mqtt">{t("devices.form.protocol.tasmota", "Tasmota (MQTT)")}</option>
         <option value="tuya">{t("devices.form.protocol.tuya", "Tuya Smart Life")}</option>
-        <option value="android_tv_relay">{t("devices.form.protocol.tv", "TV (Android/Google TV)")}</option>
+        <option value="android_tv_relay">{t("devices.form.protocol.tv", "TV (Android/Google TV, Samsung, LG)")}</option>
         {/*
           HTTP Generik dan Sonoff eWeLink sengaja disembunyikan dari pilihan perangkat baru (belum
           jadi cara setup resmi yang didukung penuh tim NEXBILL) — tapi kalau ada perangkat lama
@@ -1264,13 +1285,35 @@ function DeviceFormFields({
                   ))}
                 </select>
               )}
+              <select className={cls} value={form.tvPlatform} onChange={(e) => setForm({ ...form, tvPlatform: e.target.value as TvPlatformChoice })}>
+                <option value="android">{t("devices.form.tvPlatform.android", "Android TV / Google TV (ADB)")}</option>
+                <option value="samsung">{t("devices.form.tvPlatform.samsung", "Samsung Smart TV (Tizen)")}</option>
+                <option value="lg">{t("devices.form.tvPlatform.lg", "LG Smart TV (webOS)")}</option>
+              </select>
               <input className={cls} placeholder={t("devices.form.tvIpPlaceholder", "IP TV (mis. 192.168.1.50)")} value={form.tvIp} onChange={(e) => setForm({ ...form, tvIp: e.target.value })} />
-              <input className={cls} placeholder={t("devices.form.tvPortPlaceholder", "Port (default 5555)")} value={form.tvPort} onChange={(e) => setForm({ ...form, tvPort: e.target.value })} />
+              {form.tvPlatform === "android" ? (
+                <input className={cls} placeholder={t("devices.form.tvPortPlaceholder", "Port (default 5555)")} value={form.tvPort} onChange={(e) => setForm({ ...form, tvPort: e.target.value })} />
+              ) : (
+                <input className={cls} placeholder={t("devices.form.tvMacPlaceholder", "MAC TV (opsional, untuk menyalakan dari standby)")} value={form.tvMac} onChange={(e) => setForm({ ...form, tvMac: e.target.value })} />
+              )}
             </>
           )}
         </>
       )}
     </div>
+    {form.protocol === "android_tv_relay" && relayAgents.length > 0 && form.tvPlatform !== "android" && (
+      <p className="text-[11px] text-neutral-500 mt-1">
+        {form.tvPlatform === "samsung"
+          ? t(
+              "devices.form.smartTvHint.samsung",
+              "NexbillAgent 1.6+ mengontrol TV Samsung ini lewat WiFi: saat sesi selesai TV masuk standby, tidak diputus listriknya. Satu kali per TV: pilih \"Izinkan\" saat TV menampilkan permintaan dari NEXBILL, dan aktifkan \"Nyalakan dengan perangkat seluler\" (IP Remote) di Pengaturan › Umum › Jaringan › Pengaturan Ahli. Atur IP tetap untuk TV di router."
+            )
+          : t(
+              "devices.form.smartTvHint.lg",
+              "NexbillAgent 1.6+ mengontrol TV LG ini lewat WiFi: saat sesi selesai TV masuk standby, tidak diputus listriknya. Satu kali per TV: pilih \"Terima\" saat TV menampilkan permintaan dari NEXBILL, dan aktifkan \"Nyalakan lewat Wi-Fi\" (Mobile TV On) di Pengaturan › Umum › Perangkat. Atur IP tetap untuk TV di router."
+            )}
+      </p>
+    )}
     {form.protocol === "tuya" && tuyaAccounts.length === 0 && (
       <p className="text-[11px] text-amber-400 mt-1">
         {t("devices.form.tuyaNoAccount", "Outlet ini belum punya akun Tuya Cloud API. Tambahkan dulu di Pengaturan → Business & Tax → Integrasi Tuya Cloud API.")}

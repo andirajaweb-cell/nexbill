@@ -13,7 +13,7 @@ import {
   validatePin,
 } from "@/lib/tv/pairing";
 import { computeUnitView, nightDimOpacity, type TvUnitView } from "@/lib/tv/view";
-import { assessTvEligibility, canPairScreen, type TvEligibility } from "@/lib/tv/eligibility";
+import { assessTvEligibility, canPairScreen, relayPlatformOf, type TvEligibility } from "@/lib/tv/eligibility";
 import { appVersionOf, deviceIdOf, withAppVersion, withDeviceId } from "@/lib/tv/app-marker";
 import { decidePairing, deviceMatches, isDeviceId } from "@/lib/tv/device-binding";
 import { hasAnyStaffPin, matchStaffPin } from "@/lib/tv/staff-pins";
@@ -161,9 +161,10 @@ export async function listTvUnitCompatibility(outletId: string): Promise<TvUnitC
 
   const deviceIds = [...new Set(units.map((u) => u.deviceId).filter((v): v is string => !!v))];
   const deviceRows = deviceIds.length
-    ? await db.select({ id: devices.id, protocol: devices.protocol }).from(devices).where(inArray(devices.id, deviceIds))
+    ? await db.select({ id: devices.id, protocol: devices.protocol, config: devices.config }).from(devices).where(inArray(devices.id, deviceIds))
     : [];
   const protocolById = new Map(deviceRows.map((d) => [d.id, d.protocol as string]));
+  const platformById = new Map(deviceRows.map((d) => [d.id, relayPlatformOf(d.protocol as string, d.config)]));
   // Unit yang layarnya sudah memakai aplikasi NEXBILL TV (aktif) — dikontrol aplikasi, tanpa ADB.
   const screenRows = await db
     .select({ rentalUnitId: tvScreens.rentalUnitId, tvInfo: tvScreens.tvInfo, isActive: tvScreens.isActive })
@@ -174,7 +175,8 @@ export async function listTvUnitCompatibility(outletId: string): Promise<TvUnitC
   return units
     .map((u) => {
       const deviceProtocol = u.deviceId ? protocolById.get(u.deviceId) ?? null : null;
-      return { id: u.id, name: u.name, tvType: u.tvType, deviceProtocol, eligibility: assessTvEligibility(u.tvType, deviceProtocol, unitsWithApp.has(u.id)) };
+      const relayPlatform = u.deviceId ? platformById.get(u.deviceId) ?? null : null;
+      return { id: u.id, name: u.name, tvType: u.tvType, deviceProtocol, eligibility: assessTvEligibility(u.tvType, deviceProtocol, unitsWithApp.has(u.id), relayPlatform) };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "id", { numeric: true }));
 }
@@ -196,12 +198,14 @@ async function assertUnitCanHaveScreen(outletId: string, rentalUnitId: string): 
   if (!unit) throw new Error("Unit rental tidak ditemukan di outlet ini.");
 
   let protocol: string | null = null;
+  let relayPlatform: "samsung" | "lg" | null = null;
   if (unit.deviceId) {
-    const [device] = await db.select({ protocol: devices.protocol }).from(devices).where(eq(devices.id, unit.deviceId)).limit(1);
+    const [device] = await db.select({ protocol: devices.protocol, config: devices.config }).from(devices).where(eq(devices.id, unit.deviceId)).limit(1);
     protocol = (device?.protocol as string | undefined) ?? null;
+    relayPlatform = relayPlatformOf(protocol, device?.config);
   }
 
-  const eligibility = assessTvEligibility(unit.tvType, protocol);
+  const eligibility = assessTvEligibility(unit.tvType, protocol, false, relayPlatform);
   if (!canPairScreen(eligibility)) throw new Error(eligibility.reason);
   return eligibility;
 }

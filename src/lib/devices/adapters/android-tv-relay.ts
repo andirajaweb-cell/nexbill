@@ -10,6 +10,7 @@ import {
   RelayDispatchRequest,
   RelayDispatchResponse,
 } from "@/lib/relay/config";
+import { normalizeMac, validateTvPlatform, type TvPlatform } from "@/lib/relay/capabilities";
 
 /**
  * Android TV control via the Relay Agent — for when the Next.js app is NOT
@@ -46,6 +47,18 @@ interface RelayDeviceConfig {
   ip?: string;
   port?: number;
   adbPath?: string;
+  /**
+   * v1.6: jenis TV. Kosong/"android" = ADB seperti biasa. "samsung"/"lg" = agent memakai API jaringan
+   * lokal TV (Tizen/webOS): TV masuk standby, bukan diputus listriknya. Butuh NexbillAgent 1.6+.
+   */
+  platform?: string;
+  /** v1.6: MAC TV untuk Wake-on-LAN (opsional; agent juga membacanya sendiri dari TV yang menyala). */
+  mac?: string;
+}
+
+/** Jenis TV perangkat relay; nilai yang tidak dikenal diperlakukan sebagai Android (perilaku lama). */
+export function relayTvPlatform(device: Pick<DeviceRecord, "config">): TvPlatform {
+  return validateTvPlatform(parseRelayDeviceConfig(device).platform) ?? "android";
 }
 
 export function parseRelayDeviceConfig(device: Pick<DeviceRecord, "config">): RelayDeviceConfig {
@@ -91,6 +104,8 @@ export async function sendRelayCommand(device: DeviceRecord, action: RelayAction
     throw new Error(`Relay Agent untuk device "${device.name}" terdaftar di outlet lain.`);
   }
 
+  const platform = validateTvPlatform(cfg.platform) ?? "android";
+  const mac = normalizeMac(cfg.mac);
   const body: RelayDispatchRequest = {
     relayAgentToken: agent.token,
     action,
@@ -99,7 +114,8 @@ export async function sendRelayCommand(device: DeviceRecord, action: RelayAction
     adbPath: cfg.adbPath,
     // Hanya parameter milik perintahnya yang ikut — hub juga menyaring ulang.
     ...(action === "switchHdmi" && params.hdmiPort !== undefined ? { hdmiPort: params.hdmiPort } : {}),
-    ...(action === "openScreensaver" && params.browserPackage ? { browserPackage: params.browserPackage } : {}),
+    ...(action === "openScreensaver" && params.browserPackage && platform === "android" ? { browserPackage: params.browserPackage } : {}),
+    ...(platform !== "android" ? { tvPlatform: platform, ...(mac ? { mac } : {}) } : {}),
   };
 
   const dispatchUrl = RELAY_HUB_DISPATCH_URL || `http://127.0.0.1:${RELAY_HTTP_PORT}/dispatch`;
@@ -115,7 +131,9 @@ export async function sendRelayCommand(device: DeviceRecord, action: RelayAction
       method: "POST",
       headers,
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(8000),
+      // TV Samsung/LG yang dibangunkan dari standby penuh (Wake-on-LAN) butuh beberapa detik untuk
+      // menyala, jadi batasnya 14 dtk — tetap di bawah batas tunggu hub (RELAY_COMMAND_TIMEOUT_MS 15 dtk).
+      signal: AbortSignal.timeout(platform === "android" ? 8000 : 14000),
     });
   } catch {
     return {

@@ -39,7 +39,12 @@ export type RelayAction = (typeof RELAY_ACTIONS)[number];
  * "tv_setup" (agent v1.5+) juga bukan perintah hub: agent punya layar Hubungkan TV di
  * http://localhost:8737/setup dan mengirim laporan tv_report (lib/relay/tv-discovery.ts).
  */
-export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup"] as const;
+/**
+ * "smart_tv_lan" (agent v1.6+): perintah yang sama (turnOn/turnOff/getState/switchHdmi/openScreensaver/
+ * getTvInfo) bisa dikirim untuk TV Samsung (Tizen) dan LG (webOS) dengan `tvPlatform`. Agent memakai API
+ * jaringan lokal TV itu sendiri, jadi TV masuk standby — tidak perlu smart plug yang memutus listrik.
+ */
+export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan"] as const;
 export type RelayCapability = (typeof RELAY_CAPABILITIES)[number];
 
 export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
@@ -128,6 +133,34 @@ export function checkActionAllowed(capabilities: readonly RelayCapability[], act
   return {
     ok: false,
     error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum mendukung perintah "${action}". Perbarui NexbillAgent ke versi terbaru.`,
+  };
+}
+
+/** Jenis TV di balik perangkat "android_tv_relay". "android" = ADB (bawaan, termasuk perangkat lama tanpa kolom ini). */
+export const TV_PLATFORMS = ["android", "samsung", "lg"] as const;
+export type TvPlatform = (typeof TV_PLATFORMS)[number];
+
+/** Kosong = "android". Nilai di luar daftar = null (ditolak, bukan dianggap Android). */
+export function validateTvPlatform(value: unknown): TvPlatform | null {
+  if (value === undefined || value === null || value === "") return "android";
+  return typeof value === "string" && (TV_PLATFORMS as readonly string[]).includes(value) ? (value as TvPlatform) : null;
+}
+
+/** MAC "aa:bb:cc:dd:ee:ff" dari bentuk umum (titik dua/strip/tanpa pemisah), atau null. Dipakai Wake-on-LAN. */
+export function normalizeMac(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const hex = value.trim().replace(/[:-]/g, "").toLowerCase();
+  if (!/^[0-9a-f]{12}$/.test(hex) || hex === "000000000000" || hex === "ffffffffffff") return null;
+  return hex.match(/../g)!.join(":");
+}
+
+/** TV Samsung/LG hanya bisa dikontrol agent yang melaporkan "smart_tv_lan" (v1.6+). */
+export function checkPlatformAllowed(capabilities: readonly RelayCapability[], platform: TvPlatform, agentVersion: string): ActionCheck {
+  if (platform === "android" || capabilities.includes("smart_tv_lan")) return { ok: true };
+  const brand = platform === "samsung" ? "Samsung" : "LG";
+  return {
+    ok: false,
+    error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol TV ${brand}. Perbarui NexbillAgent ke versi 1.6 atau lebih baru.`,
   };
 }
 

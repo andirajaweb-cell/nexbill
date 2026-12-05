@@ -5,7 +5,7 @@ import { describeError } from "@/lib/api/error";
 import { isFeatureEnabled } from "@/lib/home-rental/feature-flags";
 import { turnDeviceOff } from "@/lib/devices";
 import type { DeviceRecord } from "@/lib/devices/types";
-import { sendRelayCommand, parseRelayDeviceConfig } from "@/lib/devices/adapters/android-tv-relay";
+import { sendRelayCommand, parseRelayDeviceConfig, relayTvPlatform } from "@/lib/devices/adapters/android-tv-relay";
 import { appVersionOf, keepAppVersion } from "@/lib/tv/app-marker";
 import { parseStoredCapabilities, validateAndroidPackage, validateHdmiPort } from "@/lib/relay/capabilities";
 import type { RelayDispatchResponse } from "@/lib/relay/config";
@@ -236,7 +236,12 @@ async function loadScreenContext(outletId: string, screenId: string): Promise<Sc
   }
 
   const agent = device?.protocol === "android_tv_relay" ? await loadAgentSnapshot(parseRelayDeviceConfig(device).relayAgentId, outletId) : null;
-  const readiness = assessAutomationReadiness({ hasUnit: !!unit, deviceProtocol: device?.protocol ?? null, agent });
+  const readiness = assessAutomationReadiness({
+    hasUnit: !!unit,
+    deviceProtocol: device?.protocol ?? null,
+    agent,
+    tvPlatform: device?.protocol === "android_tv_relay" ? relayTvPlatform(device) : undefined,
+  });
   return { screen, unit, device, agent, readiness };
 }
 
@@ -246,7 +251,7 @@ export interface ScreenAutomationStatus {
   browserPackage: string | null;
   autoSwitchEnabled: boolean;
   verifiedAt: string | null;
-  tvInfo: { brand?: string; model?: string; android?: string; browsers?: string[] } | null;
+  tvInfo: { brand?: string; model?: string; android?: string; browsers?: string[]; os?: string; mac?: string } | null;
 }
 
 function parseTvInfo(raw: string | null): ScreenAutomationStatus["tvInfo"] {

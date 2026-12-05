@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { assessTvEligibility, canPairScreen } from "./eligibility";
+import { assessTvEligibility, canPairScreen, relayPlatformOf } from "./eligibility";
 import { ANDROID_TV_PROTOCOLS, SMART_PLUG_PROTOCOLS } from "@/lib/subscription/config";
 
 describe("assessTvEligibility — aturan pemilik: hanya setup TV Android", () => {
@@ -58,6 +58,24 @@ describe("assessTvEligibility — aturan pemilik: hanya setup TV Android", () =>
       expect(canPairScreen(e)).toBe(false);
       expect(e.reason.length).toBeGreaterThan(20);
     }
+  });
+});
+
+describe("Smart TV Samsung/LG lewat Relay Agent (v1.6)", () => {
+  it("smart_tv + relay Samsung/LG = boleh dengan peringatan; tanpa platform tetap tidak didukung", () => {
+    const s = assessTvEligibility("smart_tv", "android_tv_relay", false, "samsung");
+    expect(s.level).toBe("warning");
+    expect(canPairScreen(s)).toBe(true);
+    expect(assessTvEligibility("smart_tv", "android_tv_relay", false, "lg").label).toContain("LG");
+    expect(assessTvEligibility("smart_tv", "android_tv_relay").level).toBe("unsupported");
+    expect(assessTvEligibility("analog_tv", "android_tv_relay", false, "samsung").level).toBe("unsupported");
+  });
+
+  it("relayPlatformOf hanya membaca platform perangkat android_tv_relay", () => {
+    expect(relayPlatformOf("android_tv_relay", JSON.stringify({ platform: "lg" }))).toBe("lg");
+    expect(relayPlatformOf("android_tv_relay", JSON.stringify({ platform: "android" }))).toBeNull();
+    expect(relayPlatformOf("tuya", JSON.stringify({ platform: "samsung" }))).toBeNull();
+    expect(relayPlatformOf("android_tv_relay", "{rusak")).toBeNull();
   });
 });
 

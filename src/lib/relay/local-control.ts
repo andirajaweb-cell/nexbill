@@ -1,4 +1,4 @@
-import { isPrivateLanIPv4 } from "./capabilities";
+import { isPrivateLanIPv4, normalizeMac, validateTvPlatform } from "./capabilities";
 
 /**
  * Kontrol Lokal — TV & smart plug tetap bisa dinyalakan/dimatikan saat INTERNET outlet putus tapi
@@ -27,7 +27,7 @@ export const LOCAL_CONTROL_PORT = 8737;
 
 /** Android TV lewat ADB, atau plug Tasmota lewat API HTTP lokalnya. */
 export type LocalDevice =
-  | { kind: "android_tv"; ip: string; port: number; hdmiPort: number | null }
+  | { kind: "android_tv"; ip: string; port: number; hdmiPort: number | null; platform?: "samsung" | "lg"; mac?: string }
   | { kind: "tasmota"; ip: string };
 
 export interface LocalControlUnit {
@@ -112,6 +112,19 @@ export function parseTasmotaLocalIp(config: string | null): string | null {
 }
 
 /** true bila devices.config berisi localIp yang BUKAN alamat jaringan lokal (salah ketik / alamat internet). */
+/**
+ * v1.6: konfigurasi TV relay Samsung/LG yang tidak valid — jenis TV tak dikenal, atau MAC diisi tapi
+ * bentuknya salah. Mengembalikan pesan galat untuk merchant, atau null bila aman disimpan.
+ */
+export function invalidRelayTvConfig(config: string | null | undefined): string | null {
+  const cfg = parseJson(config ?? null);
+  if (validateTvPlatform(cfg.platform) === null) return "Jenis TV tidak dikenal. Pilih Android TV, Samsung, atau LG.";
+  if (cfg.mac !== undefined && cfg.mac !== null && cfg.mac !== "" && normalizeMac(cfg.mac) === null) {
+    return "MAC TV tidak valid. Contoh yang benar: AA:BB:CC:DD:EE:FF (lihat di menu Jaringan TV), atau kosongkan saja.";
+  }
+  return null;
+}
+
 export function hasInvalidTasmotaLocalIp(config: string | null | undefined): boolean {
   const ip = parseJson(config ?? null).localIp;
   return ip !== undefined && ip !== null && ip !== "" && !(typeof ip === "string" && isPrivateLanIPv4(ip));
@@ -163,10 +176,19 @@ export function buildLocalUnits(input: {
       const port = Number.isInteger(cfg.port) && (cfg.port as number) >= 1 && (cfg.port as number) <= 65535 ? (cfg.port as number) : 5555;
       const screen = input.screens.find((s) => s.rentalUnitId === unit.id);
       const hdmi = screen?.hdmiPort ?? null;
+      // v1.6: TV Samsung/LG ikut Kontrol Lokal lewat API jaringan lokalnya (agent 1.6+).
+      const platform = validateTvPlatform(cfg.platform);
+      const mac = normalizeMac(cfg.mac);
       covered.push({
         id: unit.id,
         name: unit.name,
-        device: { kind: "android_tv", ip: (cfg.ip as string).trim(), port, hdmiPort: hdmi !== null && hdmi >= 1 && hdmi <= 4 ? hdmi : null },
+        device: {
+          kind: "android_tv",
+          ip: (cfg.ip as string).trim(),
+          port,
+          hdmiPort: hdmi !== null && hdmi >= 1 && hdmi <= 4 ? hdmi : null,
+          ...(platform === "samsung" || platform === "lg" ? { platform, ...(mac ? { mac } : {}) } : {}),
+        },
       });
       continue;
     }

@@ -2103,7 +2103,7 @@ interface TvAutomationStatus {
   browserPackage: string | null;
   autoSwitchEnabled: boolean;
   verifiedAt: string | null;
-  tvInfo: { brand?: string; model?: string; android?: string; browsers?: string[] } | null;
+  tvInfo: { brand?: string; model?: string; android?: string; browsers?: string[]; os?: string } | null;
 }
 
 type TvTestKind = "openScreensaver" | "switchHdmi" | "getTvInfo";
@@ -2289,7 +2289,7 @@ function ScreenAutomationPanel({
           {info && (info.brand || info.model) && (
             <div className="text-neutral-500">
               {t("settings.tv.auto.detected", "TV terdeteksi:")} <span className="text-neutral-300">{[info.brand, info.model].filter(Boolean).join(" ")}</span>
-              {info.android ? ` · Android ${info.android}` : ""}
+              {info.android ? ` · Android ${info.android}` : info.os ? ` · ${info.os}` : ""}
             </div>
           )}
           {results.getTvInfo && !results.getTvInfo.ok && (

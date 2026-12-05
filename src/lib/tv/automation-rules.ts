@@ -38,6 +38,8 @@ export function assessAutomationReadiness(input: {
   hasUnit: boolean;
   deviceProtocol: string | null;
   agent: AgentSnapshot | null;
+  /** v1.6: jenis TV perangkat relay ("android" bila kosong). Samsung/LG butuh kemampuan "smart_tv_lan". */
+  tvPlatform?: "android" | "samsung" | "lg";
 }): AutomationReadiness {
   const base: AutomationReadiness = {
     viaRelay: false,
@@ -78,6 +80,17 @@ export function assessAutomationReadiness(input: {
     blocker: null,
   };
 
+  const smartTv = input.tvPlatform === "samsung" || input.tvPlatform === "lg";
+  if (smartTv && !caps.includes("smart_tv_lan")) {
+    const brand = input.tvPlatform === "samsung" ? "Samsung" : "LG";
+    return {
+      ...readiness,
+      canOpenScreensaver: false,
+      canSwitchHdmi: false,
+      canReadTvInfo: false,
+      blocker: `TV ${brand} butuh NexbillAgent versi 1.6 atau lebih baru${input.agent.agentVersion ? ` (sekarang ${input.agent.agentVersion})` : ""}. Perbarui NexbillAgent di PC outlet.`,
+    };
+  }
   if (!readiness.canOpenScreensaver || !readiness.canSwitchHdmi) {
     readiness.blocker = input.agent.agentVersion
       ? `NexbillAgent di outlet ini masih versi ${input.agent.agentVersion}. Perbarui ke versi 1.2 atau lebih baru untuk memakai otomatisasi.`

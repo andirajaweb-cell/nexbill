@@ -23,6 +23,19 @@ export interface UnitUntukCekSmartPlug {
 export interface PerangkatUntukCekSmartPlug {
   id: string;
   protocol: string;
+  /** JSON konfigurasi perangkat — dipakai untuk mengenali TV Samsung/LG lewat Relay Agent (v1.6). */
+  config?: string | null;
+}
+
+/** v1.6: perangkat relay dengan platform "samsung"/"lg" mengontrol Smart TV lewat jaringan lokal — tanpa smart plug. */
+function relaySmartTv(d: PerangkatUntukCekSmartPlug | undefined): boolean {
+  if (!d || d.protocol !== "android_tv_relay" || !d.config) return false;
+  try {
+    const p = (JSON.parse(d.config) as { platform?: unknown }).platform;
+    return p === "samsung" || p === "lg";
+  } catch {
+    return false;
+  }
 }
 
 const NON_ANDROID = new Set(["smart_tv", "analog_tv"]);
@@ -30,9 +43,11 @@ const PROTOKOL_SMART_PLUG = new Set<string>(SMART_PLUG_PROTOCOLS);
 
 export function unitButuhSmartPlug<U extends UnitUntukCekSmartPlug>(units: U[], devices: PerangkatUntukCekSmartPlug[]): U[] {
   const protokolPerangkat = new Map(devices.map((d) => [d.id, d.protocol]));
+  const perangkat = new Map(devices.map((d) => [d.id, d]));
   return units.filter((u) => {
     if (u.isActive === false) return false;
     if (!u.tvType || !NON_ANDROID.has(u.tvType)) return false;
+    if (u.tvType === "smart_tv" && u.deviceId && relaySmartTv(perangkat.get(u.deviceId))) return false;
     const protokol = u.deviceId ? protokolPerangkat.get(u.deviceId) : undefined;
     return !(protokol && PROTOKOL_SMART_PLUG.has(protokol));
   });

@@ -68,6 +68,27 @@ describe("assessAutomationReadiness", () => {
   });
 });
 
+describe("assessAutomationReadiness — TV Samsung/LG (agent v1.6)", () => {
+  it("agent v1.5 belum bisa: diblokir dengan pesan perbarui ke 1.6", () => {
+    const v15: AgentSnapshot = { ...agentV12, agentVersion: "1.5.0" };
+    const r = assessAutomationReadiness({ hasUnit: true, deviceProtocol: "android_tv_relay", agent: v15, tvPlatform: "samsung" });
+    expect(r.canSwitchHdmi).toBe(false);
+    expect(r.blocker).toContain("1.6");
+  });
+
+  it("agent v1.6 dengan smart_tv_lan siap", () => {
+    const v16: AgentSnapshot = { ...agentV12, agentVersion: "1.6.0", capabilities: [...agentV12.capabilities, "smart_tv_lan"] };
+    const r = assessAutomationReadiness({ hasUnit: true, deviceProtocol: "android_tv_relay", agent: v16, tvPlatform: "lg" });
+    expect(r.blocker).toBeNull();
+    expect(r.canOpenScreensaver).toBe(true);
+  });
+
+  it("TV Android tidak terpengaruh kemampuan smart_tv_lan", () => {
+    const r = assessAutomationReadiness({ hasUnit: true, deviceProtocol: "android_tv_relay", agent: agentV12, tvPlatform: "android" });
+    expect(r.blocker).toBeNull();
+  });
+});
+
 describe("canEnableAutoSwitch — tiga syarat, semuanya wajib", () => {
   const ready = assessAutomationReadiness({ hasUnit: true, deviceProtocol: "android_tv_relay", agent: agentV12 });
 

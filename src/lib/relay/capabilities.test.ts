@@ -3,6 +3,9 @@ import {
   ACTION_REQUIRES,
   RELAY_ACTIONS,
   checkActionAllowed,
+  checkPlatformAllowed,
+  normalizeMac,
+  validateTvPlatform,
   isPrivateLanIPv4,
   isRelayAction,
   normalizeHandshake,
@@ -152,5 +155,31 @@ describe("isPrivateLanIPv4", () => {
     for (const bad of ["192.168.1.256", "192.168.1", "tv.local", "192.168.1.5; id", "", null]) {
       expect(isPrivateLanIPv4(bad)).toBe(false);
     }
+  });
+});
+
+describe("Smart TV Samsung/LG (agent v1.6)", () => {
+  it("jenis TV: kosong = android, selain samsung/lg ditolak", () => {
+    for (const v of [undefined, null, ""]) expect(validateTvPlatform(v)).toBe("android");
+    expect(validateTvPlatform("samsung")).toBe("samsung");
+    expect(validateTvPlatform("lg")).toBe("lg");
+    for (const v of ["sony", "Samsung", "lg; reboot", 3]) expect(validateTvPlatform(v)).toBeNull();
+  });
+
+  it("MAC dinormalkan untuk Wake-on-LAN, bentuk aneh ditolak", () => {
+    expect(normalizeMac("AA-BB-CC-DD-EE-0F")).toBe("aa:bb:cc:dd:ee:0f");
+    expect(normalizeMac("aabbccddee0f")).toBe("aa:bb:cc:dd:ee:0f");
+    for (const v of ["00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff", "aa:bb", "aa:bb:cc:dd:ee:ff; x", null]) expect(normalizeMac(v)).toBeNull();
+  });
+
+  it("agent tanpa smart_tv_lan tidak menerima perintah untuk TV Samsung/LG; Android tetap jalan", () => {
+    const v15 = normalizeHandshake({ agentVersion: "1.5.0", capabilities: ["power", "open_screensaver", "switch_hdmi", "tv_info", "local_control", "tv_setup"] });
+    expect(checkPlatformAllowed(v15.capabilities, "android", v15.agentVersion)).toEqual({ ok: true });
+    const denied = checkPlatformAllowed(v15.capabilities, "samsung", v15.agentVersion);
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.error).toContain("1.6");
+    const v16 = normalizeHandshake({ agentVersion: "1.6.0", capabilities: ["power", "smart_tv_lan"] });
+    expect(v16.capabilities).toContain("smart_tv_lan");
+    expect(checkPlatformAllowed(v16.capabilities, "lg", v16.agentVersion)).toEqual({ ok: true });
   });
 });
