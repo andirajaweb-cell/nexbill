@@ -8,10 +8,12 @@ import { setPsCursorLoading } from "@/lib/ui/ps-cursor";
 import "@/lib/i18n/dict-devices-guide";
 import "@/lib/i18n/dict-devices-guide-detail";
 import Link from "next/link";
-import { Monitor, Plug, Smartphone, Tv } from "lucide-react";
+import { Monitor, Plug, Smartphone, Tv, Wifi } from "lucide-react";
 import { URL_REKOMENDASI_SMART_PLUG } from "@/lib/tv/smart-plug-need";
 import { AndroidRelayGuide } from "./android-relay-guide";
 import { TvAppGuide, type GuideLevel } from "./tv-app-guide";
+import { SmartTvGuide } from "./smart-tv-guide";
+import "@/lib/i18n/dict-devices-smarttv";
 import "@/lib/i18n/dict-devices-guide-levels";
 
 /**
@@ -62,7 +64,7 @@ export function DeviceSetupGuide() {
   const [open, setOpen] = useState<SectionKey | null>("tv");
   const [requesting, setRequesting] = useState(false);
   // Relay Agent bisa dipasang di PC Windows (NexbillAgent.exe) atau di HP Android (Termux).
-  const [tvPlatform, setTvPlatform] = useState<"app" | "pc" | "android">("app");
+  const [tvPlatform, setTvPlatform] = useState<"app" | "pc" | "android" | "smarttv">("app");
   // Tingkat detail panduan (Lengkap untuk pemula / Ringkas untuk yang sudah paham) — diingat per browser.
   const [level, setLevel] = useState<GuideLevel>("full");
   useEffect(() => {
@@ -114,7 +116,7 @@ export function DeviceSetupGuide() {
   // so re-enabling either one later is a one-line change back to this array.
   const sections: { key: SectionKey; title: string }[] = [
     { key: "tuya", title: t("devices.guide.tuya.title", "Tuya Smart Life") },
-    { key: "tv", title: t("devices.guide.tv.title", "TV (Android/Google TV) via NexbillAgent") },
+    { key: "tv", title: t("devices.guide.tv.title", "TV (Android/Google TV, Samsung, LG) via NexbillAgent") },
   ];
 
   return (
@@ -188,6 +190,7 @@ export function DeviceSetupGuide() {
                             { key: "app", Icon: Tv, ifText: t("devices.guide.choose.ifApp", "Android TV / Google TV yang bisa memasang aplikasi"), useText: t("devices.guide.choose.useApp", "Aplikasi NEXBILL TV — tanpa PC, tanpa HP tambahan") },
                             { key: "pc", Icon: Monitor, ifText: t("devices.guide.choose.ifPc", "Ada PC Windows di kasir yang selalu menyala"), useText: t("devices.guide.choose.usePc", "NexbillAgent di PC — semua TV dihubungkan dari satu layar") },
                             { key: "android", Icon: Smartphone, ifText: t("devices.guide.choose.ifAndroid", "Tidak ada PC, ada HP Android bekas"), useText: t("devices.guide.choose.useAndroid", "HP Android sebagai jembatan (aplikasi Termux)") },
+                            { key: "smarttv", Icon: Wifi, ifText: t("devices.guide.choose.ifSmartTv", "Smart TV Samsung (Tizen) atau LG (webOS)"), useText: t("devices.guide.choose.useSmartTv", "NexbillAgent 1.6+ lewat WiFi — TV standby, tidak diputus listriknya") },
                           ] as const
                         ).map(({ key, Icon, ifText, useText }) => (
                           <button
@@ -206,11 +209,20 @@ export function DeviceSetupGuide() {
                         <Link href={URL_REKOMENDASI_SMART_PLUG} className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-2 hover:border-cyan-400/30">
                           <Plug size={16} className="mt-0.5 shrink-0 text-cyan-300" />
                           <span className="min-w-0">
-                            <span className="block text-neutral-400">{t("devices.guide.choose.ifPlug", "TV biasa (bukan Android)")}</span>
+                            <span className="block text-neutral-400">{t("devices.guide.choose.ifPlug", "TV biasa lainnya (bukan Android, Samsung, atau LG)")}</span>
                             <span className="block font-medium text-neutral-100">→ {t("devices.guide.choose.usePlug", "Smart plug — TV menyala dan mati mengikuti aliran listrik")}</span>
                           </span>
                         </Link>
                       </div>
+                    </div>
+                    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3 space-y-1">
+                      <div className="text-neutral-200 font-medium">{t("devices.guide.failover.title", "Gabungkan beberapa jalur (failover otomatis)")}</div>
+                      <p>
+                        {t(
+                          "devices.guide.failover.body",
+                          "Satu unit boleh punya jalur cadangan, misalnya TV Android lewat NexbillAgent ditambah smart plug di colokan TV. Di Kontrol Perangkat, edit perangkat TV lalu pilih \"Cadangan: <smart plug>\". Saat sesi selesai NEXBILL mencoba aplikasi NEXBILL TV (bila aktif), lalu ADB atau WiFi; listrik baru diputus smart plug bila semua jalur TV gagal. Saat sesi mulai, smart plug yang tercatat mati dinyalakan dulu supaya TV bisa dibangunkan. Peringatan di kasir menyebut jalur mana yang dipakai."
+                        )}
+                      </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1 rounded-xl border border-neutral-800 bg-white/[0.02] p-1 w-fit">
                       <button
@@ -234,9 +246,16 @@ export function DeviceSetupGuide() {
                       >
                         <Smartphone size={14} /> {t("devices.guide.android.tabAndroid", "Pakai HP Android (tanpa PC)")}
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => setTvPlatform("smarttv")}
+                        className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs ${tvPlatform === "smarttv" ? "bg-cyan-500/15 text-cyan-300" : "text-neutral-400 hover:text-neutral-200"}`}
+                      >
+                        <Wifi size={14} /> {t("devices.guide.smartTv.tab", "Samsung / LG (lewat WiFi)")}
+                      </button>
                     </div>
 
-                    {tvPlatform !== "pc" && (
+                    {(tvPlatform === "app" || tvPlatform === "android") && (
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-neutral-500">{t("devices.guide.level.label", "Tampilan panduan:")}</span>
@@ -259,6 +278,8 @@ export function DeviceSetupGuide() {
 
                     {tvPlatform === "app" ? (
                       <TvAppGuide level={level} />
+                    ) : tvPlatform === "smarttv" ? (
+                      <SmartTvGuide />
                     ) : tvPlatform === "android" ? (
                       <AndroidRelayGuide onRequestToken={requestToken} requesting={requesting} level={level} />
                     ) : (

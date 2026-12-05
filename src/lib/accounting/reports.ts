@@ -419,6 +419,8 @@ export interface AccountLedgerDetailLine {
   accountName: string;
   debit: number;
   credit: number;
+  /** true = jurnal pembalik (reversalOfEntryId terisi) — tidak bisa dihapus lagi dari rincian. */
+  isReversal: boolean;
   /** Signed per THIS LINE's own account normalBalance — so summing `amount` across every returned
    * line reproduces the exact same P&L balance the owner clicked in from, even when a Header
    * account (e.g. "PENDAPATAN RENTAL") was clicked and its descendants are a mix of individually
@@ -493,6 +495,7 @@ export async function getAccountLedgerDetail(
       sourceId: journalEntries.sourceId,
       status: journalEntries.status,
       voidReason: journalEntries.voidReason,
+      reversalOfEntryId: journalEntries.reversalOfEntryId,
       lineDescription: journalLines.description,
       accountId: journalLines.accountId,
       debit: journalLines.debit,
@@ -521,6 +524,7 @@ export async function getAccountLedgerDetail(
       accountName: acc.name,
       debit: r.debit,
       credit: r.credit,
+      isReversal: !!r.reversalOfEntryId,
       amount,
     };
   });

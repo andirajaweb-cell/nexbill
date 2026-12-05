@@ -16,6 +16,18 @@ describe("sanitizeTvReport", () => {
     expect(out[0].model).toHaveLength(60);
   });
 
+  it("keeps the Samsung/LG platform + a valid MAC from agent v1.6, drops unknown platforms", () => {
+    const tvs = sanitizeTvReport([
+      { ip: "192.168.1.40", port: 8001, state: "ready", brand: "Samsung", platform: "samsung", mac: "AA-BB-CC-DD-EE-01" },
+      { ip: "192.168.1.41", port: 3000, state: "unauthorized", brand: "LG", platform: "lg", mac: "bukan" },
+      { ip: "192.168.1.42", port: 5555, state: "ready", platform: "tizen" },
+    ]);
+    expect(tvs[0]).toMatchObject({ platform: "samsung", mac: "aa:bb:cc:dd:ee:01" });
+    expect(tvs[1].platform).toBe("lg");
+    expect(tvs[1].mac).toBeUndefined();
+    expect(tvs[2].platform).toBeUndefined();
+  });
+
   it("returns [] for non-arrays", () => {
     expect(sanitizeTvReport({ tvs: [] })).toEqual([]);
     expect(sanitizeTvReport(null)).toEqual([]);

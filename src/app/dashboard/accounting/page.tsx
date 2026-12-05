@@ -31,6 +31,7 @@ import "@/lib/i18n/dict-plan-preview";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { coaAccountName } from "@/lib/accounting/coa-data";
+import { ledgerSourceLink, ledgerVoidPolicy, likelyDuplicateIds } from "@/lib/accounting/ledger-actions";
 import { useCurrency } from "@/lib/currency/client";
 import "@/lib/i18n/dict-accounting";
 import "@/lib/i18n/dict-coa";
@@ -1601,6 +1602,7 @@ function AccountLedgerModal({
   periodLabel,
   totalLabel,
   onClose,
+  onChanged,
 }: {
   outletId: string;
   accountId: string;
@@ -1612,20 +1614,69 @@ function AccountLedgerModal({
   periodLabel: string;
   totalLabel: string;
   onClose: () => void;
+  /** Dipanggil setelah jurnal dihapus dari rincian — induk memuat ulang laporannya (saldo berubah). */
+  onChanged?: () => void;
 }) {
   const { t } = useDashboardLang();
   const { formatMoney: rupiah } = useCurrency();
+  const { user } = useAuth();
+  // Hapus (void) jurnal dari rincian: Owner/Superuser saja — dicek ulang di /api/accounting/ledger/void.
+  const isOwner = user?.role === "owner" || user?.role === "superuser";
   const [lines, setLines] = useState<AccountLedgerLine[] | null>(null);
   // Default hides cancelled pairs (a voided entry + its reversal) — same rows the Neraca Saldo
   // excludes, so this list adds up to the balance shown. Tick to audit what was cancelled.
   const [showCancelled, setShowCancelled] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [voidingId, setVoidingId] = useState<string | null>(null);
 
   useEffect(() => {
     const qs = new URLSearchParams({ outletId, accountId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(showCancelled ? { includeCancelled: "1" } : {}) });
     fetchJsonObject<{ lines: AccountLedgerLine[] }>(`/api/accounting/profit-loss/account-detail?${qs}`).then((r) => setLines(r?.lines ?? []));
-  }, [outletId, accountId, from, to, showCancelled]);
+  }, [outletId, accountId, from, to, showCancelled, reloadKey]);
 
   const total = lines?.reduce((s, l) => s + l.amount, 0) ?? 0;
+  // Jurnal yang kemungkinan tercatat ganda (opname terposting dua kali / penyesuaian terkirim dua kali).
+  const duplicates = lines ? likelyDuplicateIds(lines) : new Set<string>();
+  const duplicateLines = (lines ?? []).filter((l) => duplicates.has(l.journalEntryId) && ledgerVoidPolicy(l) === "journal");
+  const duplicateTotal = duplicateLines.reduce((s, l) => s + l.amount, 0);
+
+  const voidEntries = async (entries: AccountLedgerLine[], confirmText: string) => {
+    if (entries.length === 0 || voidingId) return;
+    if (!(await showConfirm(confirmText, { tone: "danger" }))) return;
+    const reason = await showPrompt(t("accounting.ledger.voidReasonPrompt", "Alasan (tercatat di jurnal & audit log):"), {
+      tone: "danger",
+      multiline: true,
+      required: true,
+      defaultValue: entries.length > 1 || duplicates.has(entries[0].journalEntryId) ? t("accounting.ledger.voidReasonDuplicate", "Jurnal tercatat ganda") : "",
+    });
+    if (reason === null) return;
+    setVoidingId(entries[0].journalEntryId);
+    try {
+      for (const e of entries) {
+        const res = await fetch("/api/accounting/ledger/void", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ journalEntryId: e.journalEntryId, reason }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          await showAlert(data.error ?? res.statusText);
+          break;
+        }
+      }
+    } finally {
+      setVoidingId(null);
+      setLines(null);
+      setReloadKey((k) => k + 1);
+      onChanged?.();
+    }
+  };
+  const voidOne = (l: AccountLedgerLine) =>
+    voidEntries(
+      [l],
+      t(
+        "accounting.ledger.voidConfirm",
+        "Hapus jurnal \"{desc}\" ({amount})? Jurnal tidak dihapus permanen: NEXBILL memposting jurnal pembalik bertanggal sama sehingga saldonya kembali seperti sebelum jurnal ini ada, dan jejaknya tetap di tab Jurnal. Stok barang TIDAK berubah — untuk membatalkan stok sekaligus, hapus stock opname-nya dari Riwayat Stock Opname (tombol Buka)."
+      )
+        .replace("{desc}", l.description)
+        .replace("{amount}", rupiah(l.amount))
+    );
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={onClose}>
@@ -1673,6 +1724,33 @@ function AccountLedgerModal({
           );
         })()}
 
+        {duplicateLines.length > 0 && (
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 mb-3 text-xs text-amber-100 space-y-1.5">
+            <div>
+              {t("accounting.ledger.duplicateSummary", "{n} jurnal kemungkinan tercatat ganda (total {amount}) — biasanya stock opname yang terposting dua kali atau penyesuaian stok yang terkirim dua kali. Cek dulu lewat tombol Buka.")
+                .replace("{n}", String(duplicateLines.length))
+                .replace("{amount}", rupiah(duplicateTotal))}
+            </div>
+            {isOwner && (
+              <button
+                type="button"
+                disabled={!!voidingId}
+                onClick={() =>
+                  voidEntries(
+                    duplicateLines,
+                    t("accounting.ledger.voidDuplicatesConfirm", "Hapus {n} jurnal yang ditandai ganda (total {amount})? Jurnal asli (yang tercatat pertama) tetap. Setiap jurnal dibatalkan dengan jurnal pembalik, stok tidak berubah.")
+                      .replace("{n}", String(duplicateLines.length))
+                      .replace("{amount}", rupiah(duplicateTotal))
+                  )
+                }
+                className="rounded-md border border-amber-400/40 px-2 py-1 font-medium hover:bg-amber-500/20 disabled:opacity-50"
+              >
+                {voidingId ? t("accounting.ledger.voiding", "Menghapus…") : t("accounting.ledger.voidDuplicates", "Hapus semua yang ditandai ganda")}
+              </button>
+            )}
+          </div>
+        )}
+
         {lines === null ? (
           <p className="text-sm text-neutral-500 py-4 text-center">{t("transactions.loading", "Memuat...")}</p>
         ) : lines.length === 0 ? (
@@ -1685,30 +1763,51 @@ function AccountLedgerModal({
                 <th className="py-1.5">{t("accounting.pl.drillDown.description", "Keterangan")}</th>
                 <th className="py-1.5">{t("accounting.pl.drillDown.reference", "Referensi")}</th>
                 <th className="py-1.5 text-right">{t("accounting.pl.drillDown.amount", "Nominal")}</th>
+                <th className="py-1.5 text-right">{t("accounting.ledger.actions", "Aksi")}</th>
               </tr>
             </thead>
             <tbody>
               {lines.map((l, i) => {
-                const linkable = pl_accountLedgerLinkable(l);
+                const link = ledgerSourceLink(l);
+                const policy = ledgerVoidPolicy(l);
+                const isDup = duplicates.has(l.journalEntryId);
                 return (
                   <tr
                     key={`${l.journalEntryId}-${i}`}
-                    className={`border-b border-neutral-900 ${l.status === "void" ? "opacity-40" : ""} ${linkable ? "cursor-pointer hover:bg-neutral-900/60" : ""}`}
-                    title={linkable ? t("accounting.pl.drillDown.openHint", "Buka detail transaksi di tab baru") : undefined}
-                    onClick={linkable ? () => window.open(`/dashboard/transactions?orderId=${l.sourceId}`, "_blank") : undefined}
+                    className={`border-b border-neutral-900 ${l.status === "void" ? "opacity-40" : ""} ${isDup ? "bg-amber-500/5" : ""}`}
                   >
                     <td className="py-1.5 whitespace-nowrap align-top">{new Date(l.entryDate).toLocaleString("id-ID")}</td>
                     <td className="py-1.5 align-top">
                       <span className={l.status === "void" ? "line-through" : ""}>{l.lineDescription || l.description}</span>
                       {l.status === "void" && <span className="ml-1.5 text-[10px] text-red-400">{t("accounting.pl.drillDown.void", "(dibatalkan)")}</span>}
-                      {pl_accountLedgerSourceLabel(l) && (
-                        <div className={`text-[10px] ${linkable ? "text-sky-500 underline underline-offset-2" : "text-neutral-600"}`}>
-                          {pl_accountLedgerSourceLabel(l)}
-                        </div>
-                      )}
+                      {isDup && <span className="ml-1.5 rounded bg-amber-500/20 px-1 text-[10px] text-amber-200">{t("accounting.ledger.duplicateBadge", "kemungkinan ganda")}</span>}
+                      {pl_accountLedgerSourceLabel(l) && <div className="text-[10px] text-neutral-600">{pl_accountLedgerSourceLabel(l)}</div>}
                     </td>
                     <td className="py-1.5 align-top font-mono text-[10px] text-neutral-500">{l.reference ?? "-"}</td>
                     <td className="py-1.5 text-right align-top">{rupiah(l.amount)}</td>
+                    <td className="py-1.5 pl-2 text-right align-top whitespace-nowrap">
+                      {link && (
+                        <a
+                          href={link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={t("accounting.pl.drillDown.openHint", "Buka detail transaksi di tab baru")}
+                          className="text-sky-400 hover:underline"
+                        >
+                          {t("accounting.ledger.open", "Buka")}
+                        </a>
+                      )}
+                      {isOwner && policy === "journal" && (
+                        <button
+                          type="button"
+                          disabled={!!voidingId}
+                          onClick={() => voidOne(l)}
+                          className="ml-2 text-red-400 hover:underline disabled:opacity-50"
+                        >
+                          {voidingId === l.journalEntryId ? t("accounting.ledger.voiding", "Menghapus…") : t("accounting.ledger.void", "Hapus")}
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 );
               })}
@@ -1717,6 +1816,7 @@ function AccountLedgerModal({
               <tr className="font-semibold border-t border-neutral-800">
                 <td colSpan={3} className="py-2">{t("accounting.pl.drillDown.totalLines", "Total baris di atas")}</td>
                 <td className="py-2 text-right">{rupiah(total)}</td>
+                <td />
               </tr>
             </tfoot>
           </table>
@@ -1741,15 +1841,8 @@ interface AccountLedgerLine {
   accountName: string;
   debit: number;
   credit: number;
+  isReversal?: boolean;
   amount: number;
-}
-
-/** sourceId only resolves to a real orders.id (openable via /dashboard/transactions?orderId=) for
- * these two sourceType values — see lib/accounting/postings.ts. Every other sourceType (ppob,
- * expense, asset_purchase, cash_transfer, receivable_payment, etc.) points at a row in a different
- * table, so linking those into Transaction Center would just 404; they stay plain text. */
-function pl_accountLedgerLinkable(l: AccountLedgerLine): boolean {
-  return Boolean(l.sourceId) && (l.sourceType === "pos" || l.sourceType === "rental");
 }
 
 /** Short "Order abc12345 (pos)" style label under a drill-down row, when the entry traces back to a specific order — helps the owner cross-reference into Transaction Center without this modal needing a full link/navigation. */
@@ -2051,10 +2144,23 @@ function BalanceSheetTab({ outletId }: { outletId: string }) {
   // AccountLedgerModal) — a Neraca account's balance is cumulative-to-date (from=undefined,
   // to=asOf), not period-scoped like P&L, since a balance sheet is a snapshot, not a flow.
   const [drillDown, setDrillDown] = useState<{ accountId: string; code: string; name: string; balance: number } | null>(null);
+  // Naik setelah jurnal dihapus dari rincian — Neraca dimuat ulang dan saldo di modal ikut diperbarui.
+  const [bsReload, setBsReload] = useState(0);
   useEffect(() => {
     const qs = new URLSearchParams({ outletId, ...(asOfIso ? { asOf: asOfIso } : {}), ...(periodFromIso ? { from: periodFromIso } : {}) });
-    fetchJsonObject(`/api/accounting/balance-sheet?${qs}`).then(setBs);
-  }, [outletId, asOfIso, periodFromIso]);
+    type BsRow = { accountId: string; balance: number };
+    type BsLists = Partial<Record<"assetsTree" | "assets" | "liabilitiesTree" | "liabilities" | "equityTree" | "equity", BsRow[]>>;
+    fetchJsonObject<BsLists>(`/api/accounting/balance-sheet?${qs}`).then((res) => {
+      setBs(res);
+      if (!res) return;
+      const rows: BsRow[] = [res.assetsTree ?? res.assets, res.liabilitiesTree ?? res.liabilities, res.equityTree ?? res.equity].flatMap((x) => (Array.isArray(x) ? x : []));
+      setDrillDown((d) => {
+        if (!d) return d;
+        const row = rows.find((r) => r.accountId === d.accountId);
+        return row ? { ...d, balance: row.balance } : d;
+      });
+    });
+  }, [outletId, asOfIso, periodFromIso, bsReload]);
   if (!bs) return null;
 
   const asOfLabel = new Date(asOfIso ?? Date.now()).toLocaleDateString(lang === "en" ? "en-US" : lang === "ms" ? "ms-MY" : lang === "th" ? "th-TH" : lang === "fil" ? "fil-PH" : lang === "vi" ? "vi-VN" : "id-ID", { day: "numeric", month: "long", year: "numeric" });
@@ -2139,6 +2245,7 @@ function BalanceSheetTab({ outletId }: { outletId: string }) {
           periodLabel={`${t("accounting.bs.asOfPrefix", "Per Tanggal:")} ${asOfLabel}`}
           totalLabel={t("accounting.bs.drillDownTotal", "Total (sesuai Neraca)")}
           onClose={() => setDrillDown(null)}
+          onChanged={() => setBsReload((k) => k + 1)}
         />
       )}
     </div>

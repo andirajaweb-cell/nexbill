@@ -20,6 +20,7 @@ import { DiscoveredTvsCard, type DiscoveredTvsResponse } from "./discovered-tvs-
 import "@/lib/i18n/dict-local-control";
 import "@/lib/i18n/dict-devices-console";
 import { parseTasmotaLocalIp } from "@/lib/relay/local-control";
+import { fallbackDeviceIdOf } from "@/lib/devices/failover-rules";
 import { clsx } from "clsx";
 import { AlertTriangle, BookOpen, CheckCircle2, ChevronRight, Cpu, LayoutGrid, Link2, Pencil, Plug, PlusCircle, Power, PowerOff, RefreshCw, Search, Trash2, Tv, Wifi, X } from "lucide-react";
 import {
@@ -154,6 +155,7 @@ const emptyForm = {
   relayAgentId: "",
   tvPlatform: "android" as TvPlatformChoice, // v1.6: Android (ADB) / Samsung (Tizen) / LG (webOS)
   tvMac: "", // v1.6: MAC TV Samsung/LG untuk Wake-on-LAN (opsional)
+  fallbackDeviceId: "", // Failover kontrol bertingkat: perangkat cadangan bila jalur ini gagal (lib/devices/failover-rules.ts)
   tasmotaLocalIp: "", // IP plug di WiFi outlet — dipakai NexbillAgent saat internet putus (Kontrol Lokal)
 };
 
@@ -303,7 +305,20 @@ export default function DevicesPage() {
   /** Perintah nyala/mati yang sedang dikirim, per perangkat. */
   const [busy, setBusy] = useState<Record<string, "on" | "off">>({});
 
-  const buildConfig = (f: typeof emptyForm) => {
+  // Failover: jalur cadangan ikut disimpan di JSON konfigurasi perangkat (devices.config.fallbackDeviceId).
+  const buildConfig = (f: typeof emptyForm): string | undefined => {
+    const base = buildConfigBase(f);
+    if (!f.fallbackDeviceId) return base;
+    if (base === undefined && f.protocol === "android_tv_relay") return undefined;
+    let obj: Record<string, unknown> = {};
+    try {
+      obj = base ? JSON.parse(base) : {};
+    } catch {
+      obj = {};
+    }
+    return JSON.stringify({ ...obj, fallbackDeviceId: f.fallbackDeviceId });
+  };
+  const buildConfigBase = (f: typeof emptyForm) => {
     if (f.protocol === "tuya" && (f.tuyaDeviceId || f.tuyaSwitchCode)) {
       return JSON.stringify({
         deviceId: f.tuyaDeviceId.trim() || undefined,
@@ -473,6 +488,7 @@ export default function DevicesPage() {
       relayAgentId: tvCfg.relayAgentId,
       tvPlatform: tvCfg.platform,
       tvMac: tvCfg.mac,
+      fallbackDeviceId: fallbackDeviceIdOf(d.config) ?? "",
       tasmotaLocalIp: d.protocol === "tasmota_mqtt" ? parseTasmotaLocalIp(d.config) ?? "" : "",
     });
   };
@@ -543,6 +559,9 @@ export default function DevicesPage() {
         out.push(`via ${relayAgents.find((a) => a.id === cfg.relayAgentId)?.name ?? t("devices.relayNotFound", "agent tidak ditemukan")}`);
       }
     }
+    const fallbackId = fallbackDeviceIdOf(d.config);
+    const fallback = fallbackId ? devices.find((x) => x.id === fallbackId) : undefined;
+    if (fallback) out.push(t("devices.form.fallbackDetail", "cadangan: {name}").replace("{name}", fallback.name));
     return out;
   };
   const shownDevices = useMemo(
@@ -856,7 +875,7 @@ export default function DevicesPage() {
                   <Panel key={d.id} tone="cyan" className="space-y-3 md:col-span-2 xl:col-span-3">
                     <SectionHeading icon={<Pencil size={16} />} title={t("devices.console.editTitle", "Ubah perangkat: {name}").replace("{name}", d.name)} />
                     <div>
-                      <DeviceFormFields form={editForm} setForm={setEditForm} relayAgents={relayAgents} tuyaAccounts={tuyaAccounts} tuyaTrialLimit={tuyaTrialLimit} />
+                      <DeviceFormFields form={editForm} setForm={setEditForm} relayAgents={relayAgents} tuyaAccounts={tuyaAccounts} tuyaTrialLimit={tuyaTrialLimit} fallbackOptions={devices.filter((x) => x.id !== d.id)} />
                     </div>
                     <div className="flex gap-2">
                       <Button className="text-xs" onClick={() => saveEdit(d.id)}>{t("devices.action.save", "Simpan")}</Button>
@@ -1104,7 +1123,7 @@ export default function DevicesPage() {
                 desc={t("devices.console.add.manualDesc", "Untuk smart plug Tasmota atau Tuya, dan TV yang alamat IP-nya sudah diketahui.")}
               />
               <div>
-                <DeviceFormFields form={form} setForm={setForm} relayAgents={relayAgents} tuyaAccounts={tuyaAccounts} tuyaTrialLimit={tuyaTrialLimit} twoCol />
+                <DeviceFormFields form={form} setForm={setForm} relayAgents={relayAgents} tuyaAccounts={tuyaAccounts} tuyaTrialLimit={tuyaTrialLimit} fallbackOptions={devices} twoCol />
               </div>
               <Button onClick={addDevice}>{t("devices.addDevice", "Tambah Perangkat")}</Button>
             </Card>
@@ -1189,6 +1208,7 @@ function DeviceFormFields({
   tuyaTrialLimit,
   compact,
   twoCol,
+  fallbackOptions = [],
 }: {
   form: typeof emptyForm;
   setForm: (f: typeof emptyForm) => void;
@@ -1198,6 +1218,8 @@ function DeviceFormFields({
   compact?: boolean;
   /** Dua kolom dengan ukuran isian normal — untuk kartu selebar setengah halaman. */
   twoCol?: boolean;
+  /** Perangkat lain outlet ini yang boleh jadi jalur cadangan (failover). */
+  fallbackOptions?: Device[];
 }) {
   const { t } = useDashboardLang();
   const cls = compact ? `${inputCls} text-xs px-2 py-1.5` : inputCls;
@@ -1300,7 +1322,25 @@ function DeviceFormFields({
           )}
         </>
       )}
+      {fallbackOptions.length > 0 && (
+        <select className={cls} value={form.fallbackDeviceId} onChange={(e) => setForm({ ...form, fallbackDeviceId: e.target.value })}>
+          <option value="">{t("devices.form.fallbackNone", "Jalur cadangan: tidak ada")}</option>
+          {fallbackOptions.map((o) => (
+            <option key={o.id} value={o.id}>
+              {t("devices.form.fallbackOption", "Cadangan: {name}").replace("{name}", o.name)} ({PROTOCOL_LABEL_KEYS[o.protocol] ? t(PROTOCOL_LABEL_KEYS[o.protocol].key, PROTOCOL_LABEL_KEYS[o.protocol].fallback) : o.protocol})
+            </option>
+          ))}
+        </select>
+      )}
     </div>
+    {fallbackOptions.length > 0 && (
+      <p className="text-[11px] text-neutral-500 mt-1">
+        {t(
+          "devices.form.fallbackHint",
+          "Jalur cadangan dipakai otomatis bila perangkat ini gagal. Urutannya selalu: aplikasi NEXBILL TV → TV Android (ADB) → TV Samsung/LG (WiFi) → smart plug. Listrik baru diputus smart plug bila semua jalur TV gagal, jadi bilik tidak pernah bisa dimainkan tanpa sesi."
+        )}
+      </p>
+    )}
     {form.protocol === "android_tv_relay" && relayAgents.length > 0 && form.tvPlatform !== "android" && (
       <p className="text-[11px] text-neutral-500 mt-1">
         {form.tvPlatform === "samsung"

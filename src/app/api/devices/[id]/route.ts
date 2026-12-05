@@ -8,6 +8,7 @@ import { describeError } from "@/lib/api/error";
 import { assertDeviceAllowed } from "@/lib/subscription/service";
 import { resolveTuyaDeviceConfig } from "@/lib/devices/tuya-accounts-service";
 import { hasInvalidTasmotaLocalIp, invalidRelayTvConfig } from "@/lib/relay/local-control";
+import { checkFallbackDevice } from "@/lib/devices/failover-service";
 
 /** Mirrors the same check in POST /api/devices — see that file's doc comment for why mqttTopic
  * must be unique across every outlet, not just this one (all outlets share one MQTT broker). */
@@ -54,6 +55,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (effectiveProtocol === "android_tv_relay" && patch.config !== undefined) {
       const tvError = invalidRelayTvConfig(patch.config as string | null);
       if (tvError) return NextResponse.json({ error: tvError }, { status: 400 });
+    }
+    if (patch.config !== undefined) {
+      const fallbackError = await checkFallbackDevice(session.outletId, id, patch.config as string | null);
+      if (fallbackError) return NextResponse.json({ error: fallbackError }, { status: 400 });
     }
     // Tuya: tentukan akun Tuya pemilik perangkat ini bila config berubah (outlet bisa punya beberapa akun).
     let tuyaWarning: string | undefined;

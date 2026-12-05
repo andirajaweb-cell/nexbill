@@ -6,6 +6,7 @@ import { isFeatureEnabled } from "@/lib/home-rental/feature-flags";
 import { turnDeviceOff } from "@/lib/devices";
 import type { DeviceRecord } from "@/lib/devices/types";
 import { sendRelayCommand, parseRelayDeviceConfig, relayTvPlatform } from "@/lib/devices/adapters/android-tv-relay";
+import { appIsLive } from "@/lib/devices/failover-rules";
 import { appVersionOf, keepAppVersion } from "@/lib/tv/app-marker";
 import { parseStoredCapabilities, validateAndroidPackage, validateHdmiPort } from "@/lib/relay/capabilities";
 import type { RelayDispatchResponse } from "@/lib/relay/config";
@@ -58,13 +59,22 @@ async function findAutoSwitchTarget(unit: { id: string; outletId: string }): Pro
   return screen ? { screenId: screen.id, hdmiPort: screen.hdmiPort, browserPackage: screen.browserPackage } : null;
 }
 
-/** Unit ini punya layar aktif yang memakai aplikasi NEXBILL TV (penanda tv_info.nexbillApp, lihat app-marker.ts). */
-async function unitUsesTvApp(unit: { id: string; outletId: string }): Promise<boolean> {
+/**
+ * Jalur "aplikasi NEXBILL TV" untuk unit ini (penanda tv_info.nexbillApp, lihat app-marker.ts):
+ *   "live"    — aplikasi memanggil /api/tv/state dalam 30 detik terakhir: aplikasi yang mengunci layar;
+ *   "offline" — aplikasi terpasang tapi diam (TV mati, WiFi putus, aplikasi ditutup): failover ke
+ *               jalur berikutnya (ADB/LAN/smart plug), karena aplikasi tidak bisa mengunci layar;
+ *   "none"    — tidak ada layar beraplikasi.
+ */
+export async function unitTvAppState(unit: { id: string; outletId: string }): Promise<"live" | "offline" | "none"> {
   const rows = await db
-    .select({ tvInfo: tvScreens.tvInfo })
+    .select({ tvInfo: tvScreens.tvInfo, lastSeenAt: tvScreens.lastSeenAt })
     .from(tvScreens)
     .where(and(eq(tvScreens.rentalUnitId, unit.id), eq(tvScreens.outletId, unit.outletId), eq(tvScreens.isActive, true)));
-  return rows.some((r) => appVersionOf(r.tvInfo) !== null);
+  const withApp = rows.filter((r) => appVersionOf(r.tvInfo) !== null);
+  if (withApp.length === 0) return "none";
+  const now = Date.now();
+  return withApp.some((r) => appIsLive(r.lastSeenAt, now)) ? "live" : "offline";
 }
 
 async function markDevice(deviceId: string, state: "on" | "off") {
@@ -79,12 +89,26 @@ async function markDevice(deviceId: string, state: "on" | "off") {
  * sama seperti runDeviceCommand di sessions.ts.
  */
 export async function releaseRelayTv(unit: { id: string; outletId: string; name: string }, device: DeviceRecord, errorLabel: string): Promise<string | null> {
-  // TV dengan aplikasi NEXBILL TV: aplikasi sendiri yang kembali ke screensaver saat sesi selesai
-  // (mengunci layar game / membawa NEXBILL TV ke depan). Perintah tidur dari Relay Agent justru
+  return (await releaseRelayTvDetailed(unit, device, errorLabel)).warning;
+}
+
+/**
+ * Sama dengan releaseRelayTv, tapi juga melaporkan apakah bilik BENAR-BENAR sudah aman (ok): layar
+ * dikunci aplikasi, screensaver terbuka, atau TV berhasil ditidurkan. Dipakai failover kontrol
+ * bertingkat (lib/rental/sessions.ts): ok:false = jalur ini gagal, coba jalur berikutnya (smart plug).
+ */
+export async function releaseRelayTvDetailed(
+  unit: { id: string; outletId: string; name: string },
+  device: DeviceRecord,
+  errorLabel: string
+): Promise<{ ok: boolean; warning: string | null }> {
+  // TV dengan aplikasi NEXBILL TV yang AKTIF: aplikasi sendiri yang kembali ke screensaver saat sesi
+  // selesai (mengunci layar game / membawa NEXBILL TV ke depan). Perintah tidur dari Relay Agent justru
   // mematikan TV — dulu terjadi setiap sesi selesai bila otomatisasi screensaver belum diverifikasi.
-  if (await unitUsesTvApp(unit).catch(() => false)) {
+  // Aplikasi yang diam > 30 detik tidak bisa mengunci layar → lanjut ke jalur Relay di bawah (failover).
+  if ((await unitTvAppState(unit).catch(() => "none" as const)) === "live") {
     await markDevice(device.id, "on").catch(() => {});
-    return null;
+    return { ok: true, warning: null };
   }
 
   let target: AutoSwitchTarget | null = null;
@@ -106,17 +130,18 @@ export async function releaseRelayTv(unit: { id: string; outletId: string; name:
       // TV sengaja dibiarkan MENYALA menampilkan screensaver — status perangkat dicatat "on",
       // bukan "off", supaya Kontrol Perangkat tidak melaporkan TV mati padahal layarnya hidup.
       await markDevice(device.id, "on").catch(() => {});
-      return null;
+      return { ok: true, warning: null };
     }
 
     // Jalan cadangan: tidurkan TV seperti sebelum fitur ini ada. Bilik tidak boleh tertinggal
     // menampilkan PlayStation yang masih bisa dimainkan gratis hanya karena screensaver gagal.
     const fallback = await turnOffWithWarning(device, errorLabel);
     const why = result.error ?? "alasan tidak diketahui";
-    return `Screensaver di TV ${unit.name} tidak terbuka (${why}) — TV ditidurkan seperti biasa.${fallback ? ` ${fallback}` : ""}`;
+    return { ok: fallback === null, warning: `Screensaver di TV ${unit.name} tidak terbuka (${why}) — TV ditidurkan seperti biasa.${fallback ? ` ${fallback}` : ""}` };
   }
 
-  return turnOffWithWarning(device, errorLabel);
+  const warning = await turnOffWithWarning(device, errorLabel);
+  return { ok: warning === null, warning };
 }
 
 async function turnOffWithWarning(device: DeviceRecord, errorLabel: string): Promise<string | null> {

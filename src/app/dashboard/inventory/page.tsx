@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -115,9 +115,23 @@ const TAB_LABEL_KEYS: Record<Tab, { key: string; fallback: string }> = {
   "Purchase Order": { key: "inventory.tab.purchaseOrder", fallback: "Purchase Order" },
 };
 
+/** `?tab=` di URL inventory → tab (dipakai link dari rincian Neraca, mis. ?tab=belanja). */
+const TAB_SLUGS: Record<string, Tab> = { produk: "Produk", resep: "Resep / BOM", supplier: "Supplier", belanja: "Belanja Supplier", po: "Purchase Order" };
+
 export default function InventoryPage() {
   const { t } = useDashboardLang();
-  const [tab, setTab] = useState<Tab>("Produk");
+  // ?tab= & ?opname=<id> (link "Buka" dari rincian Neraca). Dibaca lewat useSyncExternalStore supaya
+  // render server ("") dan klien tidak bentrok saat hidrasi, tanpa setState di dalam effect.
+  const search = useSyncExternalStore(
+    () => () => {},
+    () => window.location.search,
+    () => ""
+  );
+  const urlParams = new URLSearchParams(search);
+  const focusOpnameId = urlParams.get("opname");
+  const urlTab: Tab | null = TAB_SLUGS[(urlParams.get("tab") ?? "").toLowerCase()] ?? (focusOpnameId ? "Produk" : null);
+  const [chosenTab, setTab] = useState<Tab | null>(null);
+  const tab: Tab = chosenTab ?? urlTab ?? "Produk";
   const [outletId, setOutletId] = useState<string | null>(null);
 
   const { data: outlet } = useApi<{ id: string }>("/api/outlets/default");
@@ -140,7 +154,7 @@ export default function InventoryPage() {
         ))}
       </div>
 
-      {!outletId ? null : tab === "Produk" ? <ProductTab outletId={outletId} /> : tab === "Resep / BOM" ? <RecipeTab outletId={outletId} /> : tab === "Supplier" ? <SupplierTab /> : tab === "Belanja Supplier" ? <SupplierPurchaseTab outletId={outletId} /> : <PurchaseOrderTab outletId={outletId} />}
+      {!outletId ? null : tab === "Produk" ? <ProductTab outletId={outletId} focusOpnameId={focusOpnameId} /> : tab === "Resep / BOM" ? <RecipeTab outletId={outletId} /> : tab === "Supplier" ? <SupplierTab /> : tab === "Belanja Supplier" ? <SupplierPurchaseTab outletId={outletId} /> : <PurchaseOrderTab outletId={outletId} />}
     </div>
   );
 }
@@ -169,7 +183,7 @@ type AdjustMode = "add" | "subtract" | "set";
 type AdjustReason = "normal" | "waste";
 type ProductSortOption = "name_asc" | "name_desc" | "price_asc" | "price_desc" | "stock_desc" | "stock_asc";
 
-function ProductTab({ outletId }: { outletId: string }) {
+function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focusOpnameId?: string | null }) {
   const { t } = useDashboardLang();
   const { formatMoney: rupiah } = useCurrency();
   const { user } = useAuth();
@@ -890,7 +904,7 @@ function ProductTab({ outletId }: { outletId: string }) {
         </table>
       </Card>
 
-      <StockOpnameHistory key={historyKey} onChanged={() => load()} productName={(id) => products.find((p) => p.id === id)?.name ?? t("inventory.recipe.deletedProduct", "(produk terhapus)")} />
+      <StockOpnameHistory key={historyKey} focusId={focusOpnameId} onChanged={() => load()} productName={(id) => products.find((p) => p.id === id)?.name ?? t("inventory.recipe.deletedProduct", "(produk terhapus)")} />
     </div>
   );
 }
@@ -2302,7 +2316,7 @@ function OpnameExportMenu() {
  * penghitungan lewat Mode Hitung Stok di tab Produk). Draf lama dari versi sebelumnya masih bisa
  * diterapkan di sini; tombol pindahkan jurnal lama ke Koreksi Persediaan juga di sini.
  */
-function StockOpnameHistory({ productName, onChanged }: { productName: (id: string) => string; onChanged?: () => void }) {
+function StockOpnameHistory({ productName, onChanged, focusId = null }: { productName: (id: string) => string; onChanged?: () => void; focusId?: string | null }) {
   const { t } = useDashboardLang();
   const { user } = useAuth();
   const canManage = hasPermission((user?.role ?? "cashier") as StaffRole, "manage_inventory_purchasing");
@@ -2320,12 +2334,19 @@ function StockOpnameHistory({ productName, onChanged }: { productName: (id: stri
   useEffect(() => {
     let alive = true;
     fetchJsonArray("/api/stock-opnames").then((rows) => {
-      if (alive) setOpnames(rows);
+      if (!alive) return;
+      setOpnames(rows);
+      // Dibuka dari rincian Neraca (?opname=<id>): tampilkan riwayat, buka opname itu, dan gulirkan ke sana.
+      if (focusId && rows.some((r: { id?: string }) => r.id === focusId)) {
+        setOpen(true);
+        setExpandedId(focusId);
+        window.setTimeout(() => document.getElementById(`opname-${focusId}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+      }
     });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [focusId]);
 
   const [completingId, setCompletingId] = useState<string | null>(null);
   const complete = async (id: string) => {
@@ -2454,7 +2475,7 @@ function StockOpnameHistory({ productName, onChanged }: { productName: (id: stri
             const under = items.filter((i) => i.differenceQty < 0);
             const expanded = expandedId === o.id;
             return (
-              <div key={o.id} className="rounded-lg border border-neutral-800 p-3">
+              <div key={o.id} id={`opname-${o.id}`} className={`rounded-lg border p-3 ${focusId === o.id ? "border-cyan-500/60" : "border-neutral-800"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <button className="text-left flex-1" onClick={() => setExpandedId(expanded ? null : o.id)}>
                     <div className="text-sm">{t("inventory.opname.headerLine", "Opname {date} — {n} item").replace("{date}", new Date(o.opnameDate).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })).replace("{n}", String(items.length))}</div>

@@ -2,9 +2,10 @@ import { db } from "@/db/client";
 import { rentalSessions, rentalUnits, devices, promos, promoBundleItems, products, outlets, bookings, orders } from "@/db/schema";
 import { pokeTvUnits } from "@/lib/tv/push";
 import { eq, and, inArray, lte, gt, ne } from "drizzle-orm";
-import { turnDeviceOn, turnDeviceOff, getDeviceState } from "@/lib/devices";
+import { turnDeviceOn, turnDeviceOff, getDeviceState, type DeviceRecord } from "@/lib/devices";
 import { describeError } from "@/lib/api/error";
-import { releaseRelayTv, switchRelayTvToConsole } from "@/lib/tv/automation";
+import { releaseRelayTv, releaseRelayTvDetailed, switchRelayTvToConsole } from "@/lib/tv/automation";
+import { deviceTier, failoverNote, fallbackDeviceIdOf, orderControlChain, plugsNeedingPower } from "@/lib/devices/failover-rules";
 
 /**
  * TV Android yang dikontrol lewat Relay Agent. HANYA perangkat ini yang melewati otomatisasi
@@ -87,6 +88,103 @@ async function runDeviceOnCommand(device: Parameters<typeof turnDeviceOn>[0], er
   }
   return null;
 }
+type DeviceRow = typeof devices.$inferSelect;
+type UnitRef = { id: string; outletId: string; name: string };
+/** Baris tabel devices sebagai DeviceRecord adapter (kolom protocol di skema belum mencantumkan android_tv_relay). */
+const rec = (d: DeviceRow) => d as unknown as DeviceRecord;
+
+/**
+ * Rantai kontrol unit: perangkat utama + perangkat cadangan (devices.config.fallbackDeviceId),
+ * diurutkan aplikasi TV → ADB → kontrol LAN → smart plug (lib/devices/failover-rules.ts).
+ * null = perangkat utama sudah terhapus. Cadangan yang terhapus/milik outlet lain diabaikan.
+ */
+async function loadControlChain(deviceId: string): Promise<DeviceRow[] | null> {
+  const [primary] = await db.select().from(devices).where(eq(devices.id, deviceId)).limit(1);
+  if (!primary) return null;
+  const fallbackId = fallbackDeviceIdOf(primary.config);
+  if (!fallbackId) return [primary];
+  const [fallback] = await db.select().from(devices).where(and(eq(devices.id, fallbackId), eq(devices.outletId, primary.outletId))).limit(1);
+  return orderControlChain(primary, fallback ?? null);
+}
+
+/**
+ * Menyalakan unit lewat rantai kontrolnya (failover). Satu perangkat = perilaku lama persis.
+ * Dengan cadangan: smart plug cadangan yang tercatat mati dinyalakan dulu (listrik untuk TV), lalu
+ * jalur dicoba berurutan sampai satu berhasil. Mengembalikan peringatan untuk kasir, atau null.
+ */
+async function unitDevicesOn(unit: UnitRef, chain: DeviceRow[]): Promise<string | null> {
+  const label = `Gagal menyalakan device untuk unit ${unit.name}:`;
+  if (chain.length === 1) {
+    const device = chain[0];
+    let warning = await runDeviceOnCommand(rec(device), label);
+    if (isRelayTv(device)) {
+      // TV mungkin sedang menampilkan screensaver NEXBILL (dibuka otomatis saat sesi
+      // sebelumnya selesai) — pindahkan ke HDMI PlayStation. null kalau otomatisasi tidak aktif.
+      const hdmiWarning = await switchRelayTvToConsole(unit, rec(device));
+      if (hdmiWarning) warning = warning ? `${warning} ${hdmiWarning}` : hdmiWarning;
+    }
+    return warning;
+  }
+
+  const powerFirst = plugsNeedingPower(chain);
+  const powered: string[] = [];
+  const notes: string[] = [];
+  for (const plug of powerFirst) {
+    const w = await runDeviceOnCommand(rec(plug), label);
+    if (w) notes.push(w);
+    else powered.push(plug.name);
+  }
+  const failures: string[] = [];
+  for (const device of chain.filter((d) => !powerFirst.includes(d))) {
+    const w = await runDeviceOnCommand(rec(device), label);
+    if (w) {
+      failures.push(w);
+      continue;
+    }
+    const parts = [...notes];
+    if (failures.length) parts.push(failoverNote(unit.name, device.name, deviceTier(device.protocol, device.config), failures));
+    if (isRelayTv(device)) {
+      const hdmiWarning = await switchRelayTvToConsole(unit, rec(device));
+      if (hdmiWarning) parts.push(hdmiWarning);
+    }
+    return parts.length ? parts.join(" ") : null;
+  }
+  if (powered.length) {
+    return `Listrik unit ${unit.name} sudah dinyalakan lewat smart plug "${powered.join(", ")}", tapi TV belum menjawab (kemungkinan masih menyala ulang) — bila layar belum tampil, nyalakan TV dengan remote. ${[...notes, ...failures].join(" ")}`.trim();
+  }
+  return [...notes, ...failures].join(" ") || null;
+}
+
+/**
+ * Mematikan/melepas unit lewat rantai kontrolnya (failover). Satu perangkat = perilaku lama persis.
+ * Dengan cadangan: jalur paling atas dicoba dulu (aplikasi TV yang aktif → screensaver/standby lewat
+ * NexbillAgent); listrik baru diputus smart plug bila semua jalur di atasnya gagal.
+ */
+async function unitDevicesOff(unit: UnitRef, chain: DeviceRow[]): Promise<string | null> {
+  const label = `Gagal mematikan device untuk unit ${unit.name}:`;
+  if (chain.length === 1) {
+    const device = chain[0];
+    // TV lewat Relay Agent: buka screensaver kalau otomatisasi aktif, selain itu tidurkan
+    // seperti biasa (releaseRelayTv sendiri yang jatuh kembali ke turnDeviceOff).
+    return isRelayTv(device) ? await releaseRelayTv(unit, rec(device), label) : await runDeviceCommand(turnDeviceOff(rec(device)), label);
+  }
+  const failures: string[] = [];
+  for (const device of chain) {
+    const result = isRelayTv(device)
+      ? await releaseRelayTvDetailed(unit, rec(device), label)
+      : await runDeviceCommand(turnDeviceOff(rec(device)), label).then((w) => ({ ok: w === null, warning: w }));
+    if (result.ok) {
+      const parts: string[] = [];
+      if (failures.length) parts.push(failoverNote(unit.name, device.name, deviceTier(device.protocol, device.config), failures));
+      if (result.warning) parts.push(result.warning);
+      return parts.length ? parts.join(" ") : null;
+    }
+    failures.push(result.warning ?? `${label} jalur ${device.name} gagal.`);
+  }
+  return failures.join(" ") || null;
+}
+
+const missingDeviceWarning = (unitName: string) => `Unit ${unitName} terhubung ke device yang sudah tidak ada (mungkin terhapus) — atur ulang di halaman Kontrol Perangkat.`;
 import { computeEffectiveHourlyRate, computeSessionCharge, type SessionChargeInput } from "./pricing";
 import { openBillForSession, getOpenBillForSession, upsertRentalLineItem, addItemsToBill } from "@/lib/pos/bill";
 import { finalizeAccessoryCharges } from "./accessories";
@@ -273,18 +371,8 @@ export async function startRentalSession(input: StartSessionInput) {
   if (input.skipDevices) {
     // Mode Offline replay — see StartSessionInput.skipDevices.
   } else if (unit.deviceId) {
-    const [device] = await db.select().from(devices).where(eq(devices.id, unit.deviceId)).limit(1);
-    if (device) {
-      deviceWarning = await runDeviceOnCommand(device as any, `Gagal menyalakan device untuk unit ${unit.name}:`);
-      if (isRelayTv(device)) {
-        // TV mungkin sedang menampilkan screensaver NEXBILL (dibuka otomatis saat sesi
-        // sebelumnya selesai) — pindahkan ke HDMI PlayStation. null kalau otomatisasi tidak aktif.
-        const hdmiWarning = await switchRelayTvToConsole(unit, device as any);
-        if (hdmiWarning) deviceWarning = deviceWarning ? `${deviceWarning} ${hdmiWarning}` : hdmiWarning;
-      }
-    } else {
-      deviceWarning = `Unit ${unit.name} terhubung ke device yang sudah tidak ada (mungkin terhapus) — atur ulang di halaman Kontrol Perangkat.`;
-    }
+    const chain = await loadControlChain(unit.deviceId);
+    deviceWarning = chain ? await unitDevicesOn(unit, chain) : missingDeviceWarning(unit.name);
   } else {
     deviceWarning = `Unit ${unit.name} belum terhubung ke smart plug/TV — sesi tetap dimulai, tapi device tidak otomatis menyala. Atur di halaman Kontrol Perangkat.`;
   }
@@ -492,15 +580,9 @@ export async function stopRentalSession(sessionId: string, opts: { endedAt?: str
     // duration is attributed to whichever unit it finishes on, not split across units.
     await db.update(rentalUnits).set({ status: "available", totalUsageMinutes: unit.totalUsageMinutes + elapsedMinutesRaw }).where(eq(rentalUnits.id, unit.id));
     if (unit.deviceId && !opts.skipDevices) {
-      const [device] = await db.select().from(devices).where(eq(devices.id, unit.deviceId)).limit(1);
-      if (device) {
-        const label = `Gagal mematikan device untuk unit ${unit.name}:`;
-        // TV lewat Relay Agent: buka screensaver kalau otomatisasi aktif, selain itu tidurkan
-        // seperti biasa (releaseRelayTv sendiri yang jatuh kembali ke turnDeviceOff).
-        deviceWarning = isRelayTv(device) ? await releaseRelayTv(unit, device as any, label) : await runDeviceCommand(turnDeviceOff(device as any), label);
-      } else {
-        deviceWarning = `Unit ${unit.name} terhubung ke device yang sudah tidak ada (mungkin terhapus) — atur ulang di halaman Kontrol Perangkat.`;
-      }
+      // Failover kontrol bertingkat: lihat unitDevicesOff di atas.
+      const chain = await loadControlChain(unit.deviceId);
+      deviceWarning = chain ? await unitDevicesOff(unit, chain) : missingDeviceWarning(unit.name);
     }
     // Deliberately no warning when unit.deviceId is unset — plenty of outlets run units with no
     // smart plug at all (manual on/off by staff), so that's an expected, silent no-op here, unlike
@@ -606,10 +688,9 @@ export async function transferRentalSession(sessionId: string, newRentalUnitId: 
   if (oldUnit) {
     await db.update(rentalUnits).set({ status: "available" }).where(eq(rentalUnits.id, oldUnit.id));
     if (oldUnit.deviceId) {
-      const [device] = await db.select().from(devices).where(eq(devices.id, oldUnit.deviceId)).limit(1);
-      if (device) {
-        const label = `Gagal mematikan device untuk unit ${oldUnit.name}:`;
-        const warning = isRelayTv(device) ? await releaseRelayTv(oldUnit, device as any, label) : await runDeviceCommand(turnDeviceOff(device as any), label);
+      const chain = await loadControlChain(oldUnit.deviceId);
+      if (chain) {
+        const warning = await unitDevicesOff(oldUnit, chain);
         if (warning) deviceWarnings.push(warning);
       }
     }
@@ -617,17 +698,9 @@ export async function transferRentalSession(sessionId: string, newRentalUnitId: 
 
   await db.update(rentalUnits).set({ status: "occupied" }).where(eq(rentalUnits.id, newRentalUnitId));
   if (newUnit.deviceId) {
-    const [device] = await db.select().from(devices).where(eq(devices.id, newUnit.deviceId)).limit(1);
-    if (device) {
-      const warning = await runDeviceOnCommand(device as any, `Gagal menyalakan device untuk unit ${newUnit.name}:`);
-      if (warning) deviceWarnings.push(warning);
-      if (isRelayTv(device)) {
-        const hdmiWarning = await switchRelayTvToConsole(newUnit, device as any);
-        if (hdmiWarning) deviceWarnings.push(hdmiWarning);
-      }
-    } else {
-      deviceWarnings.push(`Unit ${newUnit.name} terhubung ke device yang sudah tidak ada (mungkin terhapus) — atur ulang di halaman Kontrol Perangkat.`);
-    }
+    const chain = await loadControlChain(newUnit.deviceId);
+    const warning = chain ? await unitDevicesOn(newUnit, chain) : missingDeviceWarning(newUnit.name);
+    if (warning) deviceWarnings.push(warning);
   } else {
     deviceWarnings.push(`Unit ${newUnit.name} belum terhubung ke smart plug/TV — sesi tetap dipindah, tapi device tidak otomatis menyala. Atur di halaman Kontrol Perangkat.`);
   }
@@ -669,21 +742,12 @@ export async function changeSessionCustomer(sessionId: string, params: { custome
 export async function syncUnitDeviceToSessions(rentalUnitId: string): Promise<string | null> {
   const [unit] = await db.select().from(rentalUnits).where(eq(rentalUnits.id, rentalUnitId)).limit(1);
   if (!unit?.deviceId) return null;
-  const [device] = await db.select().from(devices).where(eq(devices.id, unit.deviceId)).limit(1);
-  if (!device) return null;
+  const chain = await loadControlChain(unit.deviceId);
+  if (!chain) return null;
   const [active] = await db
     .select({ id: rentalSessions.id })
     .from(rentalSessions)
     .where(and(eq(rentalSessions.rentalUnitId, rentalUnitId), inArray(rentalSessions.status, ["running", "paused"] as const)))
     .limit(1);
-  if (active) {
-    let warning = await runDeviceOnCommand(device, `Gagal menyalakan device untuk unit ${unit.name}:`);
-    if (isRelayTv(device)) {
-      const hdmiWarning = await switchRelayTvToConsole(unit, device);
-      if (hdmiWarning) warning = warning ? `${warning} ${hdmiWarning}` : hdmiWarning;
-    }
-    return warning;
-  }
-  const label = `Gagal mematikan device untuk unit ${unit.name}:`;
-  return isRelayTv(device) ? await releaseRelayTv(unit, device, label) : await runDeviceCommand(turnDeviceOff(device), label);
+  return active ? unitDevicesOn(unit, chain) : unitDevicesOff(unit, chain);
 }

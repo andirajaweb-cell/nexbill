@@ -165,7 +165,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       items: [
         { title: "Timer Sewa Presisi Detik", desc: "Tap start, sistem hitung durasi & tagihan otomatis sampai ke detik — akurat untuk tarif per jam, paket hemat, maupun harga member, tanpa stopwatch atau kalkulator manual." },
         { title: "Manajemen Unit PS4, PS5 & PS6", desc: "Setiap unit dicatat terpisah lengkap dengan kondisi, tipe TV, dan riwayat pemakaian. Pelanggan booking online tahu persis unit generasi mana yang kosong dan spesifikasinya." },
-        { title: "Kontrol TV & Konsol Otomatis", desc: "TV dan konsol otomatis menyala saat sesi dimulai dan mati saat waktu habis — terintegrasi dengan smart plug, tanpa kasir harus jalan ke tiap unit." },
+        { title: "Kontrol TV & Konsol Otomatis", desc: "TV dan konsol otomatis menyala saat sesi dimulai dan mati saat waktu habis — lewat aplikasi NEXBILL TV, NexbillAgent, atau smart plug. TV Samsung & LG cukup masuk standby lewat WiFi, dan bila satu jalur gagal NEXBILL otomatis pindah ke jalur cadangan." },
         { title: "Kasir & POS Multi Pembayaran", desc: "Transaksi sewa, makanan/minuman, dan aksesoris jadi satu tagihan. Terima tunai, QRIS, e-wallet, hingga kartu — tanpa hitung manual pisah-pisah nota." },
         { title: "Booking Online 24 Jam", desc: "Pelanggan cek slot kosong dan booking sendiri lewat halaman outlet Anda kapan saja, lengkap dengan kode booking untuk cek status dan check-in cepat di kasir." },
         { title: "Manajemen Shift & Laporan Keuangan", desc: "Tutup shift dengan hitung uang per pecahan yang otomatis dicocokkan sistem. Laba rugi dan arus kas tersusun rapi tanpa rekap manual di Excel." },
@@ -399,7 +399,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       items: [
         { title: "Per-Second Precision Rental Timer", desc: "Tap start, and the system automatically calculates duration and billing down to the second — accurate for hourly rates, saver packages, or member pricing, with no stopwatch or manual calculator needed." },
         { title: "PS4, PS5 & PS6 Unit Management", desc: "Every unit is tracked separately with its condition, TV type, and usage history. Online booking customers know exactly which generation of unit is free and its specs." },
-        { title: "Automatic TV & Console Control", desc: "TVs and consoles turn on automatically when a session starts and off when time runs out — integrated with smart plugs, so staff never have to walk to each unit." },
+        { title: "Automatic TV & Console Control", desc: "TVs and consoles turn on automatically when a session starts and off when time runs out — through the NEXBILL TV app, NexbillAgent, or smart plugs. Samsung & LG TVs simply go to standby over WiFi, and if one path fails NEXBILL switches to the backup path automatically." },
         { title: "POS with Multiple Payment Methods", desc: "Rental, food & drink, and accessory transactions become one bill. Accept cash, QRIS, e-wallets, and cards — no more manually splitting up receipts." },
         { title: "24/7 Online Booking", desc: "Customers check open slots and book themselves through your outlet's page anytime, complete with a booking code to check status and check in fast at the counter." },
         { title: "Shift Management & Financial Reports", desc: "Close a shift by counting cash by denomination, automatically reconciled by the system. Profit & loss and cash flow stay tidy with no manual Excel recaps." },
@@ -633,7 +633,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       items: [
         { title: "Pemasa Sewa Ketepatan Saat", desc: "Tekan mula, sistem kira tempoh & bil automatik sehingga ke saat — tepat untuk kadar sejam, pakej jimat, mahupun harga ahli, tanpa jam randik atau kalkulator manual." },
         { title: "Pengurusan Unit PS4, PS5 & PS6", desc: "Setiap unit dicatat berasingan lengkap dengan keadaan, jenis TV, dan sejarah penggunaan. Pelanggan tempahan atas talian tahu tepat unit generasi mana yang kosong dan spesifikasinya." },
-        { title: "Kawalan TV & Konsol Automatik", desc: "TV dan konsol hidup automatik apabila sesi bermula dan mati apabila masa tamat — bersepadu dengan smart plug, tanpa kaunter jualan perlu berjalan ke setiap unit." },
+        { title: "Kawalan TV & Konsol Automatik", desc: "TV dan konsol hidup automatik apabila sesi bermula dan mati apabila masa tamat — melalui aplikasi NEXBILL TV, NexbillAgent, atau smart plug. TV Samsung & LG hanya masuk mod siap sedia melalui WiFi, dan jika satu laluan gagal NEXBILL bertukar ke laluan sandaran secara automatik." },
         { title: "Kaunter Jualan & POS Pelbagai Pembayaran", desc: "Transaksi sewaan, makanan/minuman, dan aksesori jadi satu bil. Terima tunai, QRIS, e-wallet, hingga kad — tanpa kira manual berasingan setiap resit." },
         { title: "Tempahan Atas Talian 24 Jam", desc: "Pelanggan semak slot kosong dan tempah sendiri melalui laman outlet anda bila-bila masa, lengkap dengan kod tempahan untuk semak status dan daftar masuk pantas di kaunter." },
         { title: "Pengurusan Syif & Laporan Kewangan", desc: "Tutup syif dengan kira duit mengikut nilai mata wang yang disepadankan automatik oleh sistem. Untung rugi dan aliran tunai tersusun kemas tanpa rekap manual di Excel." },
@@ -870,7 +870,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       items: [
         { title: "นาฬิกาจับเวลาเช่าละเอียดถึงวินาที", desc: "แตะเริ่ม ระบบคำนวณระยะเวลาและค่าบริการอัตโนมัติถึงวินาที — แม่นยำทั้งอัตรารายชั่วโมง แพ็กเกจประหยัด หรือราคาสมาชิก โดยไม่ต้องใช้นาฬิกาจับเวลาหรือเครื่องคิดเลข" },
         { title: "จัดการเครื่อง PS4, PS5 และ PS6", desc: "แต่ละเครื่องถูกบันทึกแยกกันพร้อมสภาพ ประเภททีวี และประวัติการใช้งาน ลูกค้าที่จองออนไลน์รู้ชัดเจนว่าเครื่องรุ่นไหนว่างและสเปกเป็นอย่างไร" },
-        { title: "ควบคุมทีวีและเครื่องเล่นอัตโนมัติ", desc: "ทีวีและเครื่องเล่นเปิดอัตโนมัติเมื่อเริ่มรอบและปิดเมื่อหมดเวลา — เชื่อมต่อกับสมาร์ทปลั๊ก พนักงานไม่ต้องเดินไปที่แต่ละเครื่อง" },
+        { title: "ควบคุมทีวีและเครื่องเล่นอัตโนมัติ", desc: "ทีวีและเครื่องเล่นเปิดอัตโนมัติเมื่อเริ่มรอบและปิดเมื่อหมดเวลา — ผ่านแอป NEXBILL TV, NexbillAgent หรือสมาร์ทปลั๊ก ทีวี Samsung และ LG แค่เข้าสแตนด์บายผ่าน WiFi และหากเส้นทางหนึ่งล้มเหลว NEXBILL จะสลับไปเส้นทางสำรองโดยอัตโนมัติ" },
         { title: "แคชเชียร์และ POS รับชำระหลายช่องทาง", desc: "รวมรายการค่าเช่า อาหาร/เครื่องดื่ม และอุปกรณ์เสริมเป็นบิลเดียว รับเงินสด QRIS อีวอลเล็ต ไปจนถึงบัตร โดยไม่ต้องคิดแยกใบเสร็จเอง" },
         { title: "จองออนไลน์ 24 ชั่วโมง", desc: "ลูกค้าเช็กช่วงเวลาว่างและจองเองผ่านหน้าร้านของคุณได้ทุกเมื่อ พร้อมรหัสการจองสำหรับเช็กสถานะและเช็กอินที่แคชเชียร์ได้รวดเร็ว" },
         { title: "จัดการกะและรายงานการเงิน", desc: "ปิดกะด้วยการนับเงินแยกตามมูลค่าที่ระบบจับคู่ให้อัตโนมัติ กำไรขาดทุนและกระแสเงินสดเป็นระเบียบโดยไม่ต้องสรุปมือใน Excel" },
@@ -1107,7 +1107,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       items: [
         { title: "Đồng hồ tính giờ thuê chính xác đến giây", desc: "Chạm bắt đầu, hệ thống tự động tính thời lượng & hóa đơn chính xác đến từng giây — đúng cho giá theo giờ, gói tiết kiệm, hay giá hội viên, không cần đồng hồ bấm giờ hay máy tính thủ công." },
         { title: "Quản lý thiết bị PS4, PS5 & PS6", desc: "Mỗi thiết bị được ghi nhận riêng biệt kèm tình trạng, loại TV, và lịch sử sử dụng. Khách đặt chỗ trực tuyến biết chính xác thiết bị thế hệ nào đang trống và thông số của nó." },
-        { title: "Điều khiển TV & máy chơi game tự động", desc: "TV và máy chơi game tự động bật khi phiên bắt đầu và tắt khi hết giờ — tích hợp với ổ cắm thông minh, nhân viên không cần đi đến từng thiết bị." },
+        { title: "Điều khiển TV & máy chơi game tự động", desc: "TV và máy chơi game tự động bật khi phiên bắt đầu và tắt khi hết giờ — qua ứng dụng NEXBILL TV, NexbillAgent hoặc ổ cắm thông minh. TV Samsung & LG chỉ cần về chế độ chờ qua WiFi, và khi một đường lỗi NEXBILL tự chuyển sang đường dự phòng." },
         { title: "Thu ngân & POS đa phương thức thanh toán", desc: "Giao dịch thuê, đồ ăn/thức uống, và phụ kiện gộp thành một hóa đơn. Nhận tiền mặt, QRIS, ví điện tử, đến thẻ — không cần tính tay từng hóa đơn riêng." },
         { title: "Đặt chỗ trực tuyến 24/7", desc: "Khách hàng kiểm tra chỗ trống và tự đặt qua trang cửa hàng của bạn bất cứ lúc nào, kèm mã đặt chỗ để kiểm tra trạng thái và check-in nhanh tại quầy." },
         { title: "Quản lý ca làm & báo cáo tài chính", desc: "Đóng ca bằng cách đếm tiền theo mệnh giá được hệ thống tự động đối chiếu. Lãi lỗ và dòng tiền được sắp xếp gọn gàng, không cần tổng hợp thủ công trên Excel." },
@@ -1344,7 +1344,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       items: [
         { title: "Rental Timer na Tumpak Hanggang Segundo", desc: "I-tap ang start, awtomatikong bibilangin ng sistema ang tagal at bayarin hanggang sa segundo — tumpak para sa per-hour rate, savings package, o presyo ng miyembro, walang kailangang stopwatch o manual na kalkulator." },
         { title: "Pamamahala ng PS4, PS5 & PS6 Unit", desc: "Bawat unit ay naitatala nang hiwalay kasama ang kondisyon, uri ng TV, at history ng paggamit. Alam mismo ng customer na nag-book online kung aling generation ng unit ang bakante at ano ang specs nito." },
-        { title: "Automatic na Kontrol ng TV & Konsol", desc: "Awtomatikong nagbubukas ang TV at konsol kapag nagsimula ang session at nagsasara kapag naubos ang oras — naka-integrate sa smart plug, hindi na kailangang lumakad ang staff papunta sa bawat unit." },
+        { title: "Automatic na Kontrol ng TV & Konsol", desc: "Awtomatikong nagbubukas ang TV at konsol kapag nagsimula ang session at nagsasara kapag naubos ang oras — sa NEXBILL TV app, NexbillAgent, o smart plug. Ang Samsung at LG TV ay nag-standby lang sa WiFi, at kapag pumalya ang isang daan, awtomatikong lilipat ang NEXBILL sa backup na daan." },
         { title: "Cashier at POS na Maraming Paraan ng Bayad", desc: "Nagiging isang bill ang transaksyon ng rental, pagkain/inumin, at accessories. Tumatanggap ng cash, QRIS, e-wallet, hanggang card — hindi na kailangang bilangin nang hiwalay bawat resibo." },
         { title: "24 Oras na Online Booking", desc: "Tinitingnan at nagbo-book mismo ng customer ang bukas na slot sa page ng outlet mo anumang oras, kumpleto sa booking code para i-check ang status at mabilis na check-in sa kahera." },
         { title: "Pamamahala ng Shift & Financial Reports", desc: "I-close ang shift sa pamamagitan ng pagbilang ng pera per denomination na awtomatikong itutugma ng sistema. Maayos ang profit-and-loss at cash flow nang walang manual na recap sa Excel." },

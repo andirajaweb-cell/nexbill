@@ -213,6 +213,8 @@
     <div class="feat"><b>Riwayat sesi di TV</b><span>Rekap hari ini, kemarin, minggu ini, 7 hari, bulan ini, dan bulan lalu — lama main, perkiraan tagihan, dan status terkirim / menunggu / ditolak ke dashboard.</span></div>
     <div class="feat"><b>Menu staf TV 6 bahasa</b><span>Pilih bahasa, tampilan PIN staf (layar penuh atau pop-up), dan tutup aplikasi yang dilindungi PIN; setiap menu punya keterangan singkat.</span></div>
     <div class="feat"><b>Android TV / Google TV</b><span>Dinyalakan, dimatikan, dan dipindah ke HDMI PlayStation otomatis lewat aplikasi NexbillAgent di PC kasir.</span></div>
+    <div class="feat"><b>Smart TV Samsung &amp; LG — tanpa putus listrik</b><span>TV Samsung (Tizen) dan LG (webOS) dikontrol NexbillAgent 1.6+ lewat WiFi: sesi selesai → TV standby atau screensaver, sesi mulai → TV menyala dan pindah ke HDMI PlayStation. Tanpa smart plug, tanpa ADB.</span></div>
+    <div class="feat"><b>Failover kontrol bertingkat</b><span>Satu unit bisa punya jalur cadangan: aplikasi NEXBILL TV → TV Android (ADB) → TV Samsung/LG (WiFi) → smart plug. Bila satu jalur gagal, NEXBILL otomatis pindah ke jalur berikutnya; listrik baru diputus bila semua jalur TV gagal.</span></div>
     <div class="feat"><b>Smart plug</b><span>Tuya / Smart Life, Sonoff eWeLink, Tasmota, dan perangkat HTTP — untuk TV non-Android atau konsol.</span></div>
     <div class="feat"><b>TV Screensaver (layar promosi)</b><span>Saat unit kosong, TV menampilkan nama outlet, harga, QR booking, jam, dan status unit.</span></div>
     <div class="feat"><b>Otomatis mengikuti sesi</b><span>Sesi selesai → screensaver; sesi mulai → langsung ke PlayStation. Bisa diuji dari dashboard.</span></div>
@@ -522,6 +524,8 @@
     <div class="feat"><b>Session history on the TV</b><span>Today, yesterday, this week, last 7 days, this month, and last month — play time, estimated bill, and sent / pending / rejected status to the dashboard.</span></div>
     <div class="feat"><b>Staff TV menu in 6 languages</b><span>Choose the language, the staff PIN style (full screen or pop-up), and a PIN-protected close-app button; every menu item has a short description.</span></div>
     <div class="feat"><b>Android TV / Google TV</b><span>Turned on, off, and switched to the PlayStation's HDMI automatically via the NexbillAgent app on the cashier PC.</span></div>
+    <div class="feat"><b>Samsung &amp; LG smart TVs — no power cut</b><span>Samsung (Tizen) and LG (webOS) TVs are controlled by NexbillAgent 1.6+ over WiFi: session ends → TV goes to standby or the screensaver, session starts → TV turns on and switches to the PlayStation HDMI. No smart plug, no ADB.</span></div>
+    <div class="feat"><b>Tiered control failover</b><span>A unit can have a backup path: NEXBILL TV app → Android TV (ADB) → Samsung/LG TV (WiFi) → smart plug. If one path fails, NEXBILL switches to the next automatically; power is cut only when every TV path fails.</span></div>
     <div class="feat"><b>Smart plugs</b><span>Tuya / Smart Life, Sonoff eWeLink, Tasmota, and HTTP devices — for non-Android TVs or consoles.</span></div>
     <div class="feat"><b>TV Screensaver (promo screen)</b><span>When a unit is free, the TV shows your outlet name, prices, booking QR, clock, and unit status.</span></div>
     <div class="feat"><b>Follows the session automatically</b><span>Session ends → screensaver; session starts → straight to PlayStation. Testable from the dashboard.</span></div>
@@ -831,6 +835,8 @@
     <div class="feat"><b>Sejarah sesi di TV</b><span>Rekap hari ini, semalam, minggu ini, 7 hari, bulan ini, dan bulan lepas — tempoh main, anggaran bil, dan status dihantar / menunggu / ditolak ke dashboard.</span></div>
     <div class="feat"><b>Menu kakitangan TV 6 bahasa</b><span>Pilih bahasa, paparan PIN kakitangan (skrin penuh atau pop-up), dan butang tutup aplikasi yang dilindungi PIN; setiap menu ada keterangan ringkas.</span></div>
     <div class="feat"><b>Android TV / Google TV</b><span>Dihidupkan, dimatikan, dan ditukar ke HDMI PlayStation secara automatik melalui aplikasi NexbillAgent di PC juruwang.</span></div>
+    <div class="feat"><b>Smart TV Samsung &amp; LG — tanpa putus elektrik</b><span>TV Samsung (Tizen) dan LG (webOS) dikawal NexbillAgent 1.6+ melalui WiFi: sesi tamat → TV siap sedia atau penyelamat skrin, sesi bermula → TV hidup dan bertukar ke HDMI PlayStation. Tanpa palam pintar, tanpa ADB.</span></div>
+    <div class="feat"><b>Failover kawalan bertingkat</b><span>Satu unit boleh mempunyai laluan sandaran: aplikasi NEXBILL TV → TV Android (ADB) → TV Samsung/LG (WiFi) → palam pintar. Jika satu laluan gagal, NEXBILL bertukar ke laluan seterusnya secara automatik; elektrik hanya diputuskan apabila semua laluan TV gagal.</span></div>
     <div class="feat"><b>Palam pintar</b><span>Tuya / Smart Life, Sonoff eWeLink, Tasmota, dan peranti HTTP — untuk TV bukan Android atau konsol.</span></div>
     <div class="feat"><b>TV Screensaver (skrin promosi)</b><span>Ketika unit kosong, TV memaparkan nama outlet, harga, QR tempahan, jam, dan status unit.</span></div>
     <div class="feat"><b>Automatik mengikut sesi</b><span>Sesi tamat → screensaver; sesi mula → terus ke PlayStation. Boleh diuji dari papan pemuka.</span></div>
@@ -1140,6 +1146,8 @@
     <div class="feat"><b>ประวัติเซสชันบนทีวี</b><span>สรุปวันนี้ เมื่อวาน สัปดาห์นี้ 7 วัน เดือนนี้ และเดือนที่แล้ว — เวลาเล่น บิลโดยประมาณ และสถานะส่งแล้ว / รอส่ง / ถูกปฏิเสธไปยังแดชบอร์ด</span></div>
     <div class="feat"><b>เมนูพนักงานบนทีวี 6 ภาษา</b><span>เลือกภาษา รูปแบบการกรอก PIN พนักงาน (เต็มจอหรือป๊อปอัป) และปุ่มปิดแอปที่ป้องกันด้วย PIN ทุกเมนูมีคำอธิบายสั้น ๆ</span></div>
     <div class="feat"><b>Android TV / Google TV</b><span>เปิด ปิด และสลับไปยัง HDMI ของ PlayStation อัตโนมัติผ่านแอป NexbillAgent บน PC แคชเชียร์</span></div>
+    <div class="feat"><b>สมาร์ททีวี Samsung และ LG — ไม่ต้องตัดไฟ</b><span>ทีวี Samsung (Tizen) และ LG (webOS) ควบคุมโดย NexbillAgent 1.6+ ผ่าน WiFi: จบเซสชัน → ทีวีเข้าสแตนด์บายหรือสกรีนเซฟเวอร์ เริ่มเซสชัน → ทีวีเปิดและสลับไปที่ HDMI ของ PlayStation ไม่ต้องใช้สมาร์ทปลั๊ก ไม่ต้องใช้ ADB</span></div>
+    <div class="feat"><b>สลับเส้นทางควบคุมแบบหลายชั้น</b><span>หนึ่งเครื่องมีเส้นทางสำรองได้: แอป NEXBILL TV → ทีวี Android (ADB) → ทีวี Samsung/LG (WiFi) → สมาร์ทปลั๊ก หากเส้นทางหนึ่งล้มเหลว NEXBILL จะสลับไปเส้นทางถัดไปโดยอัตโนมัติ และจะตัดไฟก็ต่อเมื่อทุกเส้นทางของทีวีล้มเหลว</span></div>
     <div class="feat"><b>ปลั๊กอัจฉริยะ</b><span>Tuya / Smart Life, Sonoff eWeLink, Tasmota และอุปกรณ์ HTTP — สำหรับทีวีที่ไม่ใช่ Android หรือคอนโซล</span></div>
     <div class="feat"><b>TV Screensaver (หน้าจอโปรโมชัน)</b><span>เมื่อเครื่องว่าง ทีวีแสดงชื่อร้าน ราคา QR การจอง นาฬิกา และสถานะเครื่อง</span></div>
     <div class="feat"><b>อัตโนมัติตามเซสชัน</b><span>เซสชันจบ → screensaver เซสชันเริ่ม → เข้า PlayStation ทันที ทดสอบได้จากแดชบอร์ด</span></div>
@@ -1449,6 +1457,8 @@
     <div class="feat"><b>History ng session sa TV</b><span>Buod ngayon, kahapon, ngayong linggo, 7 araw, ngayong buwan, at nakaraang buwan — oras ng laro, tinantyang bill, at status na naipadala / naghihintay / tinanggihan sa dashboard.</span></div>
     <div class="feat"><b>Staff menu ng TV sa 6 na wika</b><span>Piliin ang wika, istilo ng PIN ng staff (full screen o pop-up), at button na isara ang app na protektado ng PIN; may maikling paliwanag ang bawat menu.</span></div>
     <div class="feat"><b>Android TV / Google TV</b><span>Kusang bubuksan, papatayin at ililipat sa HDMI ng PlayStation sa pamamagitan ng NexbillAgent app sa PC ng kahera.</span></div>
+    <div class="feat"><b>Samsung at LG smart TV — walang putol-kuryente</b><span>Kinokontrol ng NexbillAgent 1.6+ ang Samsung (Tizen) at LG (webOS) na TV sa WiFi: tapos ang session → mag-standby ang TV o screensaver, simula ng session → bubukas ang TV at lilipat sa HDMI ng PlayStation. Walang smart plug, walang ADB.</span></div>
+    <div class="feat"><b>Failover ng kontrol na may antas</b><span>Puwedeng may backup na daan ang isang unit: NEXBILL TV app → Android TV (ADB) → Samsung/LG TV (WiFi) → smart plug. Kapag pumalya ang isang daan, awtomatikong lilipat ang NEXBILL sa susunod; pinuputol lang ang kuryente kapag pumalya lahat ng daan ng TV.</span></div>
     <div class="feat"><b>Smart plug</b><span>Tuya / Smart Life, Sonoff eWeLink, Tasmota at HTTP device — para sa hindi-Android na TV o console.</span></div>
     <div class="feat"><b>TV Screensaver (promo screen)</b><span>Kapag bakante ang unit, ipinapakita ng TV ang pangalan ng outlet, presyo, booking QR, orasan at status ng unit.</span></div>
     <div class="feat"><b>Awtomatiko ayon sa session</b><span>Tapos ang session → screensaver; simula ng session → diretso sa PlayStation. Masusubok mula sa dashboard.</span></div>
@@ -1758,6 +1768,8 @@
     <div class="feat"><b>Lịch sử phiên trên TV</b><span>Tổng hợp hôm nay, hôm qua, tuần này, 7 ngày, tháng này và tháng trước — thời gian chơi, hóa đơn ước tính và trạng thái đã gửi / chờ gửi / bị từ chối về dashboard.</span></div>
     <div class="feat"><b>Menu nhân viên trên TV 6 ngôn ngữ</b><span>Chọn ngôn ngữ, kiểu nhập PIN nhân viên (toàn màn hình hoặc pop-up) và nút đóng ứng dụng có PIN bảo vệ; mỗi mục menu có mô tả ngắn.</span></div>
     <div class="feat"><b>Android TV / Google TV</b><span>Tự bật, tắt và chuyển sang cổng HDMI của PlayStation qua ứng dụng NexbillAgent trên PC thu ngân.</span></div>
+    <div class="feat"><b>Smart TV Samsung &amp; LG — không ngắt điện</b><span>TV Samsung (Tizen) và LG (webOS) được NexbillAgent 1.6+ điều khiển qua WiFi: kết thúc phiên → TV về chế độ chờ hoặc màn hình chờ, bắt đầu phiên → TV bật và chuyển sang HDMI PlayStation. Không cần ổ cắm thông minh, không cần ADB.</span></div>
+    <div class="feat"><b>Dự phòng điều khiển nhiều tầng</b><span>Một máy có thể có đường dự phòng: ứng dụng NEXBILL TV → TV Android (ADB) → TV Samsung/LG (WiFi) → ổ cắm thông minh. Khi một đường lỗi, NEXBILL tự chuyển sang đường tiếp theo; chỉ ngắt điện khi mọi đường TV đều lỗi.</span></div>
     <div class="feat"><b>Ổ cắm thông minh</b><span>Tuya / Smart Life, Sonoff eWeLink, Tasmota và thiết bị HTTP — cho TV không phải Android hoặc máy chơi game.</span></div>
     <div class="feat"><b>TV Screensaver (màn hình khuyến mãi)</b><span>Khi máy trống, TV hiển thị tên tiệm, giá, QR đặt chỗ, đồng hồ và trạng thái máy.</span></div>
     <div class="feat"><b>Tự động theo phiên</b><span>Hết phiên → screensaver; bắt đầu phiên → vào thẳng PlayStation. Có thể thử từ bảng điều khiển.</span></div>

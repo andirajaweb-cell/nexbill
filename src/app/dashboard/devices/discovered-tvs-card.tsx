@@ -18,6 +18,8 @@ export interface DiscoveredTvsResponse {
     state: DiscoveredTvState;
     brand?: string;
     model?: string;
+    platform?: "samsung" | "lg";
+    mac?: string;
     agentId: string;
     agentName: string;
     agentOnline: boolean;
@@ -67,7 +69,10 @@ export function DiscoveredTvsCard({ onAdded }: { onAdded: () => void }) {
         body: JSON.stringify({
           name: tv.suggestedName,
           protocol: "android_tv_relay",
-          config: JSON.stringify({ relayAgentId: tv.agentId, ip: tv.ip, port: tv.port }),
+          // v1.6: TV Samsung/LG dari layar Hubungkan TV — tanpa port ADB, dengan jenis TV + MAC.
+          config: JSON.stringify(
+            tv.platform ? { relayAgentId: tv.agentId, ip: tv.ip, platform: tv.platform, mac: tv.mac } : { relayAgentId: tv.agentId, ip: tv.ip, port: tv.port }
+          ),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -129,7 +134,7 @@ export function DiscoveredTvsCard({ onAdded }: { onAdded: () => void }) {
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{tv.suggestedName}</div>
                   <div className="text-[11px] text-neutral-500">
-                    {tv.ip}:{tv.port}
+                    {tv.platform ? tv.ip : `${tv.ip}:${tv.port}`}
                     {data.agents.length > 1 ? ` · ${tv.agentName}` : ""}
                   </div>
                 </div>

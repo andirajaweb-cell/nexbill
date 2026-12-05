@@ -88,12 +88,12 @@ registerDict({
 
   // --- TV via NexbillAgent ---
   "devices.guide.tv.title": {
-    id: "TV (Android/Google TV) via NexbillAgent",
-    en: "TV (Android/Google TV) via NexbillAgent",
-    ms: "TV (Android/Google TV) melalui NexbillAgent",
-    th: "ทีวี (Android/Google TV) ผ่าน NexbillAgent",
-    fil: "TV (Android/Google TV) sa pamamagitan ng NexbillAgent",
-    vi: "TV (Android/Google TV) qua NexbillAgent",
+    id: "TV (Android/Google TV, Samsung, LG) via NexbillAgent",
+    en: "TV (Android/Google TV, Samsung, LG) via NexbillAgent",
+    ms: "TV (Android/Google TV, Samsung, LG) melalui NexbillAgent",
+    th: "ทีวี (Android/Google TV, Samsung, LG) ผ่าน NexbillAgent",
+    fil: "TV (Android/Google TV, Samsung, LG) sa pamamagitan ng NexbillAgent",
+    vi: "TV (Android/Google TV, Samsung, LG) qua NexbillAgent",
   },
   "devices.guide.tv.intro": {
     id: "Untuk mengontrol Android TV / Google TV (nyalakan-matikan dari jauh) lewat aplikasi kecil bernama NexbillAgent yang jalan di PC outlet. Ikuti 5 langkah ini secara berurutan — cukup sekali saja per outlet.",

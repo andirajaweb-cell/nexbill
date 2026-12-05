@@ -1,4 +1,4 @@
-import { isPrivateLanIPv4 } from "./capabilities";
+import { isPrivateLanIPv4, normalizeMac } from "./capabilities";
 
 /**
  * TV yang ditemukan & dihubungkan NexbillAgent v1.5 lewat layar "Hubungkan TV" (localhost:8737/setup)
@@ -22,6 +22,10 @@ export interface DiscoveredTv {
   state: DiscoveredTvState;
   brand?: string;
   model?: string;
+  /** v1.6: TV Samsung/LG yang dipasangkan di layar Hubungkan TV (bukan ADB). */
+  platform?: "samsung" | "lg";
+  /** v1.6: MAC TV Samsung/LG (Wake-on-LAN), bila agent sudah membacanya. */
+  mac?: string;
 }
 
 const STATES: DiscoveredTvState[] = ["ready", "unauthorized", "offline", "found"];
@@ -45,6 +49,11 @@ export function sanitizeTvReport(raw: unknown): DiscoveredTv[] {
     const entry: DiscoveredTv = { ip, port, state };
     if (typeof tv.brand === "string" && tv.brand.trim()) entry.brand = tv.brand.trim().slice(0, 40);
     if (typeof tv.model === "string" && tv.model.trim()) entry.model = tv.model.trim().slice(0, 60);
+    if (tv.platform === "samsung" || tv.platform === "lg") {
+      entry.platform = tv.platform;
+      const mac = normalizeMac(tv.mac);
+      if (mac) entry.mac = mac;
+    }
     out.push(entry);
     if (out.length >= TV_REPORT_MAX) break;
   }

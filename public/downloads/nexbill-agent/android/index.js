@@ -35,6 +35,11 @@
  *   dinyalakan/dimatikan walau internet putus: dari papan kasir Mode Offline NEXBILL (otomatis), dan
  *   dari halaman http://<ip-agent>:8737 (PIN 6 angka). Agent juga mematikan perangkat saat waktu
  *   sesi habis. Nonaktifkan dengan "localControl": false di config.json; ganti port dengan "localPort".
+ *
+ * YANG BARU DI v1.6 — TV SAMSUNG (TIZEN) & LG (WEBOS) TANPA MEMUTUS LISTRIK (bagian "Smart TV"):
+ *   Sama dengan agent Windows 1.6 (nexbill-agent-dist/index.js): perintah dengan tvPlatform
+ *   'samsung'/'lg' dijalankan lewat API jaringan lokal TV — standby, Wake-on-LAN, HDMI, screensaver.
+ *   Izin "NEXBILL" di TV dipicu dari tombol Nyalakan/Matikan atau "Deteksi TV" di dashboard.
  */
 
 const fs = require('fs');
@@ -46,7 +51,7 @@ const { execFile, execFileSync, spawn } = require('child_process');
 const http = require('http');
 const os = require('os');
 
-const AGENT_VERSION = '1.4.0';
+const AGENT_VERSION = '1.6.0';
 
 // .exe Windows: dulu dibangun dengan `pkg` (process.pkg), sejak v1.4 sebagai Node Single Executable
 // Application (node:sea). Keduanya diperlakukan sama: folder kerja = folder .exe, autostart & update aktif.
@@ -131,6 +136,9 @@ const MESSAGES = {
     disconnected: 'Terputus dari server. Coba lagi dalam {seconds} detik...',
     command: 'Perintah "{action}" untuk TV {target}',
     commandRejected: 'Perintah ditolak: {reason}',
+    smartTvPairPrompt: 'TV {target} menampilkan permintaan izin untuk NEXBILL — pilih Izinkan/Allow dengan remote TV.',
+    smartTvPaired: 'TV {target} sudah mengizinkan NEXBILL. Kontrol lewat jaringan lokal siap.',
+    smartTvPairFailed: 'TV {target} belum mengizinkan NEXBILL: {reason}',
     alreadyRunning: 'NexbillAgent sudah berjalan di komputer ini (PID {pid}). Jendela ini akan ditutup dalam 10 detik.',
     autostartOn: 'NexbillAgent akan menyala otomatis setiap kali komputer ini login.',
     updateDisabled: 'Update otomatis belum aktif di build ini.',
@@ -163,6 +171,9 @@ const MESSAGES = {
     disconnected: 'Disconnected from the server. Retrying in {seconds} seconds...',
     command: 'Command "{action}" for TV {target}',
     commandRejected: 'Command rejected: {reason}',
+    smartTvPairPrompt: 'TV {target} is asking to allow NEXBILL — choose Allow with the TV remote.',
+    smartTvPaired: 'TV {target} has allowed NEXBILL. Local network control is ready.',
+    smartTvPairFailed: 'TV {target} has not allowed NEXBILL yet: {reason}',
     alreadyRunning: 'NexbillAgent is already running on this computer (PID {pid}). This window will close in 10 seconds.',
     autostartOn: 'NexbillAgent will start automatically every time this computer logs in.',
     updateDisabled: 'Automatic updates are not enabled in this build.',
@@ -195,6 +206,9 @@ const MESSAGES = {
     disconnected: 'Terputus daripada pelayan. Cuba lagi dalam {seconds} saat...',
     command: 'Arahan "{action}" untuk TV {target}',
     commandRejected: 'Arahan ditolak: {reason}',
+    smartTvPairPrompt: 'TV {target} memaparkan permintaan kebenaran untuk NEXBILL — pilih Benarkan/Allow dengan alat kawalan TV.',
+    smartTvPaired: 'TV {target} telah membenarkan NEXBILL. Kawalan melalui rangkaian setempat sedia.',
+    smartTvPairFailed: 'TV {target} belum membenarkan NEXBILL: {reason}',
     alreadyRunning: 'NexbillAgent sudah berjalan di komputer ini (PID {pid}). Tetingkap ini akan ditutup dalam 10 saat.',
     autostartOn: 'NexbillAgent akan bermula secara automatik setiap kali komputer ini log masuk.',
     updateDisabled: 'Kemas kini automatik belum aktif dalam binaan ini.',
@@ -227,6 +241,9 @@ const MESSAGES = {
     disconnected: 'การเชื่อมต่อกับเซิร์ฟเวอร์หลุด จะลองใหม่ใน {seconds} วินาที...',
     command: 'คำสั่ง "{action}" สำหรับทีวี {target}',
     commandRejected: 'ปฏิเสธคำสั่ง: {reason}',
+    smartTvPairPrompt: 'ทีวี {target} กำลังขออนุญาตสำหรับ NEXBILL — กด อนุญาต/Allow ด้วยรีโมททีวี',
+    smartTvPaired: 'ทีวี {target} อนุญาต NEXBILL แล้ว พร้อมควบคุมผ่านเครือข่ายภายใน',
+    smartTvPairFailed: 'ทีวี {target} ยังไม่อนุญาต NEXBILL: {reason}',
     alreadyRunning: 'NexbillAgent ทำงานอยู่บนคอมพิวเตอร์นี้แล้ว (PID {pid}) หน้าต่างนี้จะปิดใน 10 วินาที',
     autostartOn: 'NexbillAgent จะเริ่มทำงานอัตโนมัติทุกครั้งที่เข้าสู่ระบบคอมพิวเตอร์นี้',
     updateDisabled: 'การอัปเดตอัตโนมัติยังไม่เปิดใช้ในบิลด์นี้',
@@ -259,6 +276,9 @@ const MESSAGES = {
     disconnected: 'Naputol ang koneksyon sa server. Susubukan ulit sa loob ng {seconds} segundo...',
     command: 'Utos na "{action}" para sa TV {target}',
     commandRejected: 'Tinanggihan ang utos: {reason}',
+    smartTvPairPrompt: 'Humihingi ng pahintulot ang TV {target} para sa NEXBILL — piliin ang Allow gamit ang remote ng TV.',
+    smartTvPaired: 'Pinayagan na ng TV {target} ang NEXBILL. Handa na ang kontrol sa lokal na network.',
+    smartTvPairFailed: 'Hindi pa pinapayagan ng TV {target} ang NEXBILL: {reason}',
     alreadyRunning: 'Tumatakbo na ang NexbillAgent sa computer na ito (PID {pid}). Magsasara ang window na ito sa loob ng 10 segundo.',
     autostartOn: 'Awtomatikong bubukas ang NexbillAgent tuwing magla-log in sa computer na ito.',
     updateDisabled: 'Hindi pa aktibo ang awtomatikong update sa build na ito.',
@@ -291,6 +311,9 @@ const MESSAGES = {
     disconnected: 'Mất kết nối với máy chủ. Thử lại sau {seconds} giây...',
     command: 'Lệnh "{action}" cho TV {target}',
     commandRejected: 'Lệnh bị từ chối: {reason}',
+    smartTvPairPrompt: 'TV {target} đang yêu cầu cho phép NEXBILL — chọn Cho phép/Allow bằng điều khiển TV.',
+    smartTvPaired: 'TV {target} đã cho phép NEXBILL. Điều khiển qua mạng nội bộ đã sẵn sàng.',
+    smartTvPairFailed: 'TV {target} chưa cho phép NEXBILL: {reason}',
     alreadyRunning: 'NexbillAgent đang chạy trên máy tính này (PID {pid}). Cửa sổ này sẽ đóng sau 10 giây.',
     autostartOn: 'NexbillAgent sẽ tự khởi động mỗi khi đăng nhập vào máy tính này.',
     updateDisabled: 'Cập nhật tự động chưa được bật trong bản dựng này.',
@@ -759,6 +782,24 @@ async function handleCommand(msg, config) {
     log('WARN', t('commandRejected', { reason: `IP ${String(msg.ip)} bukan jaringan lokal` }));
     return fail(`Alamat TV "${String(msg.ip)}" ditolak: NexbillAgent hanya menghubungi TV di jaringan lokal (192.168.x.x, 10.x.x.x, atau 172.16-31.x.x). Periksa IP TV di Kontrol Perangkat.`);
   }
+  const platform = validateTvPlatform(msg.tvPlatform);
+  if (platform === null) return fail(`Jenis TV "${String(msg.tvPlatform)}" tidak didukung NexbillAgent ${AGENT_VERSION}.`);
+  if (platform !== 'android') {
+    const target = msg.ip.trim();
+    log('INFO', t('command', { action, target: `${target} (${platform})` }));
+    activeCommands++;
+    try {
+      const extra = await smartTvCommand(config, platform, target, action, { hdmiPort: msg.hdmiPort, mac: msg.mac });
+      return { type: 'result', id, ok: true, ...extra };
+    } catch (err) {
+      const message = (err && err.message) || 'Perintah gagal dijalankan.';
+      log('ERROR', message);
+      return fail(message);
+    } finally {
+      activeCommands--;
+    }
+  }
+
   const port = validateAdbPort(msg.port);
   if (port === null) return fail('Port ADB TV tidak valid.');
 
@@ -797,6 +838,618 @@ async function handleCommand(msg, config) {
   } finally {
     activeCommands--;
   }
+}
+
+// =====================================================================================
+// Smart TV non-Android — Samsung (Tizen) & LG (webOS) lewat jaringan lokal (v1.6)
+// =====================================================================================
+//
+// TV Samsung/LG tidak punya ADB, jadi sebelumnya satu-satunya cara mengontrolnya adalah smart plug
+// yang MEMUTUS LISTRIK TV. Sejak v1.6 agent memakai API jaringan lokal bawaan TV itu sendiri — sama
+// seperti aplikasi remote resmi di HP — sehingga TV masuk STANDBY, bukan diputus dayanya:
+//
+//   Samsung (Tizen, 2016+): REST http://IP:8001/api/v2/ (status daya, MAC, model) + WebSocket
+//     wss://IP:8002 (atau ws://IP:8001 di model lama) untuk tombol remote (KEY_POWER, KEY_HDMIn).
+//   LG (webOS): WebSocket SSAP wss://IP:3001 (firmware baru) atau ws://IP:3000:
+//     system/turnOff, tvpower/getPowerState, tv/switchInput, system.launcher/open.
+//   Menyalakan dari standby penuh: Wake-on-LAN ke MAC TV (MAC dibaca sendiri dari TV saat menyala,
+//     atau diisi di NEXBILL). Di TV: Samsung "Nyalakan dengan perangkat seluler"/IP Remote,
+//     LG "Nyalakan lewat Wi-Fi" (Mobile TV On) harus aktif.
+//
+// Izin satu kali per TV: perintah pertama memunculkan permintaan "Izinkan NEXBILL" di layar TV.
+// Agent menunggu jawaban itu di latar belakang (maks. 60 detik) dan menyimpan kuncinya di
+// config.json (smartTvs), jadi perintah berikutnya langsung jalan. Perintah yang datang saat
+// permintaan masih tampil dibalas galat yang menjelaskan apa yang harus ditekan di TV.
+//
+// Keamanan sama dengan jalur ADB: hanya IP jaringan lokal (isPrivateLanIPv4), port HDMI 1-4, MAC
+// divalidasi, URL screensaver konstanta. Sertifikat TV memang self-signed, jadi TLS ke TV tidak
+// memverifikasi sertifikat — koneksinya tetap hanya di dalam LAN outlet.
+
+// Disalin dari agent Windows (bagian "Hubungkan TV" v1.5, yang tidak ada di agent Android ini).
+function ipToInt(ip) {
+  return ip.split('.').reduce((acc, p) => ((acc << 8) >>> 0) + Number(p), 0) >>> 0;
+}
+function intToIp(n) {
+  return [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+}
+/** Agent Android belum punya layar Hubungkan TV / laporan tv_report — dibiarkan kosong. */
+function reportTvs() {}
+
+const SMART_TV_PLATFORMS = ['samsung', 'lg'];
+const SMART_TV_TIMEOUT_MS = 4000;
+const SMART_TV_PAIR_WAIT_MS = 60 * 1000;
+const SMART_TV_WAKE_WAIT_MS = 10 * 1000;
+const SMART_TV_APP_NAME = 'NEXBILL';
+const SAMSUNG_HDMI_KEYS = { 1: 'KEY_HDMI1', 2: 'KEY_HDMI2', 3: 'KEY_HDMI3', 4: 'KEY_HDMI4' };
+const LG_POWER_OFF_STATES = ['active standby', 'suspend', 'screen off', 'power off'];
+const LG_MANIFEST = {
+  manifestVersion: 1,
+  appVersion: '1.1',
+  permissions: [
+    'LAUNCH',
+    'LAUNCH_WEBAPP',
+    'APP_TO_APP',
+    'CONTROL_POWER',
+    'CONTROL_INPUT_TV',
+    'CONTROL_INPUT_JOYSTICK',
+    'CONTROL_TV_SCREEN',
+    'CONTROL_TV_STANBY',
+    'READ_POWER_STATE',
+    'READ_INPUT_DEVICE_LIST',
+    'READ_NETWORK_STATE',
+    'READ_INSTALLED_APPS',
+    'READ_RUNNING_APPS',
+    'READ_TV_CURRENT_TIME',
+  ],
+};
+
+const smartTvRuntime = { pairing: {}, queues: {}, lgSeq: 0 };
+
+/** MURNI: 'android' (bawaan, juga untuk agent/perangkat lama tanpa kolom ini), 'samsung', 'lg', atau null. */
+function validateTvPlatform(value) {
+  if (value === undefined || value === null || value === '' || value === 'android') return 'android';
+  return SMART_TV_PLATFORMS.includes(value) ? value : null;
+}
+
+/** MURNI: MAC "aa:bb:cc:dd:ee:ff" (huruf kecil) dari bentuk apa pun yang umum, atau null. */
+function normalizeMac(value) {
+  if (typeof value !== 'string') return null;
+  const hex = value.trim().replace(/[:-]/g, '').toLowerCase();
+  if (!/^[0-9a-f]{12}$/.test(hex) || hex === '000000000000' || hex === 'ffffffffffff') return null;
+  return hex.match(/../g).join(':');
+}
+
+/** MURNI: paket Wake-on-LAN (6 x 0xFF lalu MAC 16 kali). */
+function wolPacket(mac) {
+  const norm = normalizeMac(mac);
+  if (!norm) return null;
+  const bytes = Buffer.from(norm.replace(/:/g, ''), 'hex');
+  const buf = Buffer.alloc(102, 0xff);
+  for (let i = 0; i < 16; i++) bytes.copy(buf, 6 + i * 6);
+  return buf;
+}
+
+/** MURNI: alamat broadcast untuk WoL — 255.255.255.255 + broadcast tiap subnet LAN PC ini. */
+function broadcastTargets(ifaces) {
+  const out = new Set(['255.255.255.255']);
+  for (const list of Object.values(ifaces || {})) {
+    for (const a of list || []) {
+      if (!a || a.internal || (a.family !== 'IPv4' && a.family !== 4)) continue;
+      if (!isPrivateLanIPv4(a.address) || typeof a.netmask !== 'string' || !/^\d+\.\d+\.\d+\.\d+$/.test(a.netmask)) continue;
+      const mask = ipToInt(a.netmask);
+      out.add(intToIp(((ipToInt(a.address) & mask) | (~mask >>> 0)) >>> 0));
+    }
+  }
+  return [...out];
+}
+
+/** MURNI: isi http://IP:8001/api/v2/ Samsung → { power: 'on'|'off'|null, mac, model, tokenAuth }. */
+function parseSamsungInfo(body) {
+  let j;
+  try {
+    j = JSON.parse(String(body || ''));
+  } catch (err) {
+    return null;
+  }
+  const d = j && typeof j === 'object' ? j.device : null;
+  if (!d || typeof d !== 'object') return null;
+  const ps = typeof d.PowerState === 'string' ? d.PowerState.toLowerCase() : '';
+  const model = typeof d.modelName === 'string' ? d.modelName : typeof d.name === 'string' ? d.name : '';
+  return {
+    // Model 2016-2017 tidak melaporkan PowerState; TV yang menjawab REST dianggap menyala.
+    power: ps === 'on' ? 'on' : ps === 'standby' ? 'off' : null,
+    mac: normalizeMac(d.wifiMac),
+    model: model.slice(0, 60),
+    tokenAuth: String(d.TokenAuthSupport) === 'true',
+  };
+}
+
+/** MURNI: payload tvpower/getPowerState LG → 'on' | 'off' | 'unknown'. */
+function parseLgPowerState(payload) {
+  const s = payload && typeof payload.state === 'string' ? payload.state.trim().toLowerCase() : '';
+  if (!s) return 'unknown';
+  if (s === 'active' || s === 'screen saver') return 'on';
+  return LG_POWER_OFF_STATES.includes(s) ? 'off' : 'unknown';
+}
+
+function smartTvEntry(config, ip, platform) {
+  if (!config.smartTvs || typeof config.smartTvs !== 'object') config.smartTvs = {};
+  const cur = config.smartTvs[ip];
+  if (!cur || cur.platform !== platform) {
+    // Batas wajar: satu outlet tidak punya ratusan TV; entri tertua dibuang.
+    const keys = Object.keys(config.smartTvs);
+    if (keys.length >= 300) delete config.smartTvs[keys[0]];
+    config.smartTvs[ip] = { platform };
+  }
+  return config.smartTvs[ip];
+}
+
+function rememberSmartTv(config, ip, platform, patch) {
+  const entry = smartTvEntry(config, ip, platform);
+  let changed = false;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v && entry[k] !== v) {
+      entry[k] = v;
+      changed = true;
+    }
+  }
+  if (changed) saveConfig(config);
+  return entry;
+}
+
+/**
+ * MURNI: daftar TV Samsung/LG dari config.smartTvs untuk layar Hubungkan TV dan laporan ke NEXBILL.
+ * state: "ready" (sudah diizinkan), "unauthorized" (permintaan izin sedang tampil), "found" (belum).
+ */
+function smartTvList(smartTvs, pendingIps) {
+  const out = [];
+  for (const [ip, e] of Object.entries(smartTvs || {})) {
+    if (!e || !isPrivateLanIPv4(ip) || (e.platform !== 'samsung' && e.platform !== 'lg')) continue;
+    const pending = !!(pendingIps && pendingIps[ip]);
+    const item = {
+      ip,
+      port: e.platform === 'samsung' ? 8001 : 3000,
+      platform: e.platform,
+      state: pending ? 'unauthorized' : e.paired ? 'ready' : 'found',
+      brand: e.platform === 'samsung' ? 'Samsung' : 'LG',
+    };
+    if (typeof e.model === 'string' && e.model) item.model = e.model.slice(0, 60);
+    const mac = normalizeMac(e.mac);
+    if (mac) item.mac = mac;
+    out.push(item);
+  }
+  return out.sort((a, b) => ipToInt(a.ip) - ipToInt(b.ip));
+}
+
+function smartTvSerialized(ip, fn) {
+  const prev = smartTvRuntime.queues[ip] || Promise.resolve();
+  const next = prev.catch(() => undefined).then(fn);
+  smartTvRuntime.queues[ip] = next.catch(() => undefined);
+  return next;
+}
+
+function httpGetText(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const req = http.get(url, { timeout: timeoutMs }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => {
+        if (body.length < 65536) body += c;
+      });
+      res.on('end', () => (res.statusCode === 200 ? resolve(body) : reject(new Error(`HTTP ${res.statusCode}`))));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
+function openTvSocket(url) {
+  const WebSocket = require('ws');
+  return new Promise((resolve, reject) => {
+    // TV memakai sertifikat self-signed; koneksi hanya ke IP LAN yang sudah divalidasi.
+    const ws = new WebSocket(url, { rejectUnauthorized: false, handshakeTimeout: SMART_TV_TIMEOUT_MS });
+    const queue = [];
+    const waiters = [];
+    ws.on('message', (raw) => {
+      let m;
+      try {
+        m = JSON.parse(raw.toString());
+      } catch (err) {
+        return;
+      }
+      const i = waiters.findIndex((w) => w.match(m));
+      if (i >= 0) waiters.splice(i, 1)[0].resolve(m);
+      else if (queue.length < 50) queue.push(m);
+    });
+    ws.on('close', () => {
+      for (const w of waiters.splice(0)) w.reject(new Error('Koneksi ke TV terputus.'));
+    });
+    /** Menunggu pesan pertama yang cocok (termasuk yang sudah tiba lebih dulu). */
+    ws.waitFor = (match, timeoutMs) =>
+      new Promise((res, rej) => {
+        const qi = queue.findIndex(match);
+        if (qi >= 0) return res(queue.splice(qi, 1)[0]);
+        const w = { match, resolve: (m) => (clearTimeout(w.timer), res(m)), reject: (e) => (clearTimeout(w.timer), rej(e)) };
+        w.timer = setTimeout(() => {
+          const wi = waiters.indexOf(w);
+          if (wi >= 0) waiters.splice(wi, 1);
+          rej(new Error('TV tidak menjawab (timeout).'));
+        }, timeoutMs);
+        waiters.push(w);
+      });
+    ws.once('open', () => {
+      ws.removeListener('error', reject);
+      ws.on('error', () => undefined);
+      resolve(ws);
+    });
+    ws.once('error', reject);
+  });
+}
+
+function closeTvSocket(ws) {
+  try {
+    ws.close();
+  } catch (err) {
+    // sudah tertutup
+  }
+}
+
+function pairingPendingError(platform) {
+  return new Error(
+    platform === 'samsung'
+      ? 'TV Samsung sedang menampilkan permintaan izin untuk NEXBILL. Pilih "Izinkan" (Allow) dengan remote TV, lalu ulangi perintah ini.'
+      : 'TV LG sedang menampilkan permintaan izin untuk NEXBILL. Pilih "Terima" (Accept) dengan remote TV, lalu ulangi perintah ini.'
+  );
+}
+
+/**
+ * Membuka koneksi yang sudah diizinkan TV. Bila TV belum pernah mengizinkan NEXBILL, permintaan izin
+ * tampil di TV: agent menunggunya di latar belakang (maks. 60 detik) lalu menyimpan kuncinya, dan
+ * perintah ini dibalas galat yang menjelaskan apa yang harus ditekan.
+ */
+async function authorizedTvSocket(config, ip, platform, open, handshake) {
+  if (smartTvRuntime.pairing[ip]) throw pairingPendingError(platform);
+  const ws = await open();
+  const answer = handshake(ws);
+  let quick;
+  try {
+    quick = await Promise.race([answer, sleep(SMART_TV_TIMEOUT_MS).then(() => null)]);
+  } catch (err) {
+    closeTvSocket(ws);
+    throw err;
+  }
+  if (quick === null) {
+    smartTvRuntime.pairing[ip] = true;
+    log('WARN', t('smartTvPairPrompt', { target: ip }));
+    answer
+      .then((key) => {
+        rememberSmartTv(config, ip, platform, { ...key, paired: true });
+        log('INFO', t('smartTvPaired', { target: ip }));
+        reportTvs();
+      })
+      .catch((err) => log('WARN', t('smartTvPairFailed', { target: ip, reason: (err && err.message) || err })))
+      .finally(() => {
+        delete smartTvRuntime.pairing[ip];
+        closeTvSocket(ws);
+      });
+    throw pairingPendingError(platform);
+  }
+  rememberSmartTv(config, ip, platform, { ...quick, paired: true });
+  reportTvs();
+  return ws;
+}
+
+// ---- Samsung -------------------------------------------------------------------------
+
+async function samsungInfo(ip) {
+  try {
+    return parseSamsungInfo(await httpGetText(`http://${ip}:8001/api/v2/`, SMART_TV_TIMEOUT_MS));
+  } catch (err) {
+    return null;
+  }
+}
+
+async function samsungSocket(config, ip, info) {
+  const entry = smartTvEntry(config, ip, 'samsung');
+  const name = Buffer.from(SMART_TV_APP_NAME).toString('base64');
+  const secure = !info || info.tokenAuth;
+  const url = secure
+    ? `wss://${ip}:8002/api/v2/channels/samsung.remote.control?name=${name}${entry.token ? `&token=${encodeURIComponent(entry.token)}` : ''}`
+    : `ws://${ip}:8001/api/v2/channels/samsung.remote.control?name=${name}`;
+  return authorizedTvSocket(
+    config,
+    ip,
+    'samsung',
+    () => openTvSocket(url),
+    async (ws) => {
+      const m = await ws.waitFor((x) => x && typeof x.event === 'string' && /^ms\.channel\.(connect|unauthorized|timeOut)$/.test(x.event), SMART_TV_PAIR_WAIT_MS);
+      if (m.event !== 'ms.channel.connect') {
+        throw new Error('TV Samsung menolak NEXBILL. Di TV: Pengaturan > Umum > Manajer Perangkat Eksternal > Manajer Koneksi Perangkat, izinkan "NEXBILL", lalu coba lagi.');
+      }
+      const token = m.data && typeof m.data.token === 'string' && /^[A-Za-z0-9]{4,64}$/.test(m.data.token) ? m.data.token : null;
+      return token ? { token } : {};
+    }
+  );
+}
+
+async function samsungKey(config, ip, info, key) {
+  const ws = await samsungSocket(config, ip, info);
+  try {
+    ws.send(JSON.stringify({ method: 'ms.remote.control', params: { Cmd: 'Click', DataOfCmd: key, Option: 'false', TypeOfRemote: 'SendRemoteKey' } }));
+    await sleep(400);
+  } finally {
+    closeTvSocket(ws);
+  }
+}
+
+async function waitSamsungOn(ip) {
+  const until = Date.now() + SMART_TV_WAKE_WAIT_MS;
+  while (Date.now() < until) {
+    const info = await samsungInfo(ip);
+    if (info && info.power !== 'off') return info;
+    await sleep(1000);
+  }
+  return samsungInfo(ip);
+}
+
+/** TV menyala: dari standby jaringan dengan KEY_POWER, dari standby penuh dengan Wake-on-LAN. */
+async function samsungEnsureOn(config, ip, info, mac) {
+  if (info && info.power !== 'off') return info;
+  if (info && info.power === 'off') {
+    await samsungKey(config, ip, info, 'KEY_POWER');
+  } else {
+    if (!mac) throw new Error('TV Samsung tidak menjawab dan alamat MAC-nya belum diketahui. Nyalakan TV sekali dengan remote supaya agent membaca MAC-nya, atau isi MAC di Kontrol Perangkat NEXBILL.');
+    await wakeOnLan(mac);
+  }
+  const after = await waitSamsungOn(ip);
+  if (!after) throw new Error('TV Samsung tidak menyala. Pastikan "Nyalakan dengan perangkat seluler" (IP Remote) aktif di pengaturan TV dan TV terhubung ke WiFi yang sama.');
+  // Bangun lewat WoL kadang berhenti di standby jaringan: satu KEY_POWER menyelesaikannya.
+  if (after.power === 'off') {
+    await samsungKey(config, ip, after, 'KEY_POWER');
+    return (await waitSamsungOn(ip)) || after;
+  }
+  return after;
+}
+
+async function samsungCommand(config, ip, action, p) {
+  const info = await samsungInfo(ip);
+  const entry = rememberSmartTv(config, ip, 'samsung', { mac: (info && info.mac) || p.mac });
+  if (action === 'getState') return { state: info ? info.power || 'on' : 'unknown' };
+  if (action === 'turnOff') {
+    // KEY_POWER itu tombol bolak-balik: TV yang sudah standby atau tak terjangkau tidak disentuh.
+    if (!info || info.power === 'off') return {};
+    await samsungKey(config, ip, info, 'KEY_POWER');
+    return {};
+  }
+  if (action === 'getTvInfo') {
+    if (!info) throw new Error(`TV Samsung ${ip} tidak menjawab. Pastikan TV menyala dan satu WiFi dengan PC agent.`);
+    // Sekalian memastikan izin NEXBILL sudah diberikan (memunculkan permintaan izin bila belum).
+    closeTvSocket(await samsungSocket(config, ip, info));
+    rememberSmartTv(config, ip, 'samsung', { model: info.model });
+    return { info: { brand: 'Samsung', model: info.model || undefined, os: 'Tizen', mac: entry.mac || undefined } };
+  }
+  const on = await samsungEnsureOn(config, ip, info, entry.mac);
+  if (action === 'turnOn') return {};
+  if (action === 'switchHdmi') {
+    const port = validateHdmiPort(p.hdmiPort);
+    if (port === null) throw new Error('Port HDMI harus angka 1 sampai 4.');
+    await samsungKey(config, ip, on, SAMSUNG_HDMI_KEYS[port]);
+    return {};
+  }
+  if (action === 'openScreensaver') {
+    const ws = await samsungSocket(config, ip, on);
+    try {
+      ws.send(
+        JSON.stringify({
+          method: 'ms.channel.emit',
+          params: { event: 'ed.apps.launch', to: 'host', data: { appId: 'org.tizen.browser', action_type: 'NATIVE_LAUNCH', metaTag: SCREENSAVER_URL } },
+        })
+      );
+      const res = await ws.waitFor((x) => x && x.event === 'ed.apps.launch', SMART_TV_TIMEOUT_MS).catch(() => null);
+      if (res && res.data !== undefined && res.data !== 200 && res.data !== '200') {
+        throw new Error('TV Samsung ini tidak bisa membuka halaman screensaver dari jaringan. NEXBILL akan menidurkan TV saja.');
+      }
+    } finally {
+      closeTvSocket(ws);
+    }
+    return {};
+  }
+  throw new Error(`Perintah "${action}" belum didukung untuk TV Samsung.`);
+}
+
+// ---- LG ------------------------------------------------------------------------------
+
+async function lgSocket(config, ip) {
+  const entry = smartTvEntry(config, ip, 'lg');
+  const open = async () => {
+    // Firmware webOS baru hanya membuka port aman 3001; yang lama hanya 3000.
+    try {
+      return await openTvSocket(`wss://${ip}:3001`);
+    } catch (err) {
+      return openTvSocket(`ws://${ip}:3000`);
+    }
+  };
+  return authorizedTvSocket(config, ip, 'lg', open, async (ws) => {
+    ws.send(
+      JSON.stringify({
+        type: 'register',
+        id: 'reg0',
+        payload: { forcePairing: false, pairingType: 'PROMPT', ...(entry.clientKey ? { 'client-key': entry.clientKey } : {}), manifest: LG_MANIFEST },
+      })
+    );
+    const m = await ws.waitFor((x) => x && x.id === 'reg0' && (x.type === 'registered' || x.type === 'error'), SMART_TV_PAIR_WAIT_MS);
+    if (m.type !== 'registered') throw new Error(`TV LG menolak NEXBILL${m.error ? ` (${String(m.error).slice(0, 80)})` : ''}. Ulangi perintah dan pilih "Terima" di TV.`);
+    const key = m.payload && typeof m.payload['client-key'] === 'string' && /^[A-Za-z0-9]{8,128}$/.test(m.payload['client-key']) ? m.payload['client-key'] : null;
+    return key ? { clientKey: key } : {};
+  });
+}
+
+async function lgRequest(ws, uri, payload) {
+  const id = `nb${++smartTvRuntime.lgSeq}`;
+  ws.send(JSON.stringify({ type: 'request', id, uri, ...(payload ? { payload } : {}) }));
+  const m = await ws.waitFor((x) => x && x.id === id && (x.type === 'response' || x.type === 'error'), SMART_TV_TIMEOUT_MS);
+  if (m.type === 'error' || (m.payload && m.payload.returnValue === false)) {
+    const why = m.error || (m.payload && m.payload.errorText) || '';
+    throw new Error(`TV LG menolak perintah ${uri.replace('ssap://', '')}${why ? `: ${String(why).slice(0, 120)}` : ''}.`);
+  }
+  return m.payload || {};
+}
+
+async function withLg(config, ip, fn) {
+  const ws = await lgSocket(config, ip);
+  try {
+    return await fn(ws);
+  } finally {
+    closeTvSocket(ws);
+  }
+}
+
+async function lgMac(ws) {
+  try {
+    const info = await lgRequest(ws, 'ssap://com.webos.service.connectionmanager/getinfo');
+    return normalizeMac(info.wiredInfo && info.wiredInfo.macAddress) || normalizeMac(info.wifiInfo && info.wifiInfo.macAddress);
+  } catch (err) {
+    return null;
+  }
+}
+
+/** Mencoba tersambung; null bila TV mati penuh / tak terjangkau. Galat izin tetap dilempar. */
+async function lgTry(config, ip) {
+  try {
+    return await lgSocket(config, ip);
+  } catch (err) {
+    if (smartTvRuntime.pairing[ip] || /izin|menolak/i.test(String(err && err.message))) throw err;
+    return null;
+  }
+}
+
+async function lgEnsureOn(config, ip, mac) {
+  let ws = await lgTry(config, ip);
+  if (ws) {
+    const state = await lgRequest(ws, 'ssap://com.webos.service.tvpower/power/getPowerState').catch(() => ({}));
+    const raw = typeof state.state === 'string' ? state.state.toLowerCase() : '';
+    if (raw === 'screen off') await lgRequest(ws, 'ssap://com.webos.service.tvpower/power/turnOnScreen');
+    if (raw !== 'active standby' && raw !== 'suspend') return ws;
+    closeTvSocket(ws);
+  }
+  if (!mac) throw new Error('TV LG tidak menjawab dan alamat MAC-nya belum diketahui. Nyalakan TV sekali dengan remote supaya agent membaca MAC-nya, atau isi MAC di Kontrol Perangkat NEXBILL.');
+  await wakeOnLan(mac);
+  const until = Date.now() + SMART_TV_WAKE_WAIT_MS;
+  while (Date.now() < until) {
+    await sleep(1500);
+    ws = await lgTry(config, ip);
+    if (ws) {
+      const state = await lgRequest(ws, 'ssap://com.webos.service.tvpower/power/getPowerState').catch(() => ({}));
+      if (parseLgPowerState(state) !== 'off') return ws;
+      closeTvSocket(ws);
+    }
+  }
+  throw new Error('TV LG tidak menyala. Pastikan "Nyalakan lewat Wi-Fi" (Mobile TV On) aktif di pengaturan TV dan TV terhubung ke WiFi yang sama.');
+}
+
+async function lgCommand(config, ip, action, p) {
+  const known = smartTvEntry(config, ip, 'lg');
+  const mac = known.mac || p.mac || null;
+  if (action === 'getState') {
+    const ws = await lgTry(config, ip).catch(() => null);
+    if (!ws) return { state: 'unknown' };
+    try {
+      return { state: parseLgPowerState(await lgRequest(ws, 'ssap://com.webos.service.tvpower/power/getPowerState')) };
+    } catch (err) {
+      return { state: 'on' };
+    } finally {
+      closeTvSocket(ws);
+    }
+  }
+  if (action === 'turnOff') {
+    const ws = await lgTry(config, ip);
+    if (!ws) return {}; // sudah mati / standby penuh
+    try {
+      const m = await lgMac(ws);
+      if (m) rememberSmartTv(config, ip, 'lg', { mac: m });
+      await lgRequest(ws, 'ssap://system/turnOff');
+    } finally {
+      closeTvSocket(ws);
+    }
+    return {};
+  }
+  if (action === 'getTvInfo') {
+    return withLg(config, ip, async (ws) => {
+      const sys = await lgRequest(ws, 'ssap://system/getSystemInfo').catch(() => ({}));
+      const m = await lgMac(ws);
+      rememberSmartTv(config, ip, 'lg', { mac: m, model: typeof sys.modelName === 'string' ? sys.modelName.slice(0, 60) : null });
+      return { info: { brand: 'LG', model: typeof sys.modelName === 'string' ? sys.modelName.slice(0, 60) : undefined, os: 'webOS', mac: m || mac || undefined } };
+    });
+  }
+  const ws = await lgEnsureOn(config, ip, mac);
+  try {
+    const m = await lgMac(ws);
+    if (m) rememberSmartTv(config, ip, 'lg', { mac: m });
+    if (action === 'turnOn') return {};
+    if (action === 'switchHdmi') {
+      const port = validateHdmiPort(p.hdmiPort);
+      if (port === null) throw new Error('Port HDMI harus angka 1 sampai 4.');
+      await lgRequest(ws, 'ssap://tv/switchInput', { inputId: `HDMI_${port}` });
+      return {};
+    }
+    if (action === 'openScreensaver') {
+      await lgRequest(ws, 'ssap://system.launcher/open', { target: SCREENSAVER_URL });
+      return {};
+    }
+  } finally {
+    closeTvSocket(ws);
+  }
+  throw new Error(`Perintah "${action}" belum didukung untuk TV LG.`);
+}
+
+// ---- Bersama -------------------------------------------------------------------------
+
+function wakeOnLan(mac) {
+  const packet = wolPacket(mac);
+  if (!packet) return Promise.reject(new Error('Alamat MAC TV tidak valid.'));
+  const dgram = require('dgram');
+  // Termux di Android 11+ bisa menolak membaca daftar antarmuka (EACCES): tetap kirim ke 255.255.255.255.
+  let ifaces = {};
+  try {
+    ifaces = os.networkInterfaces();
+  } catch (err) {
+    ifaces = {};
+  }
+  const targets = broadcastTargets(ifaces);
+  return new Promise((resolve) => {
+    const sock = dgram.createSocket('udp4');
+    sock.on('error', () => undefined);
+    sock.bind(() => {
+      try {
+        sock.setBroadcast(true);
+      } catch (err) {
+        // tetap coba kirim
+      }
+      let left = targets.length * 3;
+      const done = () => {
+        if (--left <= 0) {
+          try {
+            sock.close();
+          } catch (err) {
+            // sudah tertutup
+          }
+          resolve();
+        }
+      };
+      // Tiga kali ke setiap alamat: paket UDP di WiFi kadang hilang.
+      for (let i = 0; i < 3; i++) for (const addr of targets) sock.send(packet, 9, addr, done);
+    });
+  });
+}
+
+/**
+ * Menjalankan satu perintah hub/Kontrol Lokal di TV Samsung/LG. Mengembalikan isi tambahan balasan
+ * ({ state } / { info }); galat dilempar dengan pesan yang bisa langsung ditampilkan ke kasir.
+ */
+function smartTvCommand(config, platform, ip, action, params) {
+  const p = params || {};
+  const mac = normalizeMac(p.mac);
+  return smartTvSerialized(ip, () => (platform === 'samsung' ? samsungCommand(config, ip, action, { ...p, mac }) : lgCommand(config, ip, action, { ...p, mac })));
 }
 
 // =====================================================================================
@@ -846,7 +1499,15 @@ function sanitizeLocalConfig(msg) {
     if (d.kind === 'android_tv' && isPrivateLanIPv4(d.ip)) {
       const port = validateAdbPort(d.port);
       if (port === null) continue;
-      units.push({ id: u.id, name, device: { kind: 'android_tv', ip: d.ip.trim(), port, hdmiPort: validateHdmiPort(d.hdmiPort) } });
+      // v1.6: platform 'samsung'/'lg' = TV non-Android lewat API jaringan lokalnya (port ADB diabaikan).
+      const platform = validateTvPlatform(d.platform) || 'android';
+      const device = { kind: 'android_tv', ip: d.ip.trim(), port, hdmiPort: validateHdmiPort(d.hdmiPort) };
+      if (platform !== 'android') {
+        device.platform = platform;
+        const mac = normalizeMac(d.mac);
+        if (mac) device.mac = mac;
+      }
+      units.push({ id: u.id, name, device });
     } else if (d.kind === 'tasmota' && isPrivateLanIPv4(d.ip)) {
       units.push({ id: u.id, name, device: { kind: 'tasmota', ip: d.ip.trim() } });
     }
@@ -1011,6 +1672,11 @@ async function setUnitPower(config, unit, on) {
   }
   // Menyala: bangunkan TV lalu pindah ke HDMI konsol (bila otomatisasi HDMI unit ini aktif di NEXBILL).
   // Mati: TV ditidurkan — screensaver NEXBILL butuh internet, jadi tidak dibuka saat offline.
+  if (d.platform === 'samsung' || d.platform === 'lg') {
+    const action = on ? (d.hdmiPort ? 'switchHdmi' : 'turnOn') : 'turnOff';
+    await smartTvCommand(config, d.platform, d.ip, action, { hdmiPort: d.hdmiPort, mac: d.mac });
+    return on ? 'on' : 'off';
+  }
   const plan = on ? (d.hdmiPort ? buildCommandPlan('switchHdmi', { hdmiPort: d.hdmiPort }) : buildCommandPlan('turnOn')) : buildCommandPlan('turnOff');
   activeCommands++;
   try {
@@ -1024,6 +1690,7 @@ async function setUnitPower(config, unit, on) {
 async function readUnitPower(config, unit) {
   const d = unit.device;
   if (d.kind === 'tasmota') return parseTasmotaPower(await tasmotaCommand(config, d.ip, 'Power'));
+  if (d.platform === 'samsung' || d.platform === 'lg') return (await smartTvCommand(config, d.platform, d.ip, 'getState', { mac: d.mac })).state || 'unknown';
   const outputs = await runPlan(adbExecutable(config), `${d.ip}:${d.port}`, buildCommandPlan('getState'));
   return parsePowerState(outputs[0].stdout);
 }
@@ -1443,7 +2110,7 @@ function restartAgent(args) {
 }
 
 function capabilities() {
-  const caps = ['power', 'open_screensaver', 'switch_hdmi', 'tv_info'];
+  const caps = ['power', 'open_screensaver', 'switch_hdmi', 'tv_info', 'smart_tv_lan'];
   if (updatesEnabled()) caps.push('self_update');
   if (localRuntime.enabled) caps.push('local_control');
   return caps;
@@ -1884,6 +2551,15 @@ if (require.main === module || isSingleExecutable()) {
 
 module.exports = {
   AGENT_VERSION,
+  validateTvPlatform,
+  normalizeMac,
+  wolPacket,
+  broadcastTargets,
+  parseSamsungInfo,
+  parseLgPowerState,
+  smartTvList,
+  smartTvCommand,
+  capabilities,
   SCREENSAVER_URL,
   UPDATE_BASE_URL,
   SUPPORTED_ACTIONS,

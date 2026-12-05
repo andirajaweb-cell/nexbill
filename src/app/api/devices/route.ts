@@ -8,6 +8,7 @@ import { describeError } from "@/lib/api/error";
 import { assertDeviceAllowed } from "@/lib/subscription/service";
 import { resolveTuyaDeviceConfig } from "@/lib/devices/tuya-accounts-service";
 import { hasInvalidTasmotaLocalIp, invalidRelayTvConfig } from "@/lib/relay/local-control";
+import { checkFallbackDevice } from "@/lib/devices/failover-service";
 
 /**
  * All outlets share ONE physical MQTT broker (single global MQTT_BROKER_URL env var — see
@@ -66,6 +67,9 @@ export async function POST(req: NextRequest) {
       const tvError = invalidRelayTvConfig(body.config);
       if (tvError) return NextResponse.json({ error: tvError }, { status: 400 });
     }
+    // Failover kontrol bertingkat: jalur cadangan harus perangkat outlet ini (lib/devices/failover-rules.ts).
+    const fallbackError = await checkFallbackDevice(session.outletId, null, body.config);
+    if (fallbackError) return NextResponse.json({ error: fallbackError }, { status: 400 });
     // Tuya: tentukan akun Tuya mana yang memiliki perangkat ini (outlet bisa punya beberapa akun).
     let tuyaWarning: string | undefined;
     if (body.protocol === "tuya") {
