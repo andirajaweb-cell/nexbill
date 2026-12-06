@@ -1,14 +1,14 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { ADS_CONVERSION_SEND_TO, ADS_ENABLED, type AdsVisitPayload, isMarketingPage, leadKindOfHref } from "@/lib/analytics/google-ads";
+import { ADS_ENABLED, ADS_PAGEVIEW_SEND_TO, type AdsVisitPayload, isMarketingPage, leadKindOfHref } from "@/lib/analytics/google-ads";
 import { ensureAdsTag, trackLead } from "@/lib/analytics/ads-client";
 
 const SESSION_KEY = "nb_ads_visit_sent";
 const CONSENT_COOKIE = /(?:^|; )nb_cookie_consent=accepted(?:;|$)/;
 
 /**
- * Google tag Google Ads + konversi "kunjungan situs" — HANYA di halaman pemasaran nexbill.id
+ * Google tag Google Ads + konversi "kunjungan situs" (Page view, bila labelnya diisi) — HANYA di halaman pemasaran nexbill.id
  * (lihat isMarketingPage). Konversi dikirim sekali per sesi browser, lalu kunjungan yang sama
  * dicatat ke /api/marketing/visit supaya bisa dipantau di Platform Admin › Google Ads.
  * Klik WhatsApp / demo / daftar di halaman pemasaran dicatat sebagai lead (trackLead) lewat satu
@@ -46,7 +46,8 @@ export function GoogleAdsTag() {
     }
 
     const consent = CONSENT_COOKIE.test(document.cookie);
-    w.gtag?.("event", "conversion", { send_to: ADS_CONVERSION_SEND_TO, value: 1.0, currency: "IDR" });
+    // Page view hanya bila labelnya diisi (lib/analytics/google-ads.ts) — bukan label Submit lead form.
+    if (ADS_PAGEVIEW_SEND_TO) w.gtag?.("event", "conversion", { send_to: ADS_PAGEVIEW_SEND_TO, value: 1.0, currency: "IDR" });
 
     const q = new URLSearchParams(window.location.search);
     let referrerHost: string | null = null;

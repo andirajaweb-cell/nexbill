@@ -81,3 +81,12 @@ describe("Google Ads — konversi Sign-up, Purchase & lead", () => {
     expect(invoicesToReport(inv, new Set(["e"]), now).map((x) => x.id)).toEqual(["a"]);
   });
 });
+
+import { ADS_LEAD_SEND_TO, ADS_PAGEVIEW_SEND_TO } from "./google-ads";
+
+describe("Google Ads — label kunjungan tidak memakai label Submit lead form", () => {
+  it("klik lead memakai label Submit lead form; kunjungan tidak", () => {
+    expect(ADS_LEAD_SEND_TO).toBe("AW-18587424067/3urzCJP-pcAdEMOqlp9F");
+    expect(ADS_PAGEVIEW_SEND_TO).not.toBe(ADS_LEAD_SEND_TO);
+  });
+});

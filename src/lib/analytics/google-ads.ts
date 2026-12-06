@@ -8,12 +8,11 @@
  * pelanggan sebuah outlet tidak pernah tercatat sebagai konversi iklan NEXBILL.
  *
  * Bisa diganti lewat env tanpa ubah kode; NEXT_PUBLIC_GOOGLE_ADS_ID="off" mematikan tag.
+ * (NEXT_PUBLIC_GOOGLE_ADS_CONVERSION lama TIDAK dipakai lagi — lihat ADS_PAGEVIEW_SEND_TO.)
  */
 export const ADS_GOOGLE_TAG_ID = (process.env.NEXT_PUBLIC_GOOGLE_ADS_TAG_ID ?? "GTM-TTCLV5JL").trim();
 export const ADS_ID = (process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "AW-18587424067").trim();
-export const ADS_CONVERSION_SEND_TO = (process.env.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION ?? "AW-18587424067/3urzCJP-pcAdEMOqlp9F").trim();
-export const ADS_ENABLED = /^AW-\d+$/.test(ADS_ID) && /^AW-\d+\/[\w-]+$/.test(ADS_CONVERSION_SEND_TO);
-
+export const ADS_ENABLED = /^AW-\d+$/.test(ADS_ID);
 /** "AW-123/label" yang sah; selain itu (kosong, "off", salah ketik) → null = konversi itu tidak dikirim. */
 export function validSendTo(v: string | null | undefined): string | null {
   const s = (v ?? "").trim();
@@ -25,12 +24,26 @@ export function validSendTo(v: string | null | undefined): string | null {
  * Google Ads › Goals › Conversions › (aksi) › Tag setup › "Use Google Tag Manager" → Conversion label,
  * lalu diisi ke env (format "AW-18587424067/LABEL"). Kosong = aksi itu tidak dikirim lewat gtag
  * (event dataLayer tetap dikirim, jadi bisa juga dipasang lewat GTM).
- * - Purchase: label diketahui dari Tag Assistant (tyr8CJuFw7wdEMOqlp9F).
- * - Sign-up (sasaran default akun, dipakai kampanye) & Submit lead form: isi lewat env.
+ * - Purchase: label dari Tag Assistant (tyr8CJuFw7wdEMOqlp9F).
+ * - Submit lead form: label dari Tag Assistant (3urzCJP-pcAdEMOqlp9F) — klik WhatsApp/demo/daftar.
+ * - Sign-up (sasaran default akun, dipakai kampanye): isi lewat env.
  */
 export const ADS_SIGNUP_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_CONVERSION);
 export const ADS_PURCHASE_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION ?? "AW-18587424067/tyr8CJuFw7wdEMOqlp9F");
-export const ADS_LEAD_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_CONVERSION);
+export const ADS_LEAD_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_CONVERSION ?? "AW-18587424067/3urzCJP-pcAdEMOqlp9F");
+
+/**
+ * Konversi "Page view" (kunjungan halaman pemasaran, sekali per sesi). PERBAIKAN 2026-12-06: label
+ * 3urzCJP-pcAdEMOqlp9F yang dulu dipakai di sini ternyata milik aksi "Submit lead form" (dicek di
+ * Tag Assistant), sehingga SETIAP kunjungan tercatat sebagai lead dan mengacaukan smart bidding.
+ * Kini kunjungan hanya dikirim bila label aksi Page view diisi di env, dan tidak pernah memakai
+ * label yang sama dengan Lead/Sign-up/Purchase.
+ */
+const RAW_PAGEVIEW = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_PAGEVIEW_CONVERSION);
+export const ADS_PAGEVIEW_SEND_TO =
+  RAW_PAGEVIEW && ![ADS_LEAD_SEND_TO, ADS_SIGNUP_SEND_TO, ADS_PURCHASE_SEND_TO].includes(RAW_PAGEVIEW) ? RAW_PAGEVIEW : null;
+/** Lama: dipakai Platform Admin untuk menampilkan konfigurasi. */
+export const ADS_CONVERSION_SEND_TO = ADS_PAGEVIEW_SEND_TO;
 
 /**
  * Host tempat konversi Sign-up & Purchase boleh dikirim: situs pemasaran + dashboard.nexbill.id
