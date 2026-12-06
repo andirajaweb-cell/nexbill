@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { fetchJsonObject } from "@/lib/api/fetch-json";
+import { invoicesToReport } from "@/lib/analytics/google-ads";
+import { rememberPurchaseIds, reportedPurchaseIds, trackPurchase } from "@/lib/analytics/ads-client";
 import { usePollingWhenVisible } from "@/lib/api/use-polling";
 import { useAuth } from "@/lib/auth/client";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -308,6 +310,18 @@ export default function BillingPage() {
       units: Math.max(data.selection?.units ?? 0, data.activeUnits ?? 0, minUnitsOf(selPlan)),
     });
   }, [data, planSel]);
+
+  // Konversi Google Ads "Purchase": tagihan yang lunas dalam 72 jam terakhir dan belum pernah
+  // dilaporkan dari browser ini (pembayaran gateway sering selesai di tab lain lalu kembali ke sini).
+  // Google juga mendedup lewat transaction_id = id tagihan. Lihat lib/analytics/ads-client.ts.
+  useEffect(() => {
+    const invoices = data?.invoices;
+    if (!invoices?.length || isSuperuser) return;
+    const fresh = invoicesToReport(invoices, reportedPurchaseIds(), Date.now());
+    if (!fresh.length) return;
+    for (const inv of fresh) trackPurchase(inv.id, inv.amount);
+    rememberPurchaseIds(fresh.map((inv) => inv.id));
+  }, [data, isSuperuser]);
 
   // --- Auto-Polling: Mengecek status pembayaran otomatis ke API jika ada tagihan Pending iPaymu ---
   // Hanya berjalan bila memang ada tagihan menunggu pembayaran non-tunai, DAN hanya selama tab

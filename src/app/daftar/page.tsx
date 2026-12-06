@@ -1,5 +1,6 @@
 "use client";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { trackSignUp } from "@/lib/analytics/ads-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -264,6 +265,8 @@ function DaftarPageInner() {
         return;
       }
       setResult(data);
+      // Konversi Google Ads "Sign-up" (+ event dataLayer sign_up) — lib/analytics/ads-client.ts.
+      trackSignUp(data?.outlet?.id ?? null);
     } catch (err: unknown) {
       setError(
         err instanceof DOMException && err.name === "AbortError"

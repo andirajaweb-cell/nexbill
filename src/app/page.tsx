@@ -16,6 +16,7 @@ import { PlanCompare } from "./plan-compare";
 import { PricingWhatsappCta, WhatsappFab } from "./whatsapp-contact";
 import { DEMO_PUBLIC_EMAIL, DEMO_PUBLIC_PASSWORD } from "@/lib/demo-public";
 import { AppShowcase } from "./landing-showcase";
+import { LazyVideo } from "./lazy-video";
 
 // NOTE: a <Script src=".../model-viewer.min.js"> tag used to live in the JSX below, loaded
 // unconditionally on every page view even though no <model-viewer> element is ever rendered
@@ -812,15 +813,10 @@ function LandingPageInner() {
   // make the loop invisible. Keep this as the single place to add/edit/reorder cards.
   const showcaseCards = [
     <div key="dashboard" className="showcase-card size-tall showcase-media-card">
-      <video
+      <LazyVideo
         src="/dashboard-demo.mp4"
         poster="/dashboard-demo-poster.jpg"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-label="Dashboard Real-Time NEXBILL"
+        ariaLabel="Dashboard Real-Time NEXBILL"
         width={260}
         height={420}
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -828,15 +824,10 @@ function LandingPageInner() {
       <div className="showcase-card-label">{t.showcase.dashboardLabel}</div>
     </div>,
     <div key="unit-video" className="showcase-card size-wide showcase-media-card">
-      <video
+      <LazyVideo
         src="/unit-demo.mp4"
         poster="/unit-demo-poster.jpg"
-        muted
-        loop
-        autoPlay
-        playsInline
-        preload="metadata"
-        aria-label="Kontrol Unit Otomatis NEXBILL"
+        ariaLabel="Kontrol Unit Otomatis NEXBILL"
         width={1280}
         height={720}
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -850,15 +841,10 @@ function LandingPageInner() {
       <span>{t.showcase.quoteAuthor}</span>
     </div>,
     <div key="booking" className="showcase-card size-tall showcase-media-card">
-      <video
+      <LazyVideo
         src="/booking-demo.mp4"
         poster="/booking-demo-poster.jpg"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-label="Booking Online 24 Jam NEXBILL"
+        ariaLabel="Booking Online 24 Jam NEXBILL"
         width={260}
         height={420}
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -870,15 +856,10 @@ function LandingPageInner() {
       <p>{t.showcase.statLabel}</p>
     </div>,
     <div key="kasir" className="showcase-card size-wide showcase-media-card">
-      <video
+      <LazyVideo
         src="/kasir-demo.mp4"
         poster="/kasir-demo-poster.jpg"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-label="Video Demo Kasir NEXBILL"
+        ariaLabel="Video Demo Kasir NEXBILL"
         width={1280}
         height={720}
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -886,15 +867,10 @@ function LandingPageInner() {
       <div className="showcase-card-label">{t.showcase.kasirLabel}</div>
     </div>,
     <div key="laporan" className="showcase-card size-medium showcase-media-card">
-      <video
+      <LazyVideo
         src="/laporan-demo.mp4"
         poster="/laporan-demo-poster.jpg"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        aria-label="Laporan Keuangan Otomatis NEXBILL"
+        ariaLabel="Laporan Keuangan Otomatis NEXBILL"
         width={1280}
         height={720}
         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
@@ -1097,9 +1073,8 @@ function LandingPageInner() {
                       above) for cards that have them; every other card still shares the generic
                       placeholder until real footage exists for it too. */}
                   <div className="solusi-panel-media">
-                    <video autoPlay muted loop playsInline preload="metadata">
-                      <source src={solusiPanelVideoSrc(i)} type="video/mp4" />
-                    </video>
+                    {/* LazyVideo: dimuat & diputar hanya saat panel ini yang tampil (hemat kuota HP). */}
+                    <LazyVideo src={solusiPanelVideoSrc(i)} watchAncestor=".solusi-panel" ariaHidden />
                   </div>
                   {/* Emoji icon removed per explicit request ("hapus emoticon/icon ... elegant dan
                       seperti memiliki teknologi tinggi") — replaced with a HUD-style index readout
@@ -1178,9 +1153,8 @@ function LandingPageInner() {
             absolute + object-fit:cover so it fills the section's actual height (which varies with
             content) rather than a fixed 100vh, plus a dark gradient overlay so the heading text
             and card set stay legible on top of it, same technique as the hero's own video overlay. */}
-        <video className="showcase-bg-video" autoPlay muted loop playsInline preload="metadata" aria-hidden="true">
-          <source src="/hero-video.mp4.mp4" type="video/mp4" />
-        </video>
+        {/* LazyVideo + skipOnPhone: latar dekoratif ini tidak diunduh di HP (±2,6 MB). */}
+        <LazyVideo className="showcase-bg-video" src="/hero-video.mp4.mp4" skipOnPhone ariaHidden />
         <div className="showcase-bg-overlay" aria-hidden="true" />
         <div className="wrap">
           <div className="section-head">

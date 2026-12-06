@@ -14,6 +14,73 @@ export const ADS_ID = (process.env.NEXT_PUBLIC_GOOGLE_ADS_ID ?? "AW-18587424067"
 export const ADS_CONVERSION_SEND_TO = (process.env.NEXT_PUBLIC_GOOGLE_ADS_CONVERSION ?? "AW-18587424067/3urzCJP-pcAdEMOqlp9F").trim();
 export const ADS_ENABLED = /^AW-\d+$/.test(ADS_ID) && /^AW-\d+\/[\w-]+$/.test(ADS_CONVERSION_SEND_TO);
 
+/** "AW-123/label" yang sah; selain itu (kosong, "off", salah ketik) → null = konversi itu tidak dikirim. */
+export function validSendTo(v: string | null | undefined): string | null {
+  const s = (v ?? "").trim();
+  return /^AW-\d+\/[\w-]+$/.test(s) ? s : null;
+}
+
+/**
+ * Konversi lain di akun Google Ads (Goals › Conversions). Label tiap aksi diambil dari
+ * Google Ads › Goals › Conversions › (aksi) › Tag setup › "Use Google Tag Manager" → Conversion label,
+ * lalu diisi ke env (format "AW-18587424067/LABEL"). Kosong = aksi itu tidak dikirim lewat gtag
+ * (event dataLayer tetap dikirim, jadi bisa juga dipasang lewat GTM).
+ * - Purchase: label diketahui dari Tag Assistant (tyr8CJuFw7wdEMOqlp9F).
+ * - Sign-up (sasaran default akun, dipakai kampanye) & Submit lead form: isi lewat env.
+ */
+export const ADS_SIGNUP_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_SIGNUP_CONVERSION);
+export const ADS_PURCHASE_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION ?? "AW-18587424067/tyr8CJuFw7wdEMOqlp9F");
+export const ADS_LEAD_SEND_TO = validSendTo(process.env.NEXT_PUBLIC_GOOGLE_ADS_LEAD_CONVERSION);
+
+/**
+ * Host tempat konversi Sign-up & Purchase boleh dikirim: situs pemasaran + dashboard.nexbill.id
+ * (pendaftaran & pembayaran langganan terjadi di sana). Cookie klik iklan (_gcl_aw) disimpan di
+ * domain induk nexbill.id, jadi terbaca juga di dashboard.nexbill.id.
+ */
+export const ADS_CONVERSION_HOSTS = new Set(["nexbill.id", "www.nexbill.id", "dashboard.nexbill.id"]);
+
+export function isAdsConversionHost(host: string): boolean {
+  return ADS_CONVERSION_HOSTS.has(host.toLowerCase());
+}
+
+export type LeadKind = "whatsapp" | "demo" | "signup_start";
+
+/** Jenis "lead" dari tautan yang diklik di halaman pemasaran; null = bukan lead. */
+export function leadKindOfHref(href: string | null | undefined): LeadKind | null {
+  if (!href) return null;
+  const h = href.trim().toLowerCase();
+  if (/^https?:\/\/(api\.)?(wa\.me|whatsapp\.com|api\.whatsapp\.com)\//.test(h) || h.startsWith("whatsapp:")) return "whatsapp";
+  let path = h;
+  try {
+    const u = new URL(h, "https://www.nexbill.id");
+    if (!isAdsConversionHost(u.hostname)) return null;
+    path = u.pathname + u.search;
+  } catch {
+    return null;
+  }
+  if (path === "/demo" || path.startsWith("/demo?") || path.startsWith("/login?demo=")) return "demo";
+  if (path === "/daftar" || path.startsWith("/daftar?") || path.startsWith("/daftar/")) return "signup_start";
+  return null;
+}
+
+/** Tagihan (langganan / toko) yang baru lunas dan belum pernah dilaporkan sebagai Purchase. */
+export interface PaidInvoiceLike {
+  id: string;
+  status: string;
+  amount: number;
+  paidAt?: string | null;
+}
+
+export const PURCHASE_REPORT_WINDOW_MS = 72 * 60 * 60 * 1000;
+
+export function invoicesToReport<T extends PaidInvoiceLike>(invoices: readonly T[], seen: ReadonlySet<string>, nowMs: number): T[] {
+  return invoices.filter((inv) => {
+    if (inv.status !== "paid" || seen.has(inv.id) || !(inv.amount > 0) || !inv.paidAt) return false;
+    const t = Date.parse(inv.paidAt);
+    return Number.isFinite(t) && nowMs - t >= 0 && nowMs - t <= PURCHASE_REPORT_WINDOW_MS;
+  });
+}
+
 /** Host situs pemasaran. Host lain (dashboard, localhost, preview Vercel) tidak memuat tag iklan. */
 export const MARKETING_HOSTS = new Set(["nexbill.id", "www.nexbill.id"]);
 

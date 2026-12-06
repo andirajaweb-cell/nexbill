@@ -1,48 +1,42 @@
 "use client";
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { ADS_CONVERSION_SEND_TO, ADS_ENABLED, ADS_GOOGLE_TAG_ID, ADS_ID, type AdsVisitPayload, isMarketingPage } from "@/lib/analytics/google-ads";
-
-type GtagWindow = Window & { gtag?: (...args: unknown[]) => void; dataLayer?: unknown[]; __nbAdsLoaded?: boolean };
+import { ADS_CONVERSION_SEND_TO, ADS_ENABLED, type AdsVisitPayload, isMarketingPage, leadKindOfHref } from "@/lib/analytics/google-ads";
+import { ensureAdsTag, trackLead } from "@/lib/analytics/ads-client";
 
 const SESSION_KEY = "nb_ads_visit_sent";
 const CONSENT_COOKIE = /(?:^|; )nb_cookie_consent=accepted(?:;|$)/;
-
-/** Pasang gtag.js (Google tag + config Google Ads) sekali per halaman. */
-function loadTag(w: GtagWindow) {
-  if (w.__nbAdsLoaded) return;
-  w.__nbAdsLoaded = true;
-  w.dataLayer = w.dataLayer || [];
-  // gtag() + Consent Mode default sudah dipasang root layout (lib/analytics/google-tag.ts); cadangan bila belum.
-  if (!w.gtag) {
-    w.gtag = function gtag() {
-      // eslint-disable-next-line prefer-rest-params -- format resmi gtag memakai objek arguments
-      (w.dataLayer as unknown[]).push(arguments);
-    };
-    w.gtag("js", new Date());
-  }
-  const s = document.createElement("script");
-  s.async = true;
-  s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ADS_GOOGLE_TAG_ID)}`;
-  document.head.appendChild(s);
-  w.gtag("config", ADS_GOOGLE_TAG_ID);
-  w.gtag("config", ADS_ID);
-}
 
 /**
  * Google tag Google Ads + konversi "kunjungan situs" — HANYA di halaman pemasaran nexbill.id
  * (lihat isMarketingPage). Konversi dikirim sekali per sesi browser, lalu kunjungan yang sama
  * dicatat ke /api/marketing/visit supaya bisa dipantau di Platform Admin › Google Ads.
+ * Klik WhatsApp / demo / daftar di halaman pemasaran dicatat sebagai lead (trackLead) lewat satu
+ * pendengar klik di dokumen — halaman baru tidak perlu kode tambahan.
  * Consent Mode tetap berlaku: tanpa persetujuan cookie Google hanya menerima ping tanpa cookie.
  */
 export function GoogleAdsTag() {
   const pathname = usePathname();
 
+  // Lead: satu pendengar klik untuk semua tautan WhatsApp / demo / daftar.
+  useEffect(() => {
+    if (!ADS_ENABLED || typeof window === "undefined") return;
+    if (!isMarketingPage(window.location.hostname, window.location.pathname)) return;
+    const onClick = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a) return;
+      const kind = (a.dataset.nbLead as ReturnType<typeof leadKindOfHref>) || leadKindOfHref(a.getAttribute("href"));
+      if (kind) trackLead(kind, window.location.pathname);
+    };
+    document.addEventListener("click", onClick, { capture: true });
+    return () => document.removeEventListener("click", onClick, { capture: true });
+  }, [pathname]);
+
   useEffect(() => {
     if (!ADS_ENABLED || typeof window === "undefined") return;
     if (!isMarketingPage(window.location.hostname, pathname ?? "/")) return;
-    const w = window as GtagWindow;
-    loadTag(w);
+    const w = ensureAdsTag();
+    if (!w) return;
 
     try {
       if (sessionStorage.getItem(SESSION_KEY)) return;

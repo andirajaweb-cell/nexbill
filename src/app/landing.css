@@ -20,6 +20,8 @@
 @media (prefers-reduced-motion: reduce) {
   .nb-loader { display: none; }
 }
+/* Jalur cepat: klik iklan (gclid) & layar HP — lihat FAST_PATH_SCRIPT di loading-screen.tsx. */
+.nb-fast .nb-loader { display: none; }
 
 .nb-loader-glow {
   position: absolute; width: 480px; height: 480px; border-radius: 50%;

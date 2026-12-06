@@ -38,6 +38,14 @@ import { NexbillLogo } from "@/components/brand/NexbillLogo";
 const MIN_VISIBLE_MS = 3000; // "agak lama 3 detik" — long enough to read as a deliberate beat
 const EXIT_MS = 650;
 
+// Jalur cepat (Google Ads, 2026-12-06): pengunjung dari klik iklan (gclid/gbraid/wbraid) dan
+// semua layar HP (≤767px) TIDAK melihat layar loading 3 detik — isi halaman langsung tampil.
+// Layar loading paksa menunda konten utama (LCP) dan menaikkan bounce, yang menurunkan
+// "Landing page experience"/Quality Score iklan. Skrip kecil ini jalan saat HTML diparse (sebelum
+// React hidup) dan memberi kelas nb-fast pada <html>; CSS di landing.css menyembunyikan .nb-loader.
+const FAST_PATH_SCRIPT =
+  "try{if(/[?&](gclid|gbraid|wbraid)=/.test(location.search)||matchMedia('(max-width: 767px)').matches)document.documentElement.classList.add('nb-fast')}catch(e){}";
+
 export function LoadingScreen() {
   const [phase, setPhase] = useState<"visible" | "leaving" | "gone">("visible");
 
@@ -52,7 +60,7 @@ export function LoadingScreen() {
     // actually painted. This just stops the timers from running a pointless animation in the
     // background.
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotion) {
+    if (reducedMotion || document.documentElement.classList.contains("nb-fast")) {
       setPhase("gone");
       return;
     }
@@ -88,6 +96,8 @@ export function LoadingScreen() {
   if (phase === "gone") return null;
 
   return (
+    <>
+    <script dangerouslySetInnerHTML={{ __html: FAST_PATH_SCRIPT }} />
     <div
       className={`nb-loader${phase === "leaving" ? " nb-loader-leaving" : ""}`}
       role="status"
@@ -118,5 +128,6 @@ export function LoadingScreen() {
         <div className="nb-loader-bar-fill" />
       </div>
     </div>
+    </>
   );
 }

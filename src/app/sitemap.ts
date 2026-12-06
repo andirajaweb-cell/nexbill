@@ -14,6 +14,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "", priority: 1, changeFrequency: "weekly" },
     { path: "/about", priority: 0.8, changeFrequency: "monthly" },
     { path: "/kalkulator-kebocoran", priority: 0.7, changeFrequency: "monthly" },
+    // Halaman tujuan iklan & sitelink Google Ads (components/landing/AdsLanding.tsx, 2026-12-06).
+    { path: "/harga", priority: 0.9, changeFrequency: "monthly" },
+    { path: "/fitur", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/kontrol-tv-otomatis", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/demo", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/cara-mulai", priority: 0.7, changeFrequency: "monthly" },
     // SEO pillar pages (docs/SEO-ARCHITECTURE.md §2-3, Phase 1) — 4 Indonesian + 4 English
     // counterparts, each targeting one distinct primary keyword. Priority just below the
     // homepage since these are the site's main organic-acquisition surfaces alongside it.
