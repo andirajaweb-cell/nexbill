@@ -490,7 +490,7 @@ export const OPERASIONAL: HelpCategory[] = [
       {
         title: "3. Atur sekali setelah pairing",
         steps: [
-          "Tahan tombol OK di remote 3 detik untuk membuka menu staf (masukkan PIN layar bila diminta).",
+          "Buka menu staf: tekan tombol Menu di remote (atau tekan OK → \"Menu staf (PIN)\"), lalu masukkan PIN layar bila diminta. Sebelum TV dipasangkan, menu staf dibuka dengan menahan OK 3 detik.",
           "Pilih \"Pilih input HDMI\", lalu pilih HDMI tempat PlayStation dicolok.",
           "Pilih \"Izin tampil di atas aplikasi lain\" dan izinkan NEXBILL TV — wajib supaya tombol Home/Input tidak bisa dipakai main tanpa sesi.",
           "Uji: mulai sesi 1 menit untuk unit ini di dashboard (Rental PS) — dalam ±5 detik game tampil; selesaikan sesinya — layar kembali terkunci.",
@@ -500,9 +500,9 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "4. Memakai sehari-hari",
         steps: [
           "Mulai, jeda, perpanjang, pindah unit, dan selesai dari dashboard berlaku di TV dalam ±5 detik. Jeda mengunci layar (\"DIJEDA\") sampai sesi dilanjutkan.",
-          "Dari TV: tekan OK → masukkan PIN → mulai, perpanjang, atau hentikan sesi. Tetap bisa saat internet putus; datanya terkirim otomatis ke dashboard begitu online.",
+          "Saat TV online, tombol OK di remote tidak membuka PIN — TV hanya menampilkan info \"Sesi dikelola dari dashboard\". Kasir tidak perlu mengarahkan remote ke TV; semua dari Rental PS.",
           "Saat waktu habis, layar terkunci sendiri dan suara game berhenti; tagihan tetap dibayar di kasir.",
-          "Memperbarui aplikasi: tekan OK → PIN kasir → \"Pengaturan TV (menu staf)\" → \"Cek pembaruan aplikasi\"; bila ada versi baru, buka Downloader dan ketik nexbill.id/tvapk lagi — pairing tetap tersimpan.",
+          "Memperbarui aplikasi: menu staf (tombol Menu → PIN) → \"Cek pembaruan aplikasi\"; bila ada versi baru, buka Downloader dan ketik nexbill.id/tvapk lagi — pairing tetap tersimpan.",
         ],
       },
       {
@@ -514,6 +514,29 @@ export const OPERASIONAL: HelpCategory[] = [
           "Hanya TV yang offline (dashboard online): kartu unit di Rental PS menampilkan \"TV offline\" dan dashboard memperingatkan saat memulai sesi. Periksa WiFi/daya TV atau mulai dari panel di TV.",
           "Internet kembali: data TV dan dashboard tersinkron otomatis. Sesi dari TV yang ditolak (mis. unit sudah dipakai sesi lain) muncul merah di kartu Pengawasan NEXBILL TV — tagih manual lalu tandai sudah ditangani.",
           "Listrik padam: TV menyala sendiri ke NEXBILL TV; sesi yang berjalan dipulihkan dan jam TV tidak bisa dimundurkan untuk main gratis.",
+        ],
+      },
+      {
+        title: "6. Kontrol TV dari dashboard (tanpa remote)",
+        navHint: "Rental PS → kartu unit → chip NEXBILL TV → Kontrol TV",
+        steps: [
+          "Chip hijau \"TV terhubung\" di kartu unit berarti TV online dan menerima perintah dari dashboard.",
+          "Tekan \"Kontrol TV\" pada chip itu → \"Buka layar game untuk staf\" 5, 10, 15, atau 30 menit — untuk tes konsol atau update game, tanpa sesi dan tanpa tagihan.",
+          "\"Kunci ke screensaver\" menutup layar staf lebih cepat; sesi pelanggan yang sedang berjalan tidak terpengaruh.",
+          "\"Muat ulang layar TV\" bila screensaver macet atau kosong. Perintah dijalankan TV dalam ±5 detik dan tercatat di Audit Log.",
+        ],
+        notes: [
+          "Butuh aplikasi NEXBILL TV versi 1.2.8 atau lebih baru. Versi lama: panel Kontrol TV menampilkan pesan untuk memperbarui aplikasi.",
+        ],
+      },
+      {
+        title: "7. Kalau ada masalah",
+        steps: [
+          "Chip \"TV offline\": periksa daya & WiFi TV, pastikan aplikasi NEXBILL TV terbuka. Selama offline, atur sesi dari panel kasir di TV (OK → PIN).",
+          "Gambar game tidak muncul (\"menunggu sinyal\"): pastikan PlayStation menyala, lalu pilih ulang \"Pilih input HDMI\" di menu staf.",
+          "TV kembali menampilkan kotak kode: layar itu dihapus/dilepas di dashboard — buat kode baru di Pengaturan → TV Screensaver dan ketik lagi.",
+          "Tombol \"Kontrol TV\" tidak ada: chip harus hijau (TV online). Kalau muncul pesan versi, perbarui aplikasi lewat nexbill.id/tvapk.",
+          "Masih bingung? Buka Customer Service di dashboard atau chat WhatsApp/Telegram NEXBILL — bot memandu langkah demi langkah 24 jam.",
         ],
       },
     ],

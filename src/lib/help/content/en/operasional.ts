@@ -490,7 +490,7 @@ export const OPERASIONAL: HelpCategory[] = [
       {
         title: "3. One-time setup after pairing",
         steps: [
-          "Hold the remote's OK button for 3 seconds to open the staff menu (enter the screen PIN if asked).",
+          "Open the staff menu: press the Menu button on the remote (or press OK → \"Staff menu (PIN)\"), then enter the screen PIN if asked. Before the TV is paired, the staff menu opens by holding OK for 3 seconds.",
           "Choose \"Choose HDMI input\", then pick the HDMI port the PlayStation is plugged into.",
           "Choose \"Display over other apps\" and allow NEXBILL TV — required so the Home/Input buttons can't be used to play without a session.",
           "Test: start a 1-minute session for this unit in the dashboard (PS Rental) — within ±5 seconds the game shows; end the session — the screen locks again.",
@@ -500,9 +500,9 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "4. Everyday use",
         steps: [
           "Start, pause, extend, move unit, and end from the dashboard apply on the TV within ±5 seconds. Pause locks the screen (\"PAUSED\") until the session resumes.",
-          "From the TV: press OK → enter the PIN → start, extend, or stop a session. It works even when the internet drops; the data is sent to the dashboard automatically once online.",
+          "While the TV is online, OK on the remote does not ask for a PIN — the TV just shows \"Sessions are run from the dashboard\". The cashier never needs to point the remote at the TV; everything runs from PS Rental.",
           "When time is up, the screen locks by itself and the game sound stops; the bill is still paid at the cashier.",
-          "Updating the app: press OK → cashier PIN → \"TV settings (staff menu)\" → \"Check for app update\"; if there is a new version, open Downloader and type nexbill.id/tvapk again — the pairing stays saved.",
+          "Updating the app: staff menu (Menu button → PIN) → \"Check for app update\"; if there is a new version, open Downloader and type nexbill.id/tvapk again — the pairing is kept.",
         ],
       },
       {
@@ -514,6 +514,29 @@ export const OPERASIONAL: HelpCategory[] = [
           "Only the TV is offline (dashboard online): the unit card in PS Rental shows \"TV offline\" and the dashboard warns you when starting a session. Check the TV's WiFi/power or start from the TV panel.",
           "Internet back: TV and dashboard data sync automatically. TV sessions that were rejected (e.g. the unit was already in another session) show in red on the NEXBILL TV Monitoring card — bill them manually, then mark them as handled.",
           "Power cut: the TV starts NEXBILL TV by itself; running sessions are restored and the TV clock can't be turned back to play for free.",
+        ],
+      },
+      {
+        title: "6. TV control from the dashboard (no remote)",
+        navHint: "PS Rental → unit card → NEXBILL TV chip → TV control",
+        steps: [
+          "A green \"TV connected\" chip on the unit card means the TV is online and accepts commands from the dashboard.",
+          "Press \"TV control\" on that chip → \"Open game screen for staff\" for 5, 10, 15, or 30 minutes — for console tests or game updates, with no session and no bill.",
+          "\"Lock to screensaver\" closes the staff screen early; a customer session that is running is not affected.",
+          "\"Reload TV screen\" when the screensaver is stuck or blank. The TV runs each command within ~5 seconds and it is recorded in the Audit Log.",
+        ],
+        notes: [
+          "Requires NEXBILL TV app version 1.2.8 or newer. On older versions the TV control panel shows a message to update the app.",
+        ],
+      },
+      {
+        title: "7. Troubleshooting",
+        steps: [
+          "\"TV offline\" chip: check the TV's power & WiFi and make sure the NEXBILL TV app is open. While offline, run sessions from the cashier panel on the TV (OK → PIN).",
+          "No game picture (\"waiting for signal\"): make sure the PlayStation is on, then choose \"Choose HDMI input\" again in the staff menu.",
+          "The TV shows the code box again: the screen was deleted/released in the dashboard — create a new code in Settings → TV Screensaver and enter it again.",
+          "No \"TV control\" button: the chip must be green (TV online). If a version message appears, update the app via nexbill.id/tvapk.",
+          "Still stuck? Open Customer Service in the dashboard or chat with NEXBILL on WhatsApp/Telegram — the bot guides you step by step, 24 hours.",
         ],
       },
     ],

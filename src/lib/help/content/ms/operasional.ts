@@ -490,7 +490,7 @@ export const OPERASIONAL: HelpCategory[] = [
       {
         title: "3. Tetapan sekali selepas pairing",
         steps: [
-          "Tekan dan tahan butang OK pada alat kawalan jauh selama 3 saat untuk membuka menu staf (masukkan PIN skrin jika diminta).",
+          "Buka menu staf: tekan butang Menu pada alat kawalan (atau tekan OK → \"Menu staf (PIN)\"), kemudian masukkan PIN skrin jika diminta. Sebelum TV dipasangkan, menu staf dibuka dengan menahan OK 3 saat.",
           "Pilih \"Pilih input HDMI\", kemudian pilih port HDMI tempat PlayStation dipasang.",
           "Pilih \"Paparan di atas aplikasi lain\" dan benarkan NEXBILL TV — wajib supaya butang Home/Input tidak boleh digunakan untuk bermain tanpa sesi.",
           "Uji: mulakan sesi 1 minit untuk unit ini di dashboard (Sewa PS) — dalam ±5 saat permainan dipaparkan; tamatkan sesi — skrin dikunci semula.",
@@ -500,9 +500,9 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "4. Penggunaan harian",
         steps: [
           "Mula, jeda, lanjut, pindah unit dan tamat daripada dashboard berkuat kuasa di TV dalam ±5 saat. Jeda mengunci skrin (\"DIJEDA\") sehingga sesi diteruskan.",
-          "Dari TV: tekan OK → masukkan PIN → mula, lanjut atau hentikan sesi. Tetap berfungsi ketika internet terputus; data dihantar ke dashboard secara automatik apabila dalam talian.",
+          "Ketika TV dalam talian, butang OK tidak meminta PIN — TV hanya memaparkan \"Sesi diurus dari papan pemuka\". Juruwang tidak perlu menghala alat kawalan ke TV; semuanya dari Sewa PS.",
           "Apabila masa tamat, skrin dikunci sendiri dan bunyi permainan berhenti; bil tetap dibayar di kaunter.",
-          "Kemas kini aplikasi: tekan OK → PIN juruwang → \"Tetapan TV (menu staf)\" → \"Semak kemas kini apl\"; jika ada versi baharu, buka Downloader dan taip nexbill.id/tvapk sekali lagi — pairing kekal tersimpan.",
+          "Kemas kini aplikasi: menu staf (butang Menu → PIN) → \"Semak kemas kini apl\"; jika ada versi baharu, buka Downloader dan taip nexbill.id/tvapk semula — pairing kekal tersimpan.",
         ],
       },
       {
@@ -514,6 +514,29 @@ export const OPERASIONAL: HelpCategory[] = [
           "Hanya TV luar talian (dashboard dalam talian): kad unit di Sewa PS memaparkan \"TV luar talian\" dan dashboard memberi amaran semasa memulakan sesi. Semak WiFi/kuasa TV atau mula dari panel di TV.",
           "Internet kembali: data TV dan dashboard disegerakkan secara automatik. Sesi dari TV yang ditolak (cth. unit sudah dalam sesi lain) dipaparkan merah di kad Pemantauan NEXBILL TV — caj secara manual lalu tandakan sudah diuruskan.",
           "Bekalan elektrik terputus: TV membuka NEXBILL TV sendiri; sesi yang berjalan dipulihkan dan jam TV tidak boleh diundurkan untuk bermain percuma.",
+        ],
+      },
+      {
+        title: "6. Kawalan TV dari papan pemuka (tanpa alat kawalan)",
+        navHint: "Sewa PS → kad unit → cip NEXBILL TV → Kawalan TV",
+        steps: [
+          "Cip hijau \"TV disambungkan\" pada kad unit bermaksud TV dalam talian dan menerima arahan dari papan pemuka.",
+          "Tekan \"Kawalan TV\" pada cip itu → \"Buka skrin permainan untuk staf\" 5, 10, 15 atau 30 minit — untuk ujian konsol atau kemas kini permainan, tanpa sesi dan tanpa bil.",
+          "\"Kunci ke penjimat skrin\" menutup skrin staf lebih awal; sesi pelanggan yang sedang berjalan tidak terjejas.",
+          "\"Muat semula skrin TV\" jika penjimat skrin tersekat atau kosong. TV menjalankan arahan dalam ±5 saat dan ia direkod dalam Log Audit.",
+        ],
+        notes: [
+          "Memerlukan aplikasi NEXBILL TV versi 1.2.8 atau lebih baharu. Versi lama: panel Kawalan TV memaparkan mesej untuk mengemas kini aplikasi.",
+        ],
+      },
+      {
+        title: "7. Jika ada masalah",
+        steps: [
+          "Cip \"TV luar talian\": semak kuasa & WiFi TV dan pastikan aplikasi NEXBILL TV terbuka. Semasa luar talian, urus sesi dari panel juruwang di TV (OK → PIN).",
+          "Gambar permainan tidak muncul (\"menunggu isyarat\"): pastikan PlayStation hidup, kemudian pilih semula \"Pilih input HDMI\" dalam menu staf.",
+          "TV kembali memaparkan kotak kod: skrin itu dipadam/dilepaskan di papan pemuka — buat kod baharu di Tetapan → TV Screensaver dan taip semula.",
+          "Tiada butang \"Kawalan TV\": cip mesti hijau (TV dalam talian). Jika muncul mesej versi, kemas kini aplikasi melalui nexbill.id/tvapk.",
+          "Masih buntu? Buka Customer Service di papan pemuka atau chat WhatsApp/Telegram NEXBILL — bot membimbing langkah demi langkah 24 jam.",
         ],
       },
     ],

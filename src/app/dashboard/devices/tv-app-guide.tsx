@@ -5,6 +5,7 @@ import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-devices-tvapp";
 import "@/lib/i18n/dict-devices-guide-levels";
 import "@/lib/i18n/dict-devices-tvmenu";
+import "@/lib/i18n/dict-devices-tvapp-daily";
 
 export type GuideLevel = "full" | "quick";
 
@@ -49,8 +50,8 @@ export function TvAppGuide({ level = "full" }: { level?: GuideLevel }) {
       {printable}
       <p className="text-neutral-500">
         {t(
-          "devices.guide.tvApp.updateNote",
-          "Memperbarui aplikasi: di menu staf pilih \"Cek pembaruan aplikasi\" (tahan OK ±3 detik, atau OK → PIN kasir → Pengaturan TV). Kalau ada versi baru, buka Downloader dan ketik nexbill.id/tvapk lagi — pairing dan pengaturan tetap tersimpan."
+          "devices.guide.tvApp.updateNote2",
+          "Memperbarui aplikasi: menu staf (tombol Menu di remote → PIN) → \"Cek pembaruan aplikasi\". Kalau ada versi baru, buka Downloader dan ketik nexbill.id/tvapk lagi — pairing dan pengaturan tetap tersimpan."
         )}
       </p>
       <p className="text-neutral-500">
@@ -70,8 +71,9 @@ export function TvAppGuide({ level = "full" }: { level?: GuideLevel }) {
             t("devices.guide.tvQuick.q1", "TV: Google Play → pasang Downloader (AFTVnews) → buka → ketik nexbill.id/tvapk → Install (izinkan Unknown sources untuk Downloader)."),
             t("devices.guide.tvQuick.q2", "Dashboard: Feature Management › TV Screensaver ON · unit tipe TV = Android TV · Pengaturan › TV Screensaver › tambah layar → kode 6 digit (30 menit)."),
             t("devices.guide.tvQuick.q3", "Buka NEXBILL TV → ketik kode."),
-            t("devices.guide.tvQuick.q4", "Tahan OK 3 detik → \"Pilih input HDMI\" konsol → \"Jadikan aplikasi utama TV\"."),
+            t("devices.guide.tvQuick.q4b", "Tombol Menu di remote → PIN → \"Pilih input HDMI\" konsol → \"Izin tampil di atas aplikasi lain\" → \"Jadikan aplikasi utama TV\"."),
             t("devices.guide.tvQuick.q5", "Tes sesi 5 menit di kasir: game + timer tampil, waktu habis → layar terkunci & suara berhenti."),
+            t("devices.guide.tvQuick.q6", "Sehari-hari: sesi dari Rental PS (TV ikut otomatis, tanpa remote/PIN). Buka layar untuk staf / kunci / muat ulang: kartu unit › Kontrol TV. Remote hanya saat internet putus."),
           ].map((text, i) => (
             <li key={i} className="flex gap-2.5 rounded-lg border border-neutral-800 bg-white/[0.015] p-2.5">
               <span className="shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500/20 text-[10px] font-bold text-cyan-300">{i + 1}</span>
@@ -123,7 +125,7 @@ export function TvAppGuide({ level = "full" }: { level?: GuideLevel }) {
     {
       title: t("devices.guide.tvFull.s4Title", "Pilih HDMI tempat PlayStation dicolok (sekali saja)"),
       items: [
-        t("devices.guide.tvFull.s4a", "Tahan OK ±3 detik di remote → menu staf terbuka (isi PIN bila diminta). Setelah TV dipasangkan, OK biasa membuka Panel kasir (isi PIN kasir) → \"Pengaturan TV (menu staf)\"."),
+        t("devices.guide.tvFull.s4a2", "Buka menu staf: tekan tombol Menu di remote, atau OK → \"Menu staf (PIN)\" → isi PIN. (Sebelum TV dipasangkan: tahan OK ±3 detik.)"),
         t("devices.guide.tvFull.s4b", "Pilih \"Pilih input HDMI\", lalu pilih HDMI tempat PlayStation dicolok (mis. HDMI 2)."),
         t("devices.guide.tvFull.s4c", "Coba di menu staf: \"Buka layar game (tanpa sesi)\" → 10 menit. Gambar PlayStation harus tampil dengan timer di pojok kanan atas."),
         t("devices.guide.tvFull.s4d", "Atur bahasa (opsional): di menu staf pilih \"Bahasa\", lalu pilih salah satu dari 6 bahasa. Pilihan tersimpan di TV ini; pilih \"Ikuti bahasa TV\" untuk memakai bahasa sistem TV."),
@@ -142,6 +144,15 @@ export function TvAppGuide({ level = "full" }: { level?: GuideLevel }) {
       items: [
         t("devices.guide.tvFull.s6a", "Di Rental PS, mulai sesi 5 menit untuk unit itu. TV harus menampilkan PlayStation dan timer."),
         t("devices.guide.tvFull.s6b", "Saat waktu habis, layar NEXBILL menutup game dan suara game berhenti. Selesai — ulangi Langkah 1–6 untuk TV berikutnya."),
+      ],
+    },
+    {
+      title: t("devices.guide.tvFull.s7Title", "Sehari-hari: semua dari dashboard, tanpa remote"),
+      items: [
+        t("devices.guide.tvFull.s7a", "Mulai, jeda, lanjut, tambah waktu, pindah unit, dan akhiri sesi dari Rental PS — TV mengikuti dalam ±5 detik, tanpa PIN."),
+        t("devices.guide.tvFull.s7b", "Tugas staf tanpa remote: kartu unit → chip NEXBILL TV (hijau) → Kontrol TV → Buka layar game untuk staf (5–30 menit, tanpa tagihan), Kunci ke screensaver, atau Muat ulang layar TV. Butuh aplikasi 1.2.8+."),
+        t("devices.guide.tvFull.s7c", "Tombol OK di remote saat TV online hanya menampilkan info \"Sesi dikelola dari dashboard\" — kasir tidak perlu PIN di TV."),
+        t("devices.guide.tvFull.s7d", "Internet putus: tekan OK → PIN → panel kasir di TV untuk mulai, tambah waktu, atau akhiri sesi. Data terkirim ke dashboard begitu online."),
       ],
     },
   ];
@@ -182,9 +193,9 @@ export function TvAppGuide({ level = "full" }: { level?: GuideLevel }) {
       <div className="rounded-lg border border-neutral-700 bg-white/[0.015] p-3 space-y-2">
         <div className="font-medium text-neutral-200">{t("devices.guide.tvMenu.title", "Fungsi menu di TV (panel kasir & menu staf)")}</div>
         <p className="text-neutral-400">
-          {t("devices.guide.tvMenu.open", "Setelah TV terhubung: tekan OK atau Menu di remote → isi PIN kasir → Panel kasir. Menu staf ada di Panel kasir › \"Pengaturan TV (menu staf)\".")}
+          {t("devices.guide.tvMenu.open2", "Saat TV online, sesi diatur dari dashboard (OK hanya menampilkan info). Panel kasir dipakai saat internet putus: OK → PIN. Menu staf: tombol Menu di remote → PIN.")}
         </p>
-        <div className="text-neutral-300 font-medium">{t("devices.guide.tvMenu.cashierTitle", "Panel kasir")}</div>
+        <div className="text-neutral-300 font-medium">{t("devices.guide.tvMenu.cashierTitle2", "Panel kasir (saat internet putus)")}</div>
         <ul className="list-disc pl-4 space-y-1">
           <li>{t("devices.guide.tvMenu.c1", "Mulai sesi — pilih paket, durasi, atau Bebas.")}</li>
           <li>{t("devices.guide.tvMenu.c2", "Tambah waktu — 15 menit sampai 2 jam untuk sesi berdurasi.")}</li>
@@ -220,6 +231,8 @@ export function TvAppGuide({ level = "full" }: { level?: GuideLevel }) {
           <li>{t("devices.guide.tvFull.t3", "TV kembali menampilkan kotak kode: layar itu dihapus atau dilepas di dashboard. Buat kode baru lalu ketik lagi.")}</li>
           <li>{t("devices.guide.tvFull.t4", "Downloader tidak bisa membuka nexbill.id/tvapk: pastikan TV tersambung internet dan alamat diketik tanpa spasi. Masih gagal? Kirim foto layar TV ke menu Chat/Bantuan.")}</li>
           <li>{t("devices.guide.tvFull.t5", "Kode ditolak \"TV ini masih terdaftar di outlet lain\": satu TV hanya boleh dikontrol satu outlet. Owner outlet lama harus menghapus layar TV itu di Pengaturan › TV Screensaver dulu (ikatan yang tidak aktif lebih dari 30 hari dilepas otomatis).")}</li>
+          <li>{t("devices.guide.tvFull.t6", "Tombol \"Kontrol TV\" tidak muncul di kartu unit: chip harus hijau (\"TV terhubung\"). Bila muncul pesan versi, perbarui aplikasi lewat nexbill.id/tvapk ke 1.2.8 atau lebih baru.")}</li>
+          <li>{t("devices.guide.tvFull.t7", "Chip \"TV offline\": periksa daya & WiFi TV dan pastikan aplikasi NEXBILL TV terbuka. Sementara itu atur sesi dari panel kasir di TV (OK → PIN).")}</li>
         </ul>
       </div>
 

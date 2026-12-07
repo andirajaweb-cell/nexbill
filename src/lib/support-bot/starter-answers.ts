@@ -444,14 +444,14 @@ export const STARTER_ANSWERS: StarterAnswer[] = [
     topic: "NEXBILL TV — instalasi",
     question: "Setelah pairing: pilih HDMI dan izin tampil di atas aplikasi",
     answer:
-      "Tekan OK atau Menu di remote → PIN kasir → \"Pengaturan TV (menu staf)\" → \"Pilih input HDMI\" → pilih HDMI tempat PlayStation dicolok. Lalu \"Izin tampil di atas aplikasi lain\" → izinkan NEXBILL TV (wajib, supaya tombol Home/Input tidak bisa dipakai main tanpa sesi). Uji dengan sesi 1 menit dari dashboard.",
+      "Buka menu staf: tekan Menu di remote (atau OK → \"Menu staf (PIN)\") → PIN → \"Pilih input HDMI\" → pilih HDMI tempat PlayStation dicolok. Lalu \"Izin tampil di atas aplikasi lain\" → izinkan NEXBILL TV (wajib, supaya tombol Home/Input tidak bisa dipakai main tanpa sesi). Uji dengan sesi 1 menit dari dashboard.",
   },
   {
     key: "tv-update",
     topic: "NEXBILL TV — instalasi",
     question: "Cara memperbarui aplikasi NEXBILL TV",
     answer:
-      "Tekan OK → PIN kasir → \"Pengaturan TV (menu staf)\" → \"Cek pembaruan aplikasi\". Bila ada versi baru, buka Downloader dan ketik nexbill.id/tvapk lagi lalu Install — pairing, PIN, dan pengaturan tetap tersimpan.",
+      "Buka menu staf: tekan Menu di remote (atau OK → \"Menu staf (PIN)\") → PIN → \"Cek pembaruan aplikasi\". Bila ada versi baru, buka Downloader dan ketik nexbill.id/tvapk lagi lalu Install — pairing, PIN, dan pengaturan tetap tersimpan.",
   },
   {
     key: "tv-satu-outlet",
@@ -502,7 +502,14 @@ export const STARTER_ANSWERS: StarterAnswer[] = [
     topic: "NEXBILL TV — pemakaian",
     question: "Membuka layar game tanpa sesi untuk tes",
     answer:
-      "Menu staf (OK → PIN kasir → \"Pengaturan TV (menu staf)\") → \"Buka layar game 10 menit (tes, tanpa tagihan)\" membuka layar game 10 menit tanpa tagihan, maksimal 3 kali per TV per hari, dan selalu tercatat di kartu Pengawasan NEXBILL TV & Audit Log. Main sungguhan harus lewat sesi supaya tertagih.",
+      "Paling mudah dari dashboard (TV online, aplikasi 1.2.8+): Rental PS → kartu unit → chip NEXBILL TV → Kontrol TV → \"Buka layar game untuk staf\" 5/10/15/30 menit; \"Kunci ke screensaver\" untuk menutupnya lagi. Tercatat di Audit Log. Dari TV (mis. saat offline): menu staf → \"Buka layar game 10 menit (tes, tanpa tagihan)\", maksimal 3 kali per TV per hari, tercatat di kartu Pengawasan NEXBILL TV. Main sungguhan harus lewat sesi supaya tertagih.",
+  },
+  {
+    key: "tv-tanpa-remote",
+    topic: "NEXBILL TV — pemakaian",
+    question: "Mengendalikan NEXBILL TV dari dashboard tanpa remote",
+    answer:
+      "Saat TV online, semua cukup dari dashboard: mulai, jeda, lanjut, tambah waktu, pindah unit, dan akhiri sesi di Rental PS — TV mengikuti dalam ±5 detik, tanpa PIN. Tugas staf ada di kartu unit → chip NEXBILL TV → Kontrol TV: buka layar game untuk staf (5–30 menit, tanpa tagihan), kunci ke screensaver, muat ulang layar TV (butuh aplikasi NEXBILL TV 1.2.8+). Di TV, tombol OK saat online hanya menampilkan info \"Sesi dikelola dari dashboard\". Remote & PIN dipakai saat internet putus (OK → PIN → panel kasir) dan untuk setelan TV (tombol Menu → menu staf).",
   },
   {
     key: "tv-tampilan",

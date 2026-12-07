@@ -490,7 +490,7 @@ export const OPERASIONAL: HelpCategory[] = [
       {
         title: "3. Isang beses na setup pagkatapos ng pairing",
         steps: [
-          "Pindutin nang matagal ang OK sa remote nang 3 segundo para buksan ang staff menu (ilagay ang screen PIN kung hingin).",
+          "Buksan ang staff menu: pindutin ang Menu sa remote (o pindutin ang OK → \"Menu ng staff (PIN)\"), saka ilagay ang screen PIN kung hingin. Bago ma-pair ang TV, binubuksan ang staff menu sa pagpindot nang matagal sa OK nang 3 segundo.",
           "Piliin ang \"Piliin ang HDMI input\", pagkatapos ang HDMI port kung saan nakasaksak ang PlayStation.",
           "Piliin ang \"Ipakita sa ibabaw ng ibang app\" at payagan ang NEXBILL TV — kailangan ito para hindi magamit ang Home/Input button sa paglalaro nang walang session.",
           "Subukan: magsimula ng 1-minutong session para sa unit na ito sa dashboard (PS Rental) — sa loob ng ±5 segundo lalabas ang game; tapusin ang session — muling magla-lock ang screen.",
@@ -500,9 +500,9 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "4. Araw-araw na paggamit",
         steps: [
           "Ang start, pause, extend, paglipat ng unit, at end mula sa dashboard ay umiiral sa TV sa loob ng ±5 segundo. Ang pause ay nagla-lock ng screen (\"NAKA-PAUSE\") hanggang ituloy ang session.",
-          "Mula sa TV: pindutin ang OK → ilagay ang PIN → mag-start, mag-extend, o mag-stop ng session. Gumagana kahit mawala ang internet; awtomatikong naipapadala ang data sa dashboard pagbalik online.",
+          "Habang online ang TV, hindi humihingi ng PIN ang OK sa remote — info lang na \"Sa dashboard pinapatakbo ang session\" ang lalabas. Hindi na kailangang itutok ng kahera ang remote sa TV; lahat ay mula sa PS Rental.",
           "Kapag naubos ang oras, kusang nagla-lock ang screen at humihinto ang tunog ng game; binabayaran pa rin ang bill sa cashier.",
-          "Pag-update ng app: pindutin ang OK → PIN ng cashier → \"Settings ng TV (staff menu)\" → \"Tingnan ang update ng app\"; kung may bagong bersyon, buksan ang Downloader at i-type muli ang nexbill.id/tvapk — nananatiling naka-save ang pairing.",
+          "Pag-update ng app: staff menu (Menu → PIN) → \"Tingnan ang update ng app\"; kung may bagong bersyon, buksan ang Downloader at i-type ulit ang nexbill.id/tvapk — nananatili ang pairing.",
         ],
       },
       {
@@ -514,6 +514,29 @@ export const OPERASIONAL: HelpCategory[] = [
           "TV lang ang offline (online ang dashboard): ipinapakita ng unit card sa PS Rental ang \"Offline ang TV\" at nagbababala ang dashboard kapag nagsisimula ng session. Tingnan ang WiFi/kuryente ng TV o magsimula sa panel ng TV.",
           "Bumalik ang internet: awtomatikong nagsi-sync ang data ng TV at dashboard. Ang mga session mula sa TV na tinanggihan (hal. may ibang session na ang unit) ay lalabas na pula sa NEXBILL TV Monitoring card — singilin nang manual at markahang naayos na.",
           "Brownout: kusang bubuksan ng TV ang NEXBILL TV; naibabalik ang tumatakbong session at hindi maibabalik ang orasan ng TV para makapaglaro nang libre.",
+        ],
+      },
+      {
+        title: "6. Kontrol ng TV mula sa dashboard (walang remote)",
+        navHint: "PS Rental → unit card → chip na NEXBILL TV → Kontrol ng TV",
+        steps: [
+          "Ang berdeng chip na \"Nakakonekta ang TV\" sa unit card ay nangangahulugang online ang TV at tumatanggap ng utos mula sa dashboard.",
+          "Pindutin ang \"Kontrol ng TV\" sa chip na iyon → \"Buksan ang game screen para sa staff\" nang 5, 10, 15, o 30 minuto — para sa test ng console o update ng laro, walang session at walang bill.",
+          "Isinasara ng \"I-lock sa screensaver\" ang staff screen nang mas maaga; hindi apektado ang tumatakbong session ng customer.",
+          "\"I-reload ang TV screen\" kapag na-stuck o blangko ang screensaver. Ginagawa ng TV ang utos sa loob ng ~5 segundo at naitatala ito sa Audit Log.",
+        ],
+        notes: [
+          "Kailangan ang NEXBILL TV app na bersyon 1.2.8 o mas bago. Sa lumang bersyon, may mensahe sa Kontrol ng TV na i-update ang app.",
+        ],
+      },
+      {
+        title: "7. Kapag may problema",
+        steps: [
+          "Chip na \"Offline ang TV\": tingnan ang kuryente at WiFi ng TV at siguraduhing bukas ang NEXBILL TV app. Habang offline, patakbuhin ang session mula sa cashier panel sa TV (OK → PIN).",
+          "Walang larawan ng laro (\"naghihintay ng signal\"): siguraduhing naka-on ang PlayStation, saka piliin ulit ang \"Choose HDMI input\" sa staff menu.",
+          "Bumalik sa kahon ng code ang TV: binura/tinanggal ang screen sa dashboard — gumawa ng bagong code sa Settings → TV Screensaver at i-type ulit.",
+          "Walang button na \"Kontrol ng TV\": dapat berde ang chip (online ang TV). Kung may mensahe tungkol sa bersyon, i-update ang app sa nexbill.id/tvapk.",
+          "Nalilito pa rin? Buksan ang Customer Service sa dashboard o mag-chat sa WhatsApp/Telegram ng NEXBILL — gagabayan ka ng bot hakbang-hakbang, 24 oras.",
         ],
       },
     ],

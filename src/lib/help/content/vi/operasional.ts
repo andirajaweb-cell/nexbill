@@ -490,7 +490,7 @@ export const OPERASIONAL: HelpCategory[] = [
       {
         title: "3. Thiết lập một lần sau khi ghép nối",
         steps: [
-          "Giữ nút OK trên điều khiển 3 giây để mở menu nhân viên (nhập PIN màn hình nếu được hỏi).",
+          "Mở menu nhân viên: nhấn nút Menu trên remote (hoặc nhấn OK → \"Menu nhân viên (PIN)\"), rồi nhập PIN màn hình nếu được hỏi. Trước khi ghép nối TV, mở menu nhân viên bằng cách giữ OK 3 giây.",
           "Chọn \"Chọn cổng HDMI\", rồi chọn cổng HDMI cắm PlayStation.",
           "Chọn \"Hiển thị trên ứng dụng khác\" và cho phép NEXBILL TV — bắt buộc để không thể dùng nút Home/Input chơi khi không có phiên.",
           "Thử: bắt đầu phiên 1 phút cho máy này trên dashboard (Thuê PS) — trong ±5 giây game hiện ra; kết thúc phiên — màn hình khóa lại.",
@@ -500,9 +500,9 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "4. Sử dụng hằng ngày",
         steps: [
           "Bắt đầu, tạm dừng, gia hạn, chuyển máy và kết thúc từ dashboard có hiệu lực trên TV trong ±5 giây. Tạm dừng sẽ khóa màn hình (\"TẠM DỪNG\") cho đến khi phiên tiếp tục.",
-          "Từ TV: nhấn OK → nhập PIN → bắt đầu, gia hạn hoặc dừng phiên. Vẫn dùng được khi mất internet; dữ liệu tự gửi lên dashboard khi có mạng trở lại.",
+          "Khi TV trực tuyến, nút OK trên remote không hỏi PIN — TV chỉ hiện \"Phiên được điều khiển từ bảng điều khiển\". Thu ngân không cần chĩa remote vào TV; mọi thứ làm ở Thuê PS.",
           "Khi hết giờ, màn hình tự khóa và âm thanh game dừng; hóa đơn vẫn thanh toán tại quầy.",
-          "Cập nhật ứng dụng: bấm OK → PIN thu ngân → \"Cài đặt TV (menu nhân viên)\" → \"Kiểm tra cập nhật ứng dụng\"; nếu có bản mới, mở Downloader và gõ lại nexbill.id/tvapk — ghép nối vẫn được giữ.",
+          "Cập nhật ứng dụng: menu nhân viên (nút Menu → PIN) → \"Kiểm tra cập nhật ứng dụng\"; nếu có bản mới, mở Downloader và gõ lại nexbill.id/tvapk — ghép nối vẫn được giữ.",
         ],
       },
       {
@@ -514,6 +514,29 @@ export const OPERASIONAL: HelpCategory[] = [
           "Chỉ TV mất mạng (dashboard vẫn online): thẻ máy trong Thuê PS hiện \"TV mất kết nối\" và dashboard cảnh báo khi bắt đầu phiên. Kiểm tra WiFi/nguồn TV hoặc bắt đầu từ bảng trên TV.",
           "Internet trở lại: dữ liệu TV và dashboard tự đồng bộ. Các phiên từ TV bị từ chối (vd. máy đã có phiên khác) hiện màu đỏ trên thẻ Giám sát NEXBILL TV — tính tiền thủ công rồi đánh dấu đã xử lý.",
           "Mất điện: TV tự mở NEXBILL TV; phiên đang chạy được khôi phục và không thể chỉnh lùi đồng hồ TV để chơi miễn phí.",
+        ],
+      },
+      {
+        title: "6. Điều khiển TV từ bảng điều khiển (không cần remote)",
+        navHint: "Thuê PS → thẻ unit → chip NEXBILL TV → Điều khiển TV",
+        steps: [
+          "Chip xanh \"TV đã kết nối\" trên thẻ unit nghĩa là TV đang trực tuyến và nhận lệnh từ bảng điều khiển.",
+          "Nhấn \"Điều khiển TV\" trên chip đó → \"Mở màn hình game cho nhân viên\" 5, 10, 15 hoặc 30 phút — để thử máy hoặc cập nhật game, không có phiên và không tính tiền.",
+          "\"Khóa về màn hình chờ\" đóng màn hình nhân viên sớm; phiên của khách đang chạy không bị ảnh hưởng.",
+          "\"Tải lại màn hình TV\" khi màn hình chờ bị đứng hoặc trống. TV thực hiện lệnh trong khoảng 5 giây và được ghi vào Nhật ký kiểm tra.",
+        ],
+        notes: [
+          "Cần ứng dụng NEXBILL TV phiên bản 1.2.8 trở lên. Bản cũ: bảng Điều khiển TV hiện thông báo yêu cầu cập nhật ứng dụng.",
+        ],
+      },
+      {
+        title: "7. Khi gặp sự cố",
+        steps: [
+          "Chip \"TV mất kết nối\": kiểm tra nguồn và WiFi của TV, đảm bảo ứng dụng NEXBILL TV đang mở. Trong lúc ngoại tuyến, điều khiển phiên bằng bảng thu ngân trên TV (OK → PIN).",
+          "Không có hình game (\"đang chờ tín hiệu\"): đảm bảo PlayStation đang bật, rồi chọn lại \"Chọn đầu vào HDMI\" trong menu nhân viên.",
+          "TV hiện lại ô nhập mã: màn hình đó đã bị xóa/gỡ trên bảng điều khiển — tạo mã mới ở Cài đặt → TV Screensaver và nhập lại.",
+          "Không có nút \"Điều khiển TV\": chip phải màu xanh (TV trực tuyến). Nếu hiện thông báo phiên bản, cập nhật ứng dụng qua nexbill.id/tvapk.",
+          "Vẫn chưa được? Mở Customer Service trong bảng điều khiển hoặc chat WhatsApp/Telegram của NEXBILL — bot hướng dẫn từng bước 24 giờ.",
         ],
       },
     ],
