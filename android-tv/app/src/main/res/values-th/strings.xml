@@ -167,4 +167,8 @@
     <string name="close_button">ปิดแอป</string>
     <string name="closing_toast">ปิด NEXBILL TV แล้ว เปิดอีกครั้งได้จากรายการแอป — จะเปิดเองใน 30 นาที</string>
     <string name="back_to_screensaver">กลับไปที่สกรีนเซฟเวอร์</string>
+    <string name="online_dashboard_title">จัดการเซสชันจากแดชบอร์ด</string>
+    <string name="online_dashboard_body">ทีวีนี้เชื่อมต่อกับแดชบอร์ด NEXBILL แคชเชียร์เริ่ม ต่อเวลา พัก และจบเซสชันได้จากเมนูเช่า PS บนมือถือ/คอมพิวเตอร์ หน้าจอนี้จะทำตามอัตโนมัติ การเปิดหน้าจอเกมให้พนักงานก็สั่งได้จากการ์ดยูนิต (ควบคุมทีวี)\n\nใช้รีโมทและ PIN เฉพาะตอนอินเทอร์เน็ตล่ม</string>
+    <string name="online_dashboard_close">ปิด</string>
+    <string name="online_dashboard_staff">เมนูพนักงาน (PIN)</string>
 </resources>

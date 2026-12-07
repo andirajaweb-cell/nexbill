@@ -260,8 +260,15 @@ public class MainActivity extends Activity {
 
     /** ---------------- Tampilan ---------------- */
 
+    /** Nomor permintaan "Muat ulang layar TV" dari dashboard yang sudah dijalankan. */
+    private int webReloadDone = StateRepo.webReloadSeq();
+
     private void render() {
         long now = SystemClock.elapsedRealtime();
+        if (webReloadDone != StateRepo.webReloadSeq()) {
+            webReloadDone = StateRepo.webReloadSeq();
+            web.loadUrl(tvPageUrl());
+        }
         if (StateRepo.showGame(this, now)) showGame(now);
         else showLock();
     }
@@ -510,7 +517,8 @@ public class MainActivity extends Activity {
         boolean paired = !StateRepo.token(this).isEmpty();
         if (k == KeyEvent.KEYCODE_MENU) {
             if (e.getAction() == KeyEvent.ACTION_UP) {
-                if (paired) openCashierPanel();
+                // Online: sesi dari dashboard, tombol Menu langsung ke menu staf (setelan TV). Offline: panel kasir.
+                if (paired && !dashboardInControl()) openCashierPanel();
                 else openStaffMenu();
             }
             return true;
@@ -530,7 +538,9 @@ public class MainActivity extends Activity {
             if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) okConsumed = false;
             if (e.getAction() == KeyEvent.ACTION_UP && !okConsumed && !menuOpen) {
                 okConsumed = true;
-                openCashierPanel();
+                // 1.2.8: saat terhubung, kasir tidak perlu remote/PIN — sesi diatur dari dashboard.
+                if (dashboardInControl()) showDashboardInfo();
+                else openCashierPanel();
             }
             return true;
         }
@@ -540,6 +550,29 @@ public class MainActivity extends Activity {
             return true;
         }
         return super.dispatchKeyEvent(e);
+    }
+
+    /**
+     * TV terhubung ke dashboard (status server segar & layar aktif): sesi, tambah waktu, jeda, akhiri, dan
+     * "buka layar untuk staf" dikerjakan dari kartu unit Rental PS — remote & PIN hanya untuk saat offline.
+     */
+    private boolean dashboardInControl() {
+        TvState s = StateRepo.state();
+        return s != null && s.enabled && StateRepo.stateFresh(SystemClock.elapsedRealtime());
+    }
+
+    private void showDashboardInfo() {
+        menuOpen = true;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.online_dashboard_title)
+                .setMessage(R.string.online_dashboard_body)
+                .setPositiveButton(R.string.online_dashboard_close, (d, w) -> menuOpen = false)
+                .setNeutralButton(R.string.online_dashboard_staff, (d, w) -> {
+                    menuOpen = false;
+                    openStaffMenu();
+                })
+                .setOnCancelListener(d -> menuOpen = false)
+                .show();
     }
 
     private void openStaffMenu() {

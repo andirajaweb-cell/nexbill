@@ -19,6 +19,7 @@ import { decidePairing, deviceMatches, isDeviceId } from "@/lib/tv/device-bindin
 import { hasAnyStaffPin, matchStaffPin } from "@/lib/tv/staff-pins";
 import { pokeTvOutlet } from "@/lib/tv/push";
 import { consoleLine } from "@/lib/tv/console-line";
+import { commandForTv, commandOf, withCommand, withoutAckedCommand, type TvCommand, type TvCommandKind } from "@/lib/tv/remote-command";
 
 /**
  * Lapisan basis data TV Screensaver. Semua yang menyentuh `db` ada di sini; perhitungan murninya
@@ -488,6 +489,8 @@ export interface TvStateResponse {
     timeWarningMinutes: number | null;
   };
   bookingUrl: string | null;
+  /** Perintah dashboard yang belum dijalankan TV (lib/tv/remote-command.ts); null bila tidak ada. */
+  command: { id: string; kind: TvCommandKind; minutes: number | null } | null;
   /**
    * Sesi terakhir unit ini sudah habis waktunya dan tagihannya belum dibayar → layar menampilkan
    * "WAKTU HABIS, silakan ke kasir" (tanpa nominal — lihat batas data di atas getTvState).
@@ -513,7 +516,7 @@ export interface TvStateResponse {
  * sandi WiFi di layar yang terlihat dari jalan adalah keputusan yang harus diambil merchant secara
  * sadar, bukan efek samping menyalakan screensaver.
  */
-export async function getTvState(token: string, opts: { appVersion?: string | null; deviceId?: string | null } = {}): Promise<TvStateResponse> {
+export async function getTvState(token: string, opts: { appVersion?: string | null; deviceId?: string | null; ackCommandId?: string | null } = {}): Promise<TvStateResponse> {
   const [screen] = await db.select().from(tvScreens).where(eq(tvScreens.token, token)).limit(1);
   if (!screen) throw new Error("UNKNOWN_SCREEN");
   // Token layar ini dipakai TV lain (disalin) → ditolak seperti layar yang sudah dilepas.
@@ -530,7 +533,11 @@ export async function getTvState(token: string, opts: { appVersion?: string | nu
   // Aplikasi NEXBILL TV dikenali dari User-Agent-nya → dicatat sekali per versi (lib/tv/app-marker.ts).
   // TV 1.2.1 yang diperbarui ke 1.2.2 terikat ke layarnya di polling pertama.
   const withApp = withAppVersion(screen.tvInfo, opts.appVersion ?? null) ?? screen.tvInfo;
-  const tvInfo = withDeviceId(withApp, requestDevice ?? deviceIdOf(withApp)) ?? (withApp !== screen.tvInfo ? withApp : null);
+  const withDev = withDeviceId(withApp, requestDevice ?? deviceIdOf(withApp)) ?? withApp;
+  // Perintah dashboard yang sudah dijalankan TV (?ack=<id>) atau kedaluwarsa dihapus (lib/tv/remote-command.ts).
+  const withoutCmd = withoutAckedCommand(withDev, opts.ackCommandId ?? null, now.getTime()) ?? withDev;
+  const tvInfo = withoutCmd !== screen.tvInfo ? withoutCmd : null;
+  const pendingCommand = commandOf(withoutCmd, now.getTime());
   await db
     .update(tvScreens)
     .set(tvInfo ? { lastSeenAt: now.toISOString(), tvInfo } : { lastSeenAt: now.toISOString() })
@@ -640,7 +647,37 @@ export async function getTvState(token: string, opts: { appVersion?: string | nu
     hasUnitQr: !!unit?.customerQrToken,
     sessionId: session?.id ?? null,
     serverTime: now.toISOString(),
+    command: commandForTv(pendingCommand),
   };
+}
+
+/**
+ * Kirim perintah dari dashboard ke aplikasi NEXBILL TV unit ini (buka layar game untuk staf,
+ * kunci ke screensaver, muat ulang). Diambil TV di polling berikutnya (±5 detik).
+ */
+export async function sendTvCommand(
+  outletId: string,
+  screenId: string,
+  input: { kind: TvCommandKind; minutes: number | null },
+  byName: string | null
+): Promise<TvCommand> {
+  const [screen] = await db
+    .select({ id: tvScreens.id, tvInfo: tvScreens.tvInfo, pairedAt: tvScreens.pairedAt, isActive: tvScreens.isActive })
+    .from(tvScreens)
+    .where(and(eq(tvScreens.id, screenId), eq(tvScreens.outletId, outletId)))
+    .limit(1);
+  if (!screen) throw new Error("Layar TV tidak ditemukan.");
+  if (!screen.pairedAt || !screen.isActive) throw new Error("Layar TV belum dipasangkan atau dinonaktifkan.");
+  if (!appVersionOf(screen.tvInfo)) throw new Error("Perintah ini hanya untuk TV yang memakai aplikasi NEXBILL TV.");
+  const cmd: TvCommand = {
+    id: crypto.randomUUID(),
+    kind: input.kind,
+    minutes: input.kind === "staffUnlock" ? input.minutes : null,
+    issuedAt: new Date().toISOString(),
+    byName,
+  };
+  await db.update(tvScreens).set({ tvInfo: withCommand(screen.tvInfo, cmd) }).where(eq(tvScreens.id, screen.id));
+  return cmd;
 }
 
 /**
@@ -686,6 +723,7 @@ export async function listTvConnection(outletId: string) {
     .filter((r) => r.isActive && r.rentalUnitId)
     .map((r) => ({
       unitId: r.rentalUnitId as string,
+      screenId: r.id,
       screenName: r.name,
       isPaired: !!r.pairedAt,
       lastSeenAt: r.lastSeenAt,

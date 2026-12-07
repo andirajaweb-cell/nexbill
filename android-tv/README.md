@@ -15,6 +15,13 @@ Aplikasi kecil yang dipasang langsung di Android TV / Google TV. Ini cara kontro
 
 Kalau merek TV tidak mengizinkan HDMI tampil di dalam aplikasi, aplikasi beralih ke mode **Pindah input TV**. TV dipindah ke input HDMI-nya, timer tampil sebagai overlay, dan layar NEXBILL dibawa kembali saat waktu habis. Mode ini butuh izin *Tampil di atas aplikasi lain*.
 
+## Dikendalikan dari dashboard, remote hanya saat offline (1.2.8)
+
+- Saat TV terhubung (status server segar), tombol OK **tidak** membuka PIN/panel kasir. TV menampilkan info "Sesi dikelola dari dashboard" dengan pilihan Menu staf (PIN) untuk setelan TV. Sesi (mulai, tambah waktu, jeda, akhiri) diatur dari Rental PS; TV mengikuti otomatis.
+- Perintah dari dashboard (kartu unit › Kontrol TV): buka layar game untuk staf 5/10/15/30 menit, kunci ke screensaver, muat ulang layar. Dikirim lewat `/api/tv/state` (`command`), dijalankan sekali, dikonfirmasi dengan `?ack=<id>` (server: `lib/tv/remote-command.ts`, tanpa migrasi).
+- Saat internet putus: OK/Menu → panel kasir dengan PIN seperti sebelumnya.
+- Layar PIN lebih ringkas: 6 kotak PIN dan 3 kolom tombol memakai lebar yang sama (sejajar presisi) dan diskalakan sesuai layar TV.
+
 ## Sesi dari TV & internet putus (versi 1.2.0)
 
 - **Tampilan utama = screensaver.** Online: halaman `/tv` dari server. Internet putus (halaman tidak bisa dimuat): screensaver bawaan aplikasi — nama outlet, unit, jam, status (Tersedia / Waktu habis), dan jumlah transaksi yang menunggu dikirim.

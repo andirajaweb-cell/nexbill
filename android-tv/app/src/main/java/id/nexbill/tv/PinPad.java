@@ -10,13 +10,13 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * Layar PIN staf "di dalam aplikasi" (pilihan kedua selain pop-up): kotak besar di tengah layar dengan
- * 6 titik, papan angka 3×4 yang bisa dipilih tombol arah remote, serta tombol Batal. Tombol angka di
+ * Layar PIN staf "di dalam aplikasi" (pilihan kedua selain pop-up): kotak ringkas di tengah layar dengan
+ * 6 kotak PIN, papan angka 3×4 selebar kotak PIN (sejajar presisi) yang bisa dipilih tombol arah remote,
+ * serta tombol Batal. 1.2.8: saat TV terhubung, PIN tidak diminta untuk sesi — sesi dari dashboard. Tombol angka di
  * remote langsung mengisi PIN; Back = batal. Dipasang di atas semua lapisan MainActivity.
  */
 final class PinPad {
@@ -36,6 +36,18 @@ final class PinPad {
     private final StringBuilder pin = new StringBuilder();
     private boolean busy;
 
+    /**
+     * Ukuran dasar (dp). 1.2.8: kotak PIN & papan angka memakai LEBAR YANG SAMA (GRID_W) dan dibagi rata
+     * dengan bobot, jadi 6 kotak PIN selalu sejajar tepat dengan 3 kolom tombol — dulu kotak PIN (6×62 dp)
+     * lebih lebar dari papan angka (3×102 dp) sehingga di sebagian TV kotak PIN dan kolom kanan terpotong.
+     * Ukurannya juga lebih ringkas; fitToScreen() lalu menskalakan seluruh kotak sesuai layar TV.
+     */
+    private static final int GRID_W = 264;
+    private static final int KEY_H = 46;
+    private static final int KEY_GAP = 8;
+    private static final int DOT_H = 44;
+    private static final int DOT_GAP = 6;
+
     PinPad(Context ctx, FrameLayout root) {
         overlay = new FrameLayout(ctx);
         overlay.setBackgroundColor(0xE6020617);
@@ -45,70 +57,80 @@ final class PinPad {
         card = new LinearLayout(ctx);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(ctx, 36), dp(ctx, 28), dp(ctx, 36), dp(ctx, 24));
+        card.setPadding(dp(ctx, 24), dp(ctx, 20), dp(ctx, 24), dp(ctx, 18));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(0xF00B1220);
-        bg.setCornerRadius(dp(ctx, 28));
+        bg.setCornerRadius(dp(ctx, 24));
         bg.setStroke(dp(ctx, 1), 0x3322D3EE);
         card.setBackground(bg);
 
-        TextView brand = text(ctx, 13, 0xFF67E8F9, true);
+        // Semua isi memakai lebar yang sama → kotak PIN, tombol, dan tombol Batal sejajar presisi.
+        LinearLayout body = new LinearLayout(ctx);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.addView(body, new LinearLayout.LayoutParams(dp(ctx, GRID_W), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView brand = text(ctx, 11, 0xFF67E8F9, true);
         brand.setText("NEXBILL TV");
         brand.setLetterSpacing(0.35f);
-        card.addView(brand);
-        TextView title = text(ctx, 30, Color.WHITE, true);
+        body.addView(brand, fullWidth());
+        TextView title = text(ctx, 22, Color.WHITE, true);
         title.setText(R.string.pin_title);
-        title.setMaxWidth(dp(ctx, 440));
-        card.addView(title);
-        subtitle = text(ctx, 16, 0xFF94A3B8, false);
-        subtitle.setMaxWidth(dp(ctx, 440));
-        card.addView(subtitle);
+        title.setPadding(0, dp(ctx, 4), 0, 0);
+        body.addView(title, fullWidth());
+        subtitle = text(ctx, 14, 0xFF94A3B8, false);
+        subtitle.setPadding(0, dp(ctx, 2), 0, 0);
+        body.addView(subtitle, fullWidth());
 
         LinearLayout row = new LinearLayout(ctx);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
-        row.setPadding(0, dp(ctx, 18), 0, dp(ctx, 6));
         for (int i = 0; i < dots.length; i++) {
-            TextView d = text(ctx, 30, Color.WHITE, true);
+            TextView d = text(ctx, 24, Color.WHITE, true);
             d.setGravity(Gravity.CENTER);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(ctx, 52), dp(ctx, 64));
-            lp.setMargins(dp(ctx, 5), 0, dp(ctx, 5), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(ctx, DOT_H), 1f);
+            if (i > 0) lp.leftMargin = dp(ctx, DOT_GAP);
             row.addView(d, lp);
             dots[i] = d;
         }
-        card.addView(row);
-        error = text(ctx, 16, 0xFFFDA4AF, false);
-        error.setMinHeight(dp(ctx, 26));
-        // Lebar dibatasi: pesan galat panjang dibungkus ke baris baru, bukan melebarkan kotak PIN.
-        error.setMaxWidth(dp(ctx, 400));
-        card.addView(error);
+        LinearLayout.LayoutParams rowLp = fullWidth();
+        rowLp.topMargin = dp(ctx, 14);
+        body.addView(row, rowLp);
 
-        GridLayout grid = new GridLayout(ctx);
-        grid.setColumnCount(3);
+        error = text(ctx, 13, 0xFFFDA4AF, false);
+        error.setMinHeight(dp(ctx, 22));
+        error.setPadding(0, dp(ctx, 4), 0, dp(ctx, 2));
+        body.addView(error, fullWidth());
+
         String[] keys = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK" };
         Button first = null;
-        for (String k : keys) {
-            Button b = key(ctx, k);
-            b.setOnClickListener(v -> press(k));
-            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
-            lp.width = dp(ctx, 92);
-            lp.height = dp(ctx, 58);
-            lp.setMargins(dp(ctx, 5), dp(ctx, 5), dp(ctx, 5), dp(ctx, 5));
-            grid.addView(b, lp);
-            if (first == null) first = b;
+        for (int r = 0; r < 4; r++) {
+            LinearLayout keyRow = new LinearLayout(ctx);
+            keyRow.setOrientation(LinearLayout.HORIZONTAL);
+            for (int c = 0; c < 3; c++) {
+                final String k = keys[r * 3 + c];
+                Button b = key(ctx, k);
+                if (k.equals("⌫") || k.equals("OK")) b.setTextSize(18);
+                b.setOnClickListener(v -> press(k));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(ctx, KEY_H), 1f);
+                if (c > 0) lp.leftMargin = dp(ctx, KEY_GAP);
+                keyRow.addView(b, lp);
+                if (first == null) first = b;
+            }
+            LinearLayout.LayoutParams krLp = fullWidth();
+            if (r > 0) krLp.topMargin = dp(ctx, KEY_GAP);
+            body.addView(keyRow, krLp);
         }
         firstKey = first;
-        card.addView(grid);
 
         Button cancel = key(ctx, ctx.getString(R.string.pin_cancel_back));
-        cancel.setTextSize(16);
+        cancel.setTextSize(14);
+        cancel.setPadding(dp(ctx, 12), 0, dp(ctx, 12), 0);
         cancel.setOnClickListener(v -> {
             if (listener != null) listener.onCancel();
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(ctx, 52));
-        clp.topMargin = dp(ctx, 10);
-        cancel.setPadding(dp(ctx, 24), 0, dp(ctx, 24), 0);
-        card.addView(cancel, clp);
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(ctx, KEY_H));
+        clp.topMargin = dp(ctx, 12);
+        body.addView(cancel, clp);
 
         overlay.addView(card, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         root.addView(overlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -117,6 +139,10 @@ final class PinPad {
             if (r - l != or - ol || b - t != ob - ot) v.post(this::fitToScreen);
         });
         render();
+    }
+
+    private static LinearLayout.LayoutParams fullWidth() {
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
     }
 
     /**
@@ -138,7 +164,8 @@ final class PinPad {
         int w = card.getMeasuredWidth();
         int h = card.getMeasuredHeight();
         if (w <= 0 || h <= 0) return;
-        float s = Math.min(1f, Math.min(w0 * 0.92f / w, h0 * 0.92f / h));
+        // Diperkecil agar muat (maks. 88% tinggi layar), atau sedikit diperbesar di TV ber-dp besar supaya tetap terbaca.
+        float s = Math.min(1.2f, Math.min(w0 * 0.9f / w, h0 * 0.88f / h));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.CENTER);
         card.setLayoutParams(lp);
         card.setPivotX(w / 2f);
@@ -235,7 +262,7 @@ final class PinPad {
         for (int i = 0; i < dots.length; i++) {
             dots[i].setText(i < pin.length() ? "•" : "");
             GradientDrawable d = new GradientDrawable();
-            d.setCornerRadius(dp(dots[i].getContext(), 14));
+            d.setCornerRadius(dp(dots[i].getContext(), 10));
             d.setColor(0x66000000);
             d.setStroke(dp(dots[i].getContext(), i == pin.length() ? 2 : 1), i == pin.length() ? 0xFF22D3EE : 0x33FFFFFF);
             dots[i].setBackground(d);
@@ -255,15 +282,20 @@ final class PinPad {
         Button b = new Button(ctx);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(22);
+        b.setTextSize(20);
+        b.setPadding(0, 0, 0, 0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
         b.setTextColor(Color.WHITE);
         b.setFocusable(true);
         GradientDrawable normal = new GradientDrawable();
-        normal.setCornerRadius(dp(ctx, 16));
+        normal.setCornerRadius(dp(ctx, 12));
         normal.setColor(0x14FFFFFF);
         normal.setStroke(dp(ctx, 1), 0x22FFFFFF);
         GradientDrawable focused = new GradientDrawable();
-        focused.setCornerRadius(dp(ctx, 16));
+        focused.setCornerRadius(dp(ctx, 12));
         focused.setColor(0x4022D3EE);
         focused.setStroke(dp(ctx, 2), 0xFF22D3EE);
         StateListDrawable sl = new StateListDrawable();

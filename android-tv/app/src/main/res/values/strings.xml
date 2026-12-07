@@ -168,4 +168,8 @@
     <string name="close_button">Tutup aplikasi</string>
     <string name="closing_toast">NEXBILL TV ditutup. Buka lagi dari daftar aplikasi — terbuka sendiri dalam 30 menit.</string>
     <string name="back_to_screensaver">Kembali ke screensaver</string>
+    <string name="online_dashboard_title">Sesi dikelola dari dashboard</string>
+    <string name="online_dashboard_body">TV ini terhubung ke dashboard NEXBILL. Kasir cukup mulai, tambah waktu, jeda, dan akhiri sesi dari Rental PS di HP/komputer — layar ini mengikuti otomatis. Buka layar game untuk staf juga bisa dari kartu unit (Kontrol TV).\n\nRemote dan PIN hanya dipakai saat internet putus.</string>
+    <string name="online_dashboard_close">Tutup</string>
+    <string name="online_dashboard_staff">Menu staf (PIN)</string>
 </resources>

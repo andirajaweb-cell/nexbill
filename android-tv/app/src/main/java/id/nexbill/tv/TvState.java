@@ -30,9 +30,14 @@ final class TvState {
     /** Jam server saat balasan dibuat (epoch ms, 0 bila tidak ada). */
     final long serverTimeMs;
     final long receivedAt;
+    /** Perintah dari dashboard (1.2.8): staffUnlock | lock | refresh; null bila tidak ada. */
+    final String commandId;
+    final String commandKind;
+    final int commandMinutes;
 
     private TvState(boolean enabled, String disabledReason, String status, Integer remainingSeconds, Integer elapsedSeconds, boolean timeUp,
-                    Integer warnMinutes, boolean requiresPin, String unitName, String sessionId, String outletName, String outletAddress, long serverTimeMs, long receivedAt) {
+                    Integer warnMinutes, boolean requiresPin, String unitName, String sessionId, String outletName, String outletAddress, long serverTimeMs, long receivedAt,
+                    String commandId, String commandKind, int commandMinutes) {
         this.enabled = enabled;
         this.disabledReason = disabledReason;
         this.status = status;
@@ -47,6 +52,9 @@ final class TvState {
         this.outletAddress = outletAddress;
         this.serverTimeMs = serverTimeMs;
         this.receivedAt = receivedAt;
+        this.commandId = commandId;
+        this.commandKind = commandKind;
+        this.commandMinutes = commandMinutes;
     }
 
     static TvState parse(String json, long receivedAt) throws Exception {
@@ -67,8 +75,12 @@ final class TvState {
         String outletName = o.isNull("outletName") ? "" : o.optString("outletName", "");
         String outletAddress = o.isNull("outletAddress") ? "" : o.optString("outletAddress", "");
         long serverTime = LocalStore.parseIso(o.optString("serverTime", ""));
+        JSONObject cmd = o.optJSONObject("command");
+        String cmdId = cmd != null && !cmd.isNull("id") ? cmd.optString("id", null) : null;
+        String cmdKind = cmd != null && !cmd.isNull("kind") ? cmd.optString("kind", null) : null;
+        int cmdMinutes = cmd != null ? cmd.optInt("minutes", 0) : 0;
         return new TvState(o.optBoolean("enabled", false), reason, status, remaining, elapsed, o.optBoolean("timeUp", false),
-                warn, requiresPin, unitName, sessionId, outletName, outletAddress, serverTime, receivedAt);
+                warn, requiresPin, unitName, sessionId, outletName, outletAddress, serverTime, receivedAt, cmdId, cmdKind, cmdMinutes);
     }
 
     boolean inSession() {

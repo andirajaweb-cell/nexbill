@@ -167,4 +167,8 @@
     <string name="close_button">Isara ang app</string>
     <string name="closing_toast">Naisara ang NEXBILL TV. Buksan muli mula sa listahan ng app — kusang bubukas sa loob ng 30 minuto.</string>
     <string name="back_to_screensaver">Bumalik sa screensaver</string>
+    <string name="online_dashboard_title">Sa dashboard pinapatakbo ang session</string>
+    <string name="online_dashboard_body">Nakakonekta ang TV na ito sa NEXBILL dashboard. Sa PS Rental sa phone o computer nagsisimula, nagdadagdag ng oras, nagpa-pause, at nagtatapos ng session ang kahera — kusang sumusunod ang screen na ito. Sa unit card (Kontrol ng TV) din binubuksan ang game screen para sa staff.\n\nKailangan lang ang remote at PIN kapag walang internet.</string>
+    <string name="online_dashboard_close">Isara</string>
+    <string name="online_dashboard_staff">Menu ng staff (PIN)</string>
 </resources>

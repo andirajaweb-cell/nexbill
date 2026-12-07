@@ -143,7 +143,10 @@ public class PollService extends Service {
                 try {
                     long requestedRt = SystemClock.elapsedRealtime();
                     long t0 = System.currentTimeMillis();
-                    Http.Result r = Http.request("GET", Config.STATE_URL, token, null);
+                    // ?ack=<id>: perintah dashboard yang sudah dijalankan → server menghapusnya.
+                    String ack = StateRepo.lastCommandId(PollService.this);
+                    String url = ack.isEmpty() ? Config.STATE_URL : Config.STATE_URL + "?ack=" + android.net.Uri.encode(ack);
+                    Http.Result r = Http.request("GET", url, token, null);
                     long t1 = System.currentTimeMillis();
                     if (r.code == 401) {
                         // Layar dilepas dari dashboard. Halaman /tv juga akan kembali ke layar pairing.
@@ -160,6 +163,7 @@ public class PollService extends Service {
                         int acked = 0;
                         if (LocalStore.queue(PollService.this).length() > 0 || LocalStore.events(PollService.this).length() > 0) acked = SyncEngine.syncQueue(PollService.this);
                         StateRepo.setState(st, requestedRt);
+                        runDashboardCommand(PollService.this, st);
                         // Riwayat sesi di TV (termasuk sesi yang dimulai dari dashboard).
                         // Dibaca ulang hanya saat sesi server berganti atau tiap 60 detik (riwayat bisa ratusan baris).
                         long nowRt = SystemClock.elapsedRealtime();
@@ -179,6 +183,35 @@ public class PollService extends Service {
             worker.postDelayed(this, delay);
         }
     };
+
+    /**
+     * Perintah dari dashboard (kartu unit Rental PS, 1.2.8) — kasir tidak perlu remote saat online.
+     * Dijalankan SEKALI per id (id disimpan, lalu dikirim sebagai ?ack= sehingga server menghapusnya).
+     *  - staffUnlock: layar game dibuka N menit tanpa sesi (tes konsol/update game; dicatat di dashboard).
+     *  - lock: mode staf diakhiri, layar kembali ke screensaver (sesi berjalan tidak terpengaruh).
+     *  - refresh: halaman /tv dimuat ulang.
+     */
+    static void runDashboardCommand(Context c, TvState st) {
+        if (st == null || st.commandId == null || st.commandKind == null) return;
+        if (st.commandId.equals(StateRepo.lastCommandId(c))) return;
+        StateRepo.setLastCommandId(c, st.commandId);
+        long now = SystemClock.elapsedRealtime();
+        switch (st.commandKind) {
+            case "staffUnlock": {
+                int minutes = Math.max(1, Math.min(60, st.commandMinutes));
+                StateRepo.setStaffUntil(now + minutes * 60_000L);
+                break;
+            }
+            case "lock":
+                StateRepo.setStaffUntil(0L);
+                break;
+            case "refresh":
+                StateRepo.requestWebReload();
+                break;
+            default:
+                break;
+        }
+    }
 
     /**
      * Setiap 0,5 detik:

@@ -167,4 +167,8 @@
     <string name="close_button">Tutup aplikasi</string>
     <string name="closing_toast">NEXBILL TV ditutup. Buka semula dari senarai aplikasi — dibuka sendiri dalam 30 minit.</string>
     <string name="back_to_screensaver">Kembali ke penyelamat skrin</string>
+    <string name="online_dashboard_title">Sesi diurus dari papan pemuka</string>
+    <string name="online_dashboard_body">TV ini disambungkan ke papan pemuka NEXBILL. Juruwang cukup mula, lanjut masa, jeda dan tamatkan sesi dari Sewa PS di telefon/komputer — skrin ini mengikut secara automatik. Buka skrin permainan untuk staf juga boleh dari kad unit (Kawalan TV).\n\nAlat kawalan jauh dan PIN hanya digunakan ketika internet terputus.</string>
+    <string name="online_dashboard_close">Tutup</string>
+    <string name="online_dashboard_staff">Menu staf (PIN)</string>
 </resources>

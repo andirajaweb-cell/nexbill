@@ -167,4 +167,8 @@
     <string name="close_button">Close app</string>
     <string name="closing_toast">NEXBILL TV closed. Open it again from the app list — it reopens by itself in 30 minutes.</string>
     <string name="back_to_screensaver">Back to screensaver</string>
+    <string name="online_dashboard_title">Sessions are run from the dashboard</string>
+    <string name="online_dashboard_body">This TV is connected to the NEXBILL dashboard. Cashiers start, extend, pause, and end sessions from PS Rental on a phone or computer — this screen follows automatically. Opening the game screen for staff is also on the unit card (TV control).\n\nThe remote and PIN are only needed when the internet is down.</string>
+    <string name="online_dashboard_close">Close</string>
+    <string name="online_dashboard_staff">Staff menu (PIN)</string>
 </resources>

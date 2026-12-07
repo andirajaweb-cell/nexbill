@@ -167,4 +167,8 @@
     <string name="close_button">Đóng ứng dụng</string>
     <string name="closing_toast">Đã đóng NEXBILL TV. Mở lại từ danh sách ứng dụng — tự mở lại sau 30 phút.</string>
     <string name="back_to_screensaver">Quay lại màn hình chờ</string>
+    <string name="online_dashboard_title">Phiên được điều khiển từ bảng điều khiển</string>
+    <string name="online_dashboard_body">TV này đã kết nối với bảng điều khiển NEXBILL. Thu ngân bắt đầu, gia hạn, tạm dừng và kết thúc phiên từ mục Thuê PS trên điện thoại/máy tính — màn hình này tự làm theo. Mở màn hình game cho nhân viên cũng có trên thẻ unit (Điều khiển TV).\n\nChỉ cần remote và PIN khi mất internet.</string>
+    <string name="online_dashboard_close">Đóng</string>
+    <string name="online_dashboard_staff">Menu nhân viên (PIN)</string>
 </resources>

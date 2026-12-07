@@ -474,7 +474,7 @@ export const STARTER_ANSWERS: StarterAnswer[] = [
     topic: "NEXBILL TV — pemakaian",
     question: "Memulai sesi langsung dari TV (panel kasir)",
     answer:
-      "Tekan OK di remote → masukkan PIN → pilih Mulai sesi (paket/durasi/bebas), Tambah waktu, atau Akhiri sesi. Tagihannya masuk ke Order Terbuka di dashboard. Butuh PIN layar atau PIN per staf yang sudah diatur di Pengaturan → TV Screensaver. Tetap bisa saat internet putus.",
+      "Saat TV terhubung internet, sesi cukup diatur dari Rental PS di dashboard — TV mengikuti otomatis, tanpa remote dan tanpa PIN. Buka layar game untuk staf, kunci ke screensaver, atau muat ulang layar juga dari kartu unit › Kontrol TV (aplikasi NEXBILL TV 1.2.8+). Panel kasir di TV dipakai saat internet putus: tekan OK di remote → masukkan PIN → Mulai sesi, Tambah waktu, atau Akhiri sesi. Tagihannya masuk ke Order Terbuka dan tersinkron begitu online. Butuh PIN layar atau PIN per staf di Pengaturan → TV Screensaver.",
   },
   {
     key: "tv-pin-staf",

@@ -26,6 +26,7 @@ final class StateRepo {
     /** PIN per staf yang pernah benar di TV ini: [{salt, hash, staffId, staffName}] — untuk dipakai saat offline. */
     private static final String K_PINS = "pins_v2";
     private static final String K_GUARD = "screen_guard";
+    private static final String K_LAST_COMMAND = "last_dashboard_command";
     private static final String K_PIN_INAPP = "pin_in_app";
 
     private static volatile TvState state;
@@ -308,6 +309,27 @@ final class StateRepo {
 
     static boolean guardPaused(long nowRealtime) {
         return nowRealtime < guardPausedUntil;
+    }
+
+    /** Id perintah dashboard terakhir yang sudah dijalankan (dikirim sebagai ?ack= di polling). */
+    static String lastCommandId(Context c) {
+        return prefs(c).getString(K_LAST_COMMAND, "");
+    }
+
+    static void setLastCommandId(Context c, String id) {
+        prefs(c).edit().putString(K_LAST_COMMAND, id == null ? "" : id).apply();
+    }
+
+    /** Naik setiap dashboard meminta "Muat ulang layar TV"; MainActivity memuat ulang halaman /tv. */
+    private static volatile int webReloadSeq;
+
+    static int webReloadSeq() {
+        return webReloadSeq;
+    }
+
+    static void requestWebReload() {
+        webReloadSeq++;
+        notifyListeners();
     }
 
     static long staffLeftMs(long nowRealtime) {

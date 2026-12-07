@@ -10,8 +10,8 @@ android {
         applicationId 'id.nexbill.tv'
         minSdk 24
         targetSdk 35
-        versionCode 10
-        versionName '1.2.7'
+        versionCode 11
+        versionName '1.2.8'
     }
 
     // Kunci upload TIDAK pernah di-commit. Dua cara mengisinya (lihat README.md):
