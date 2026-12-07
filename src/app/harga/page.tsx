@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SITE_URL } from "@/lib/site-config";
+import { Fragment } from "react";
 import { DEFAULT_PRICING } from "@/lib/subscription/pricing";
+import { PLAN_MATRIX_UI, resolvePlanMatrix, type MatrixCell } from "@/lib/subscription/plan-matrix";
 import { AdsCards, AdsChecklist, AdsCtaBand, AdsLanding, AdsSection, CtaLink, waCta } from "@/components/landing/AdsLanding";
 
 // Halaman tujuan sitelink "Harga" (Google Ads, 2026-12-06). Angka dari DEFAULT_PRICING — sama
@@ -15,6 +17,17 @@ export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/harga` },
   openGraph: { title: "Harga NEXBILL — billing rental PS", description: `Mulai ${rp(P.starterPerUnit)}/unit/bulan. Coba gratis 30 hari.`, url: `${SITE_URL}/harga` },
 };
+
+// "Bandingkan paket" lengkap — sumber yang sama dengan tabel di beranda (lib/subscription/plan-matrix.ts),
+// selalu tampil supaya calon merchant tidak melewatkan fitur apa pun.
+const MATRIX = resolvePlanMatrix("id", { minUnits: P.starterMinUnits, multiDiscountPct: P.multiOutletDiscountPct });
+const MUI = PLAN_MATRIX_UI.id;
+
+function MatrixMark({ c }: { c: MatrixCell }) {
+  if (c.kind === "yes") return <span className="font-bold text-emerald-400" aria-label={MUI.yes} title={MUI.yes}>✓</span>;
+  if (c.kind === "no") return <span className="text-neutral-600" aria-label={MUI.no} title={MUI.no}>—</span>;
+  return <span className="text-xs leading-snug text-neutral-300">{c.text}</span>;
+}
 
 const EXAMPLES = [5, 10, 20, 40].map((units) => {
   const starter = P.starterPerUnit * Math.max(units, P.starterMinUnits);
@@ -96,6 +109,43 @@ export default function HargaPage() {
             <CtaLink cta={{ label: "Mulai dengan Pro", href: "/daftar" }} className="mt-6 w-full" />
           </div>
         </div>
+      </AdsSection>
+
+      <AdsSection id="bandingkan-paket" kicker="Bandingkan paket" title="Semua fitur, per paket" sub={MUI.sub}>
+        <div className="overflow-hidden rounded-2xl border border-white/10">
+          <table className="w-full table-fixed text-left text-sm sm:text-[15px]">
+            <thead className="bg-white/[0.04]">
+              <tr>
+                <th scope="col" className="w-[58%] px-3 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-400 sm:w-auto sm:px-4">{MUI.feature}</th>
+                <th scope="col" className="px-2 py-3 text-center font-bold text-white">
+                  Starter
+                  <span className="block text-[11px] font-normal text-neutral-400">{rp(P.starterPerUnit)}/unit</span>
+                </th>
+                <th scope="col" className="bg-cyan-400/[0.05] px-2 py-3 text-center font-bold text-white">
+                  Pro
+                  <span className="block text-[11px] font-normal text-neutral-400">{rp(P.proFlat)}/outlet</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {MATRIX.map((g) => (
+                <Fragment key={g.key}>
+                  <tr>
+                    <th scope="colgroup" colSpan={3} className="bg-violet-500/10 px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-cyan-300 sm:px-4">{g.label}</th>
+                  </tr>
+                  {g.rows.map((r) => (
+                    <tr key={r.key} className="border-t border-white/5">
+                      <th scope="row" className="px-3 py-2.5 font-normal leading-snug text-neutral-300 [overflow-wrap:anywhere] sm:px-4">{r.label}</th>
+                      <td className="px-2 py-2.5 text-center"><MatrixMark c={r.starter} /></td>
+                      <td className="bg-cyan-400/[0.05] px-2 py-2.5 text-center"><MatrixMark c={r.pro} /></td>
+                    </tr>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-sm text-neutral-500">{MUI.trial}</p>
       </AdsSection>
 
       <AdsSection kicker="Contoh hitungan" title="Berapa biaya untuk outlet Anda?" sub={`Starter dihitung per unit; Pro flat. Mulai sekitar ${breakEvenUnits} unit, Pro lebih hemat.`}>

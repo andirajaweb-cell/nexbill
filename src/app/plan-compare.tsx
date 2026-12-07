@@ -1,14 +1,16 @@
-"use client";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { PLAN_MATRIX_UI, resolvePlanMatrix, type MatrixCell, type MatrixLang } from "@/lib/subscription/plan-matrix";
 
 /**
  * "Bandingkan paket" di #harga nexbill.id — checklist fitur Starter vs Pro. Isinya dari
  * lib/subscription/plan-matrix.ts (centang dihitung dari aturan paket), harga dari /api/public/pricing.
- * Tertutup secara bawaan supaya halaman tetap ringkas; tabel tetap ada di HTML untuk mesin pencari.
+ * 2026-12-07: SELALU TAMPIL (tanpa tombol buka/tutup) supaya calon merchant tidak melewatkan fitur apa
+ * pun. Di HP tabel muat selebar layar (kolom fitur membungkus teks), tidak perlu digeser ke samping.
  */
+/** "Rp6.000/unit/bulan" boleh pindah baris setelah "/" (kolom paket sempit di HP), tidak di tengah kata. */
+const breakable = (price: string) => price.replace(/\//g, "/\u200B");
+
 export function PlanCompare({ lang, minUnits, multiDiscountPct, starterPrice, proPrice }: { lang: MatrixLang; minUnits: number; multiDiscountPct: number; starterPrice: string; proPrice: string }) {
-  const [open, setOpen] = useState(false);
   const ui = PLAN_MATRIX_UI[lang] ?? PLAN_MATRIX_UI.id;
   const groups = resolvePlanMatrix(lang, { minUnits, multiDiscountPct });
 
@@ -22,11 +24,8 @@ export function PlanCompare({ lang, minUnits, multiDiscountPct, starterPrice, pr
     );
 
   return (
-    <div className="plan-compare">
-      <button type="button" className="plan-compare-toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {open ? ui.hide : ui.show} <span aria-hidden="true">{open ? "▲" : "▼"}</span>
-      </button>
-      <div className="plan-compare-body" hidden={!open}>
+    <div className="plan-compare" id="bandingkan-paket">
+      <div className="plan-compare-body">
         <h3 className="plan-compare-title">{ui.title}</h3>
         <p className="plan-compare-sub">{ui.sub}</p>
         <div className="plan-compare-scroll">
@@ -36,11 +35,11 @@ export function PlanCompare({ lang, minUnits, multiDiscountPct, starterPrice, pr
                 <th scope="col">{ui.feature}</th>
                 <th scope="col">
                   Starter
-                  <span className="pc-price">{starterPrice}</span>
+                  <span className="pc-price">{breakable(starterPrice)}</span>
                 </th>
                 <th scope="col" className="pc-pro">
                   Pro
-                  <span className="pc-price">{proPrice}</span>
+                  <span className="pc-price">{breakable(proPrice)}</span>
                 </th>
               </tr>
             </thead>
