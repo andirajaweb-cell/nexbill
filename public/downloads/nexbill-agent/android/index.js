@@ -54,7 +54,7 @@ const { execFile, execFileSync, spawn } = require('child_process');
 const http = require('http');
 const os = require('os');
 
-const AGENT_VERSION = '1.7.0';
+const AGENT_VERSION = '1.7.1';
 
 // .exe Windows: dulu dibangun dengan `pkg` (process.pkg), sejak v1.4 sebagai Node Single Executable
 // Application (node:sea). Keduanya diperlakukan sama: folder kerja = folder .exe, autostart & update aktif.
@@ -1163,9 +1163,9 @@ async function authorizedTvSocket(config, ip, platform, open, handshake) {
 
 // ---- Samsung -------------------------------------------------------------------------
 
-async function samsungInfo(ip) {
+async function samsungInfo(ip, timeoutMs) {
   try {
-    return parseSamsungInfo(await httpGetText(`http://${ip}:8001/api/v2/`, SMART_TV_TIMEOUT_MS));
+    return parseSamsungInfo(await httpGetText(`http://${ip}:8001/api/v2/`, timeoutMs || SMART_TV_TIMEOUT_MS));
   } catch (err) {
     return null;
   }
@@ -1233,15 +1233,47 @@ async function samsungEnsureOn(config, ip, info, mac) {
   return after;
 }
 
+/** Menunggu TV Samsung benar-benar standby (REST melaporkan standby, atau berhenti menjawab). */
+async function waitSamsungOff(ip) {
+  const until = Date.now() + SMART_TV_WAKE_WAIT_MS;
+  while (Date.now() < until) {
+    await sleep(1500);
+    const info = await samsungInfo(ip);
+    if (!info || info.power === 'off') return true;
+  }
+  return false;
+}
+
 async function samsungCommand(config, ip, action, p) {
-  const info = await samsungInfo(ip);
+  let info = await samsungInfo(ip);
+  // v1.7.1: REST kadang telat menjawab (>4 dtk) padahal TV menyala — coba sekali lagi sebelum menyerah.
+  if (!info && action !== 'getState') {
+    await sleep(1000);
+    info = await samsungInfo(ip, 8000);
+  }
   const entry = rememberSmartTv(config, ip, 'samsung', { mac: (info && info.mac) || p.mac });
   if (action === 'getState') return { state: info ? info.power || 'on' : 'unknown' };
   if (action === 'turnOff') {
-    // KEY_POWER itu tombol bolak-balik: TV yang sudah standby atau tak terjangkau tidak disentuh.
-    if (!info || info.power === 'off') return {};
+    // KEY_POWER itu tombol bolak-balik: TV yang sudah standby tidak disentuh (bisa malah menyala).
+    if (info && info.power === 'off') return { state: 'off' };
+    if (!info) {
+      // v1.7.1: dulu dianggap berhasil diam-diam — TV yang menyala tapi REST-nya (port 8001) tidak
+      // menjawab tertinggal menyala setelah sesi selesai. TV standby selalu masih menjawab REST, jadi
+      // REST diam + kanal remote (8002) tersambung = TV menyala: kirim KEY_POWER lewat kanal remote.
+      try {
+        await samsungKey(config, ip, null, 'KEY_POWER');
+      } catch (err) {
+        throw new Error(`TV Samsung ${ip} tidak menjawab (${(err && err.message) || err}). Kalau TV masih menyala: pastikan TV satu WiFi dengan agent dan izin "NEXBILL" sudah diberikan (abaikan bila TV memang sudah mati).`);
+      }
+      if (!(await waitSamsungOff(ip))) throw new Error(`TV Samsung ${ip} belum masuk standby setelah tombol power dikirim. Matikan dengan remote.`);
+      return { state: 'off' };
+    }
     await samsungKey(config, ip, info, 'KEY_POWER');
-    return {};
+    // v1.7.1: pastikan TV benar-benar standby — sebagian model mengabaikan KEY_POWER sesekali.
+    if (!(await waitSamsungOff(ip))) {
+      throw new Error(`TV Samsung ${ip} belum masuk standby setelah tombol power dikirim. Matikan dengan remote, dan pastikan izin "NEXBILL" masih aktif di TV.`);
+    }
+    return { state: 'off' };
   }
   if (action === 'getTvInfo') {
     if (!info) throw new Error(`TV Samsung ${ip} tidak menjawab. Pastikan TV menyala dan satu WiFi dengan PC agent.`);
@@ -1268,8 +1300,10 @@ async function samsungCommand(config, ip, action, p) {
         })
       );
       const res = await ws.waitFor((x) => x && x.event === 'ed.apps.launch', SMART_TV_TIMEOUT_MS).catch(() => null);
-      if (res && res.data !== undefined && res.data !== 200 && res.data !== '200') {
-        throw new Error('TV Samsung ini tidak bisa membuka halaman screensaver dari jaringan. NEXBILL akan menidurkan TV saja.');
+      // v1.7.1: tanpa konfirmasi dari TV, screensaver dianggap GAGAL (dulu dianggap berhasil, sehingga TV
+      // tertinggal menyala di HDMI konsol). NEXBILL lalu menidurkan TV sebagai gantinya.
+      if (!res || (res.data !== 200 && res.data !== '200')) {
+        throw new Error('TV Samsung ini tidak mengonfirmasi pembukaan screensaver. NEXBILL akan menidurkan TV saja.');
       }
     } finally {
       closeTvSocket(ws);
