@@ -360,7 +360,7 @@ export const OPERASIONAL: HelpCategory[] = [
         ],
         notes: [
           "Tài khoản Tuya Cloud miễn phí (Trial) chỉ điều khiển được khoảng 8 thiết bị và phải gia hạn khoảng mỗi tháng một lần tại iot.tuya.com (Service API → IoT Core → Extend Trial). Có nhiều ổ cắm hơn thế? Tạo tài khoản Tuya Cloud thứ hai (email khác), liên kết một phần ổ cắm vào tài khoản đó, rồi thêm làm tài khoản mới trong Cài đặt. Nếu quên gia hạn một tài khoản, mọi ổ cắm trong tài khoản đó sẽ ngừng phản hồi — hãy ghi ngày gia hạn của từng tài khoản vào lịch.",
-          "Trong thời gian dùng thử gói đăng ký, chưa thể thêm ổ cắm thông minh và điều khiển Android TV giới hạn 1 máy.",
+          "Trong thời gian dùng thử gói đăng ký, chưa thể thêm ổ cắm thông minh, nhưng có thể thử điều khiển trên tất cả TV của chi nhánh.",
         ],
       },
       {

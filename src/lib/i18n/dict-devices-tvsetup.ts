@@ -114,4 +114,20 @@ registerDict({
     fil: "Tapusin sa Ikonekta ang TV",
     vi: "Hoàn tất ở trang Kết nối TV",
   },
+  "devices.tvSetup.namePlaceholder": {
+    id: "Nama, mis. TV Reguler 5",
+    en: "Name, e.g. TV Regular 5",
+    ms: "Nama, cth. TV Biasa 5",
+    th: "ชื่อ เช่น ทีวี ห้องปกติ 5",
+    fil: "Pangalan, hal. TV Regular 5",
+    vi: "Tên, vd. TV Thường 5",
+  },
+  "devices.tvSetup.nameLabel": {
+    id: "Nama perangkat",
+    en: "Device name",
+    ms: "Nama peranti",
+    th: "ชื่ออุปกรณ์",
+    fil: "Pangalan ng device",
+    vi: "Tên thiết bị",
+  },
 });

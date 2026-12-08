@@ -147,7 +147,7 @@ export const SISTEM: HelpCategory[] = [
       "AI: miễn phí trong thời gian dùng thử, đã bao gồm trong Pro và Quyền truy cập miễn phí vĩnh viễn; với Starter, kích hoạt dưới dạng Tiện ích AI với phí hằng tháng.",
     ],
     notes: [
-      "Trong thời gian dùng thử mở toàn bộ tính năng Pro, nhưng chưa thể thêm ổ cắm thông minh và điều khiển Android TV giới hạn 1 máy.",
+      "Trong thời gian dùng thử mở toàn bộ tính năng Pro, nhưng chưa thể thêm ổ cắm thông minh. Có thể thử điều khiển trên tất cả TV của chi nhánh.",
       "Gói Starter khóa Kế toán, Chi phí, Thu nhập khác, Tài sản, PPOB, Cho thuê tại nhà, phát hiện gian lận ca và tạo chi nhánh mới (có nhãn PRO trên menu) — dữ liệu vẫn được giữ và mở ngay khi nâng cấp. Số máy PS hoạt động giới hạn theo hạn mức.",
       "Hóa đơn quá hạn chuyển sang Thời gian ân hạn 7 ngày; sau đó quyền truy cập bị tạm ngưng trừ trang Gói đăng ký. Mỗi ngày trong thời gian ân hạn đều có nhắc nhở.",
       "Các cửa hàng trong cùng nhóm hóa đơn (nhiều chi nhánh) được tính trong một hóa đơn; cơ sở Pro thứ 2 trở đi được giảm giá chi nhánh.",

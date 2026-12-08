@@ -147,7 +147,7 @@ export const SISTEM: HelpCategory[] = [
       "AI: free during the trial, included in Pro and Free Forever Access; on Starter it is activated as the AI Add-on for a monthly fee.",
     ],
     notes: [
-      "During the trial every Pro feature is open, but smart plugs can't be added yet and Android TV control is limited to 1 unit.",
+      "During the trial every Pro feature is open, but smart plugs can't be added yet. TV control can be tried on every TV in the outlet.",
       "Starter locks Accounting, Expenses, Other Income, Assets, PPOB, Home Rental, shift anti-fraud detection, and creating new branches (marked PRO in the menu) — the data is kept and opens instantly after upgrading. Active PS units are capped at the quota.",
       "Overdue bills enter a 7-day Grace Period; after that access is suspended except for the Subscription page. A reminder shows every day during the grace period.",
       "Outlets in one billing group (multi-branch) are billed on one invoice; the 2nd and later Pro outlets get a branch discount.",

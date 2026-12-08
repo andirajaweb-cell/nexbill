@@ -32,7 +32,7 @@ import { formatTanggalWib, inRenewalReminderWindow, renewalDates, renewalReminde
 import { renewalReminderEmail, sendEmail } from "@/lib/notifications/email";
 import { resolveBillingCurrencyForOutlet, convertIdrToCurrency } from "@/lib/market-risk/currency";
 import { getRates } from "@/lib/shipping/biteship";
-import { TRIAL_DAYS, SMART_PLUG_PROTOCOLS, ANDROID_TV_PROTOCOLS, TRIAL_REMINDER_DAYS, RENEWAL_GRACE_DAYS, RENEWAL_INVOICE_LEAD_DAYS } from "./config";
+import { TRIAL_DAYS, SMART_PLUG_PROTOCOLS, TRIAL_REMINDER_DAYS, RENEWAL_GRACE_DAYS, RENEWAL_INVOICE_LEAD_DAYS } from "./config";
 import { accrueReferralCommission } from "@/lib/referral/service";
 import {
   computePlanCharge,
@@ -678,8 +678,8 @@ export async function assertUnitQuotaAvailable(outletId: string, role?: string, 
  * Enforces the trial's device rules — call this BEFORE inserting a new row
  * in POST /api/devices. Paid subscribers (active/grace) have no restriction.
  * During trial: smart-plug-family protocols are blocked outright (must
- * purchase via checkout first); Android-TV-family protocols are capped at 1
- * device outlet-wide. Any locked status (trial expired / suspended /
+ * purchase via checkout first); TV protocols (Android/Google TV, Samsung, LG) are
+ * NOT capped, so a trial outlet can try control on every TV. Any locked status (trial expired / suspended /
  * cancelled / mid-checkout) blocks adding devices entirely.
  *
  * Only Superuser bypasses this — NEXBILL's own internal/testing account, never blocked by any
@@ -703,19 +703,9 @@ export async function assertDeviceAllowed(outletId: string, protocol: DeviceProt
   if (SMART_PLUG_PROTOCOLS.includes(protocol)) {
     throw new Error("Smart plug belum bisa dipakai saat masa percobaan. Beli smart plug lewat halaman Langganan untuk membuka protokol ini.");
   }
-  if (ANDROID_TV_PROTOCOLS.includes(protocol)) {
-    // devices.protocol's Drizzle column type is narrower than DeviceProtocol (the DB enum list
-    // predates android_tv_adb/android_tv_relay being added — see the comment on that column in
-    // schema.ts; there's no real SQL CHECK constraint, so this is a type-level-only mismatch).
-    const existingRows = await db
-      .select({ id: devices.id })
-      .from(devices)
-      .where(and(eq(devices.outletId, outletId), inArray(devices.protocol, ANDROID_TV_PROTOCOLS as any)));
-    const n = existingRows.filter((r) => r.id !== excludeDeviceId).length;
-    if (n >= 1) {
-      throw new Error("Masa percobaan hanya bisa memakai 1 unit TV Android. Berlangganan untuk menambah unit lagi.");
-    }
-  }
+  // TV (Android/Google TV, Samsung, LG) TIDAK dibatasi jumlahnya saat trial (keputusan bisnis 2026-12-08):
+  // merchant harus bisa mencoba kontrol semua TV di outletnya sebelum berlangganan. Sebelumnya
+  // dibatasi 1 perangkat, sehingga merchant menautkan satu perangkat TV ke banyak unit.
 }
 
 /**

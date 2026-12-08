@@ -360,7 +360,7 @@ export const OPERASIONAL: HelpCategory[] = [
         ],
         notes: [
           "Akun Tuya Cloud gratis (Trial) hanya bisa mengontrol sekitar 8 perangkat dan harus diperpanjang sekitar sebulan sekali di iot.tuya.com (Service API → IoT Core → Extend Trial). Punya smart plug lebih dari itu? Buat akun Tuya Cloud kedua (email lain), tautkan sebagian smart plug ke akun itu, lalu tambahkan sebagai akun baru di Pengaturan. Kalau satu akun lupa diperpanjang, semua smart plug di akun itu berhenti merespons — catat tanggal perpanjangan tiap akun di kalender.",
-          "Selama masa percobaan langganan, smart plug belum bisa ditambahkan dan kontrol Android TV dibatasi 1 unit.",
+          "Selama masa percobaan langganan, smart plug belum bisa ditambahkan, tetapi kontrol TV bisa dicoba di semua TV outlet.",
         ],
       },
       {

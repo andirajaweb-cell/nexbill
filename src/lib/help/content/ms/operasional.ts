@@ -360,7 +360,7 @@ export const OPERASIONAL: HelpCategory[] = [
         ],
         notes: [
           "Akaun Tuya Cloud percuma (Trial) hanya boleh mengawal kira-kira 8 peranti dan perlu dilanjutkan kira-kira sebulan sekali di iot.tuya.com (Service API → IoT Core → Extend Trial). Ada palam pintar lebih daripada itu? Buat akaun Tuya Cloud kedua (e-mel lain), pautkan sebahagian palam pintar ke akaun itu, kemudian tambahkan sebagai akaun baharu di Tetapan. Jika satu akaun terlupa dilanjutkan, semua palam pintar dalam akaun itu berhenti bertindak balas — catat tarikh lanjutan setiap akaun dalam kalendar.",
-          "Semasa tempoh percubaan langganan, smart plug belum boleh ditambah dan kawalan Android TV dihadkan kepada 1 unit.",
+          "Semasa tempoh percubaan langganan, smart plug belum boleh ditambah, tetapi kawalan TV boleh dicuba pada semua TV outlet.",
         ],
       },
       {

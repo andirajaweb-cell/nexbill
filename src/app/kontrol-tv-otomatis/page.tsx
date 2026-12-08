@@ -5,7 +5,7 @@ import { AdsCards, AdsCtaBand, AdsLanding, AdsSection, AdsSteps, waCta } from "@
 // Halaman tujuan sitelink "TV Mati-Nyala Otomatis" (Google Ads, 2026-12-06). Fakta mengikuti
 // fitur yang ada: aplikasi NEXBILL TV, NexbillAgent (ADB), TV Samsung/LG via LAN (standby),
 // smart plug (Tuya/NEXBILL/Tasmota), failover bertingkat, dan aturan masa coba
-// (lib/subscription/config.ts: smart plug terkunci saat trial, Android TV maksimal 1 perangkat).
+// (lib/subscription/config.ts: smart plug terkunci saat trial, TV tanpa batas jumlah).
 
 export const metadata: Metadata = {
   title: "TV Rental PS Mati & Nyala Otomatis | NEXBILL",
@@ -24,7 +24,7 @@ const TV_ROWS: { tv: string; how: string; extra: string }[] = [
 const FAQ = [
   { q: "Apakah TV Samsung atau LG perlu smart plug?", a: "Tidak. NexbillAgent di jaringan outlet mengirim perintah lewat WiFi sehingga TV masuk standby — bukan diputus listriknya. Pasangkan TV sekali di layar Hubungkan TV pada agent." },
   { q: "Bagaimana kalau satu cara kontrol gagal?", a: "Atur jalur cadangan di perangkat unit. Urutannya: aplikasi TV → ADB → kontrol LAN → smart plug. Kalau satu jalur tidak merespons, NEXBILL otomatis mencoba jalur berikutnya." },
-  { q: "Bisa dicoba di masa gratis 30 hari?", a: "Bisa untuk 1 Android TV selama masa coba. Kontrol smart plug aktif setelah berlangganan." },
+  { q: "Bisa dicoba di masa gratis 30 hari?", a: "Bisa. Selama masa coba, kontrol TV bisa dicoba di semua TV outlet (Android/Google TV, Samsung, LG). Kontrol smart plug aktif setelah berlangganan." },
   { q: "Kalau internet outlet putus?", a: "Aplikasi NEXBILL TV tetap menjalankan timer dan sesi bisa dikelola dari remote TV dengan PIN staf. Semua tersinkron saat internet kembali. Smart plug berbasis cloud membutuhkan internet." },
   { q: "Smart plug apa yang bisa dipakai?", a: "Smart plug NEXBILL, smart plug Tuya / Smart Life, dan perangkat Tasmota/Sonoff (MQTT). Panduan setup lengkap tersedia di dashboard dan lewat chat support." },
 ];

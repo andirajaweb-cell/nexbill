@@ -64,7 +64,7 @@ export function BillingFaq({
       items: [
         {
           q: tf("billing.faq.trial.q", "Apa itu masa percobaan (trial) 30 hari?"),
-          a: tf("billing.faq.trial.a", "Setiap outlet baru otomatis mendapat masa percobaan gratis 30 hari sejak pertama kali dibuat — tidak perlu aktivasi apa pun. Selama trial semua fitur Pro terbuka (termasuk akuntansi, aset, PPOB, anti-fraud, dan AI), kontrol TV Android dibatasi 1 unit, dan Smart Plug (untuk TV non-Android) belum bisa dipakai sampai dibeli lewat etalase di halaman ini."),
+          a: tf("billing.faq.trial.a", "Setiap outlet baru otomatis mendapat masa percobaan gratis 30 hari sejak pertama kali dibuat — tidak perlu aktivasi apa pun. Selama trial semua fitur Pro terbuka (termasuk akuntansi, aset, PPOB, anti-fraud, dan AI), kontrol TV bisa dicoba di semua TV outlet, dan Smart Plug (untuk TV non-Android) belum bisa dipakai sampai dibeli lewat etalase di halaman ini."),
         },
         {
           q: tf("billing.faq.trialEnded.q", "Apa yang terjadi setelah 30 hari trial berakhir?"),

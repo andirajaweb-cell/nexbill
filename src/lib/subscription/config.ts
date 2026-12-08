@@ -11,7 +11,7 @@ export const TRIAL_DAYS = 30;
  */
 export const SMART_PLUG_PROTOCOLS: DeviceProtocol[] = ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic", "cozylife_relay"];
 
-/** Android-TV-family protocols (direct ADB or via Relay Agent) — allowed during trial, capped at 1 device. */
+/** Android-TV-family protocols (direct ADB or via Relay Agent) — allowed during trial, tanpa batas jumlah (sejak 2026-12-08). */
 export const ANDROID_TV_PROTOCOLS: DeviceProtocol[] = ["android_tv_adb", "android_tv_relay"];
 
 /** Reminder checkpoints the daily scheduler fires before trialEndsAt, in days-remaining. */

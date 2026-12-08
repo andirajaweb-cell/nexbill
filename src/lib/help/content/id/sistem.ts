@@ -147,7 +147,7 @@ export const SISTEM: HelpCategory[] = [
       "AI: gratis selama percobaan, sudah termasuk paket Pro dan Akses Gratis Selamanya; di paket Starter diaktifkan sebagai AI Add-on dengan biaya bulanan.",
     ],
     notes: [
-      "Selama masa percobaan semua fitur Pro terbuka, tetapi smart plug belum bisa ditambahkan dan kontrol Android TV dibatasi 1 unit.",
+      "Selama masa percobaan semua fitur Pro terbuka, tetapi smart plug belum bisa ditambahkan. Kontrol TV bisa dicoba di semua TV outlet.",
       "Paket Starter mengunci Akuntansi, Pengeluaran, Pendapatan Lain, Aset, PPOB, Rental ke Rumah, deteksi anti-fraud shift, dan pembuatan cabang baru (ditandai PRO di menu) — datanya tetap tersimpan dan langsung terbuka saat upgrade. Jumlah unit PS aktif dibatasi sesuai kuota.",
       "Tagihan yang lewat jatuh tempo masuk Masa Tenggang 7 hari; setelah itu akses ditangguhkan kecuali halaman Langganan. Pengingat tampil setiap hari selama masa tenggang.",
       "Outlet dalam satu grup tagihan (multi-cabang) ditagih dalam satu invoice; outlet Pro ke-2 dan seterusnya mendapat diskon cabang.",

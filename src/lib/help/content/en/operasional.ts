@@ -360,7 +360,7 @@ export const OPERASIONAL: HelpCategory[] = [
         ],
         notes: [
           "A free Tuya Cloud account (Trial) can only control about 8 devices and must be extended about once a month at iot.tuya.com (Service API → IoT Core → Extend Trial). Have more smart plugs than that? Create a second Tuya Cloud account (different email), link some smart plugs to it, then add it as a new account in Settings. If one account isn't extended, every smart plug on that account stops responding — put each account's extension date in your calendar.",
-          "During the subscription trial, smart plugs can't be added yet and Android TV control is limited to 1 unit.",
+          "During the subscription trial, smart plugs can't be added yet, but TV control can be tried on every TV in the outlet.",
         ],
       },
       {

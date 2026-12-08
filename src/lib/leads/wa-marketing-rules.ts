@@ -348,7 +348,7 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     "",
     "KONTROL PERANGKAT (untuk menjawab \"bagaimana TV mati-nyala otomatis?\"):",
     "- Android TV / Google TV: aplikasi NEXBILL TV di TV (tanpa PC). TV Samsung/LG: lewat NexbillAgent di PC kasir, TV masuk standby tanpa diputus listriknya. TV lain: smart plug (Tuya/Smart Life, smart plug NEXBILL, Tasmota). Bisa digabung dengan jalur cadangan otomatis.",
-    "- Saat coba gratis: 1 TV Android dan smart plug belum bisa dipakai; semuanya terbuka setelah berlangganan. Panduan setup langkah demi langkah tersedia di dashboard dan dibantu tim lewat chat.",
+    "- Saat coba gratis: kontrol TV bisa dicoba di semua TV outlet; smart plug belum bisa dipakai dan terbuka setelah berlangganan. Panduan setup langkah demi langkah tersedia di dashboard dan dibantu tim lewat chat.",
     "",
     "ATURAN:",
     "- Balas dalam bahasa yang dipakai pelanggan. Maksimal sekitar 80 kata, boleh *tebal* WhatsApp, tanpa judul markdown/tabel.",

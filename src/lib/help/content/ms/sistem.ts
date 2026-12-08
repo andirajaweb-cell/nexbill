@@ -147,7 +147,7 @@ export const SISTEM: HelpCategory[] = [
       "AI: percuma semasa percubaan, termasuk dalam Pro dan Akses Percuma Selamanya; pada Starter diaktifkan sebagai Tambahan AI dengan yuran bulanan.",
     ],
     notes: [
-      "Semasa percubaan semua ciri Pro dibuka, tetapi palam pintar belum boleh ditambah dan kawalan Android TV terhad kepada 1 unit.",
+      "Semasa percubaan semua ciri Pro dibuka, tetapi palam pintar belum boleh ditambah. Kawalan TV boleh dicuba pada semua TV outlet.",
       "Pelan Starter mengunci Perakaunan, Perbelanjaan, Pendapatan Lain, Aset, PPOB, Sewa ke Rumah, pengesanan anti-penipuan syif, dan pembukaan cawangan baharu (bertanda PRO di menu) — datanya kekal dan terus dibuka selepas naik taraf. Unit PS aktif dihadkan mengikut kuota.",
       "Bil tertunggak masuk Tempoh Tangguh 7 hari; selepas itu akses digantung kecuali halaman Langganan. Peringatan dipaparkan setiap hari semasa tempoh tangguh.",
       "Outlet dalam satu kumpulan bil (pelbagai cawangan) dibilkan dalam satu invois; outlet Pro ke-2 dan seterusnya mendapat diskaun cawangan.",

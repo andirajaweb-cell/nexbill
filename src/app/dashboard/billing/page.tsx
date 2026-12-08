@@ -774,7 +774,7 @@ export default function BillingPage() {
         <Card className="p-4 border-cyan-400/30">
           <div className="font-semibold text-cyan-300">{t("billing.trial.title", "Masa percobaan gratis — {n} hari lagi").replace("{n}", String(trialDaysLeft))}</div>
           <p className="text-sm text-neutral-400 mt-1">
-            {t("billing.trial.body", "Selama percobaan semua fitur Pro terbuka — termasuk akuntansi, aset, PPOB, anti-fraud, dan AI. Smart plug belum bisa dipakai (beli lewat etalase di bawah) dan kontrol TV Android dibatasi 1 unit. Setelah trial, pilih Starter atau Pro.")}
+            {t("billing.trial.body", "Selama percobaan semua fitur Pro terbuka — termasuk akuntansi, aset, PPOB, anti-fraud, dan AI. Smart plug belum bisa dipakai (beli lewat etalase di bawah) sedangkan kontrol TV bisa dicoba di semua TV outlet. Setelah trial, pilih Starter atau Pro.")}
           </p>
         </Card>
       )}

@@ -90,7 +90,7 @@ export const STARTER_ANSWERS: StarterAnswer[] = [
     topic: "Langganan & paket",
     question: "Berapa lama masa percobaan dan apa batasannya?",
     answer:
-      "Masa percobaan 30 hari dengan semua fitur Pro terbuka. Batasannya: smart plug belum bisa ditambahkan dan kontrol Android TV lewat Relay Agent dibatasi 1 unit. Status langganan terlihat di menu Langganan.",
+      "Masa percobaan 30 hari dengan semua fitur Pro terbuka. Batasannya: smart plug belum bisa ditambahkan. Kontrol TV bisa dicoba di semua TV outlet. Status langganan terlihat di menu Langganan.",
   },
   {
     key: "starter-vs-pro",

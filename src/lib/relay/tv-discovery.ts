@@ -84,5 +84,8 @@ export function parseStoredTvs(stored: string | null | undefined): { tvs: Discov
 /** Nama perangkat bawaan saat merchant menekan "Tambahkan": merek + model, atau "TV <ip>". */
 export function defaultTvDeviceName(tv: Pick<DiscoveredTv, "ip" | "brand" | "model">): string {
   const name = [tv.brand, tv.model].filter(Boolean).join(" ").trim();
+  // Hanya merek (mis. banyak TV Samsung dari layar Hubungkan TV): tambahkan IP supaya tiap perangkat
+  // punya nama berbeda — sembilan perangkat bernama "Samsung" membingungkan saat menautkan unit.
+  if (name && !tv.model) return `${name} · ${tv.ip}`.slice(0, 60);
   return (name || `TV ${tv.ip}`).slice(0, 60);
 }

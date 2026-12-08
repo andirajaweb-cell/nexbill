@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
     }
     const body = await req.json();
     // Trial/subscription gate — smart-plug protocols are blocked pre-purchase,
-    // Android-TV-family protocols capped at 1 device during trial. See
+    // TV protocols are allowed without a device cap during trial. See
     // lib/subscription/service.ts for the full rule set.
     await assertDeviceAllowed(session.outletId, body.protocol, undefined, session.role);
     if (body.protocol === "tasmota_mqtt" && body.mqttTopic) {

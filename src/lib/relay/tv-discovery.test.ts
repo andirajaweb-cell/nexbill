@@ -54,5 +54,6 @@ describe("defaultTvDeviceName", () => {
   it("uses brand + model, falling back to the IP", () => {
     expect(defaultTvDeviceName({ ip: "192.168.1.23", brand: "Xiaomi", model: "MiTV P1" })).toBe("Xiaomi MiTV P1");
     expect(defaultTvDeviceName({ ip: "192.168.1.23" })).toBe("TV 192.168.1.23");
+    expect(defaultTvDeviceName({ ip: "192.168.1.25", brand: "Samsung" })).toBe("Samsung · 192.168.1.25");
   });
 });

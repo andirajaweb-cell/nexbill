@@ -147,7 +147,7 @@ export const SISTEM: HelpCategory[] = [
       "AI: libre habang nasa trial, kasama sa Pro at Libreng Access Habambuhay; sa Starter, ina-activate ito bilang AI Add-on na may buwanang bayad.",
     ],
     notes: [
-      "Habang nasa trial, bukas ang lahat ng Pro feature, pero hindi pa makakapagdagdag ng smart plug at limitado sa 1 unit ang kontrol ng Android TV.",
+      "Habang nasa trial, bukas ang lahat ng Pro feature, pero hindi pa makakapagdagdag ng smart plug. Puwedeng subukan ang kontrol ng TV sa lahat ng TV ng outlet.",
       "Naka-lock sa Starter ang Accounting, Gastos, Ibang Kita, Assets, PPOB, Home Rental, anti-fraud na pag-detect sa shift, at paggawa ng bagong branch (may tatak na PRO sa menu) — nananatili ang data at bukas agad pagka-upgrade. Limitado ang aktibong PS unit ayon sa quota.",
       "Ang lampas-due na bill ay papasok sa 7-araw na Grace Period; pagkatapos noon, masususpendi ang access maliban sa page na Subscription. May paalala araw-araw habang nasa grace period.",
       "Ang mga outlet sa iisang billing group (multi-branch) ay sinisingil sa iisang invoice; may diskwento sa branch ang ika-2 pataas na Pro outlet.",
