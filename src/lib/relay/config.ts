@@ -59,7 +59,7 @@
  * 127.0.0.1 only, closing off RELAY_WS_PORT from the LAN/internet entirely.
  */
 
-import type { RelayAction, RelayCapability, TvPlatform } from "./capabilities";
+import type { RelayAction, RelayCapability, RelayPlugType, TvPlatform } from "./capabilities";
 import type { RelayLocalConfigMessage, RelayLocalConfigRequest, RelayLocalInfo } from "./local-control";
 
 // WebSocket port: agents connect here (outbound from the outlet).
@@ -164,6 +164,11 @@ export interface RelayCommandMessage {
   hdmiPort?: number;
   /** Hanya untuk action "openScreensaver" — paket browser yang dipakai saat pairing, sudah divalidasi hub. */
   browserPackage?: string;
+  /** v1.6: TV Samsung/LG. */
+  tvPlatform?: "samsung" | "lg";
+  mac?: string;
+  /** v1.7: "cozylife" = `ip` adalah smart plug CozyLife (TCP 5555), bukan TV. Hanya turnOn/turnOff/getState. */
+  plugType?: RelayPlugType;
 }
 
 /** Info TV dari action "getTvInfo". */
@@ -224,6 +229,8 @@ export interface RelayDispatchRequest {
   tvPlatform?: TvPlatform;
   /** v1.6: MAC TV untuk Wake-on-LAN (opsional — agent juga membacanya sendiri dari TV). */
   mac?: string;
+  /** v1.7: "cozylife" = smart plug CozyLife lewat LAN (agent dengan kemampuan "cozylife_lan"). */
+  plugType?: RelayPlugType;
 }
 
 /**

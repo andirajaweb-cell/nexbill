@@ -11,6 +11,7 @@ import {
   RelayDispatchResponse,
 } from "@/lib/relay/config";
 import { normalizeMac, validateTvPlatform, type TvPlatform } from "@/lib/relay/capabilities";
+import { COZYLIFE_PORT } from "@/lib/devices/cozylife";
 
 /**
  * Android TV control via the Relay Agent — for when the Next.js app is NOT
@@ -86,8 +87,10 @@ export interface RelayCommandParams {
  */
 export async function sendRelayCommand(device: DeviceRecord, action: RelayAction, params: RelayCommandParams = {}): Promise<RelayDispatchResponse> {
   const cfg = parseRelayDeviceConfig(device);
+  // v1.7: smart plug CozyLife memakai jalur yang sama (hub → agent), dengan plugType "cozylife".
+  const isCozylife = device.protocol === "cozylife_relay";
   if (!cfg.relayAgentId) throw new Error(`Device "${device.name}" belum dipasangkan ke Relay Agent.`);
-  if (!cfg.ip) throw new Error(`Device "${device.name}" belum diisi alamat IP TV.`);
+  if (!cfg.ip) throw new Error(`Device "${device.name}" belum diisi alamat IP ${isCozylife ? "smart plug" : "TV"}.`);
 
   // Kolom dipilih EKSPLISIT. Ini jalur yang menyalakan dan mematikan TV setiap kali sesi dimulai
   // atau selesai. db.select() polos akan ikut menyebut kolom baru dari migrasi 0010
@@ -104,9 +107,11 @@ export async function sendRelayCommand(device: DeviceRecord, action: RelayAction
     throw new Error(`Relay Agent untuk device "${device.name}" terdaftar di outlet lain.`);
   }
 
-  const platform = validateTvPlatform(cfg.platform) ?? "android";
+  const platform = isCozylife ? "android" : validateTvPlatform(cfg.platform) ?? "android";
   const mac = normalizeMac(cfg.mac);
-  const body: RelayDispatchRequest = {
+  const body: RelayDispatchRequest = isCozylife
+    ? { relayAgentToken: agent.token, action, ip: cfg.ip, port: COZYLIFE_PORT, plugType: "cozylife" }
+    : {
     relayAgentToken: agent.token,
     action,
     ip: cfg.ip,

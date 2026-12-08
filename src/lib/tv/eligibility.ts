@@ -49,7 +49,7 @@ export interface TvEligibility {
 }
 
 /** Disalin dari SMART_PLUG_PROTOCOLS / ANDROID_TV_PROTOCOLS di lib/subscription/config.ts — dan diuji tetap sinkron (lihat eligibility.test.ts). */
-const SMART_PLUG = new Set(["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic"]);
+const SMART_PLUG = new Set(["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic", "cozylife_relay"]);
 const ADB = new Set(["android_tv_adb", "android_tv_relay"]);
 
 /** v1.6: jenis TV di balik perangkat android_tv_relay — "samsung"/"lg" dikontrol lewat jaringan lokal TV-nya. */

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/client";
 import { relayAgents, devices } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
 
@@ -11,7 +11,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     await requirePlatformAdmin();
     const { id } = await params;
 
-    const allDevices = await db.select().from(devices).where(eq(devices.protocol, "android_tv_relay" as any));
+    const allDevices = await db.select().from(devices).where(inArray(devices.protocol, ["android_tv_relay", "cozylife_relay"] as any));
     const inUse = allDevices.some((d) => {
       try {
         return d.config && JSON.parse(d.config).relayAgentId === id;

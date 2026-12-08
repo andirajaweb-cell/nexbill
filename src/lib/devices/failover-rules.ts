@@ -6,7 +6,7 @@
  *   1. app        — aplikasi NEXBILL TV di TV itu (mengunci/membuka layar game sendiri, ±5 detik)
  *   2. adb        — TV Android lewat NexbillAgent (ADB)
  *   3. lan        — TV Samsung/LG lewat API jaringan lokalnya (NexbillAgent 1.6+), standby
- *   4. smart_plug — memutus/menyambung listrik (Tuya, Tasmota, eWeLink, HTTP)
+ *   4. smart_plug — memutus/menyambung listrik (Tuya, Tasmota, eWeLink, HTTP, CozyLife)
  *
  * Perangkat utama unit tetap rental_units.device_id. Jalur cadangan disimpan TANPA MIGRASI di JSON
  * konfigurasi perangkat utama: devices.config.fallbackDeviceId. Saat sesi selesai, jalur paling atas
@@ -20,7 +20,7 @@ export type ControlTier = "app" | "adb" | "lan" | "smart_plug";
 export const CONTROL_TIER_ORDER: readonly ControlTier[] = ["app", "adb", "lan", "smart_plug"];
 
 /** Disalin dari SMART_PLUG_PROTOCOLS (lib/subscription/config.ts) — diuji tetap sinkron. */
-export const FAILOVER_SMART_PLUG_PROTOCOLS = ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic"] as const;
+export const FAILOVER_SMART_PLUG_PROTOCOLS = ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic", "cozylife_relay"] as const;
 
 export interface FailoverDevice {
   id: string;

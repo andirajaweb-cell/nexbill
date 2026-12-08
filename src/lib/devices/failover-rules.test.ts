@@ -23,7 +23,7 @@ describe("deviceTier — jalur kontrol tiap perangkat", () => {
     expect(deviceTier(tvSamsung.protocol, tvSamsung.config)).toBe("lan");
     expect(deviceTier("android_tv_relay", JSON.stringify({ platform: "lg" }))).toBe("lan");
     expect(deviceTier("android_tv_adb", null)).toBe("adb");
-    for (const p of ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic"]) expect(deviceTier(p, null)).toBe("smart_plug");
+    for (const p of ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic", "cozylife_relay"]) expect(deviceTier(p, null)).toBe("smart_plug");
     expect(deviceTier("sesuatu_lain", null)).toBeNull();
   });
 

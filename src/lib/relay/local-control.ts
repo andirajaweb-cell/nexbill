@@ -25,10 +25,11 @@ import { isPrivateLanIPv4, normalizeMac, validateTvPlatform } from "./capabiliti
 
 export const LOCAL_CONTROL_PORT = 8737;
 
-/** Android TV lewat ADB, atau plug Tasmota lewat API HTTP lokalnya. */
+/** Android TV lewat ADB, plug Tasmota lewat API HTTP lokalnya, atau plug CozyLife lewat TCP 5555 (agent 1.7+). */
 export type LocalDevice =
   | { kind: "android_tv"; ip: string; port: number; hdmiPort: number | null; platform?: "samsung" | "lg"; mac?: string }
-  | { kind: "tasmota"; ip: string };
+  | { kind: "tasmota"; ip: string }
+  | { kind: "cozylife"; ip: string };
 
 export interface LocalControlUnit {
   id: string;
@@ -144,6 +145,8 @@ export function withTasmotaLocalIp(config: string | null, ip: string | null): st
  * - Android TV (android_tv_relay): hanya oleh agent yang dipasangkan dengan TV itu — agent itulah
  *   yang sudah diizinkan TV lewat popup "Allow debugging?".
  * - Tasmota: oleh agent mana pun di outlet, asal IP lokal plug diketahui.
+ * - CozyLife (cozylife_relay): hanya oleh agent yang dipilih di perangkat itu (agent yang satu LAN
+ *   dengan plug-nya). Agent lama tanpa dukungan CozyLife mengabaikan unit ini.
  * - Tuya/eWeLink: tidak bisa (perintah lewat cloud pabrikan).
  */
 export function buildLocalUnits(input: {
@@ -190,6 +193,13 @@ export function buildLocalUnits(input: {
           ...(platform === "samsung" || platform === "lg" ? { platform, ...(mac ? { mac } : {}) } : {}),
         },
       });
+      continue;
+    }
+    if (device.protocol === "cozylife_relay") {
+      const cfg = parseJson(device.config);
+      if (cfg.relayAgentId !== input.agentId) uncovered.push({ ...base, reason: "other_agent" });
+      else if (!isPrivateLanIPv4(cfg.ip)) uncovered.push({ ...base, reason: "no_local_ip" });
+      else covered.push({ id: unit.id, name: unit.name, device: { kind: "cozylife", ip: (cfg.ip as string).trim() } });
       continue;
     }
     if (device.protocol === "tasmota_mqtt") {

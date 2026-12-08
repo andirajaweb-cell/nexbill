@@ -39,6 +39,8 @@ import {
   isRelayAction,
   checkActionAllowed,
   checkPlatformAllowed,
+  checkPlugAllowed,
+  validatePlugType,
   normalizeMac,
   validateTvPlatform,
   validateHdmiPort,
@@ -503,6 +505,28 @@ const httpServer = createServer((req, res) => {
       reply({ ok: false, code: "UNSUPPORTED_ACTION", error: platformAllowed.error });
       return;
     }
+    // 2c. v1.7: smart plug CozyLife (plugType) hanya untuk agent "cozylife_lan", dan hanya perintah daya.
+    const plugType = validatePlugType(payload.plugType);
+    if (plugType === null) {
+      reply({ ok: false, code: "INVALID_PARAMS", error: `Jenis smart plug "${String(payload.plugType)}" tidak dikenal.` });
+      return;
+    }
+    if (plugType) {
+      if (platform !== "android") {
+        reply({ ok: false, code: "INVALID_PARAMS", error: "Perintah smart plug tidak boleh membawa jenis TV." });
+        return;
+      }
+      const plugAllowed = checkPlugAllowed(agent.capabilities, plugType, payload.action, agent.agentVersion);
+      if (!plugAllowed.ok) {
+        reply({ ok: false, code: "UNSUPPORTED_ACTION", error: plugAllowed.error });
+        return;
+      }
+      if (!isPrivateLanIPv4(payload.ip)) {
+        reply({ ok: false, code: "INVALID_PARAMS", error: "IP smart plug harus alamat jaringan lokal." });
+        return;
+      }
+    }
+
     const smartTv: { tvPlatform?: "samsung" | "lg"; mac?: string } = {};
     if (platform !== "android") {
       smartTv.tvPlatform = platform;
@@ -557,6 +581,7 @@ const httpServer = createServer((req, res) => {
         adbPath: payload.adbPath,
         ...extra,
         ...smartTv,
+        ...(plugType ? { plugType } : {}),
       });
     });
 

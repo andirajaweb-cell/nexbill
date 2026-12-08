@@ -4,7 +4,9 @@ export type DeviceProtocol =
   | "sonoff_ewelink"
   | "http_generic"
   | "android_tv_adb"
-  | "android_tv_relay";
+  | "android_tv_relay"
+  /** v1.7: smart plug CozyLife lewat NexbillAgent di LAN (lib/devices/cozylife.ts). */
+  | "cozylife_relay";
 export type DevicePowerState = "on" | "off" | "unknown";
 
 export interface DeviceRecord {

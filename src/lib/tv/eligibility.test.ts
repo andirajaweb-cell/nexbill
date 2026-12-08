@@ -28,7 +28,7 @@ describe("assessTvEligibility — aturan pemilik: hanya setup TV Android", () =>
   });
 
   it("TV Android dengan smart plug DIIZINKAN tapi diberi peringatan — plug bisa saja hanya mengontrol konsol", () => {
-    for (const protocol of ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic"]) {
+    for (const protocol of ["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_generic", "cozylife_relay"]) {
       const e = assessTvEligibility("android_tv", protocol);
       expect(e.level).toBe("warning");
       expect(e.control).toBe("smart_plug");

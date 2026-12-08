@@ -9,6 +9,7 @@ import { assertDeviceAllowed } from "@/lib/subscription/service";
 import { resolveTuyaDeviceConfig } from "@/lib/devices/tuya-accounts-service";
 import { hasInvalidTasmotaLocalIp, invalidRelayTvConfig } from "@/lib/relay/local-control";
 import { checkFallbackDevice } from "@/lib/devices/failover-service";
+import { invalidCozylifeConfig } from "@/lib/devices/cozylife";
 
 /**
  * All outlets share ONE physical MQTT broker (single global MQTT_BROKER_URL env var — see
@@ -66,6 +67,10 @@ export async function POST(req: NextRequest) {
     if (body.protocol === "android_tv_relay") {
       const tvError = invalidRelayTvConfig(body.config);
       if (tvError) return NextResponse.json({ error: tvError }, { status: 400 });
+    }
+    if (body.protocol === "cozylife_relay") {
+      const plugError = invalidCozylifeConfig(body.config);
+      if (plugError) return NextResponse.json({ error: plugError }, { status: 400 });
     }
     // Failover kontrol bertingkat: jalur cadangan harus perangkat outlet ini (lib/devices/failover-rules.ts).
     const fallbackError = await checkFallbackDevice(session.outletId, null, body.config);

@@ -44,7 +44,11 @@ export type RelayAction = (typeof RELAY_ACTIONS)[number];
  * getTvInfo) bisa dikirim untuk TV Samsung (Tizen) dan LG (webOS) dengan `tvPlatform`. Agent memakai API
  * jaringan lokal TV itu sendiri, jadi TV masuk standby — tidak perlu smart plug yang memutus listrik.
  */
-export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan"] as const;
+/**
+ * "cozylife_lan" (agent v1.7+): perintah turnOn/turnOff/getState dengan `plugType: "cozylife"` — agent
+ * mengontrol smart plug CozyLife lewat protokol lokalnya (TCP 5555), tanpa cloud. Lihat lib/devices/cozylife.ts.
+ */
+export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan"] as const;
 export type RelayCapability = (typeof RELAY_CAPABILITIES)[number];
 
 export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
@@ -161,6 +165,32 @@ export function checkPlatformAllowed(capabilities: readonly RelayCapability[], p
   return {
     ok: false,
     error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol TV ${brand}. Perbarui NexbillAgent ke versi 1.6 atau lebih baru.`,
+  };
+}
+
+/** Jenis smart plug LAN yang dikontrol agent (bukan TV). Kosong = perintah untuk TV seperti biasa. */
+export const RELAY_PLUG_TYPES = ["cozylife"] as const;
+export type RelayPlugType = (typeof RELAY_PLUG_TYPES)[number];
+
+/** undefined = bukan perintah plug. null = nilai tidak dikenal (ditolak). */
+export function validatePlugType(value: unknown): RelayPlugType | undefined | null {
+  if (value === undefined || value === null || value === "") return undefined;
+  return typeof value === "string" && (RELAY_PLUG_TYPES as readonly string[]).includes(value) ? (value as RelayPlugType) : null;
+}
+
+/**
+ * Smart plug CozyLife hanya bisa dikontrol agent yang melaporkan "cozylife_lan" (v1.7+), dan hanya
+ * dengan perintah daya. Agent lama yang menerima plugType akan mengabaikannya lalu mencoba ADB ke
+ * IP plug — jadi hub menolaknya lebih dulu dengan pesan yang jelas.
+ */
+export function checkPlugAllowed(capabilities: readonly RelayCapability[], plugType: RelayPlugType, action: RelayAction, agentVersion: string): ActionCheck {
+  if (action !== "turnOn" && action !== "turnOff" && action !== "getState") {
+    return { ok: false, error: `Perintah "${action}" tidak berlaku untuk smart plug.` };
+  }
+  if (capabilities.includes("cozylife_lan")) return { ok: true };
+  return {
+    ok: false,
+    error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol smart plug CozyLife. Perbarui NexbillAgent ke versi 1.7 atau lebih baru.`,
   };
 }
 

@@ -40,6 +40,9 @@
  *   Sama dengan agent Windows 1.6 (nexbill-agent-dist/index.js): perintah dengan tvPlatform
  *   'samsung'/'lg' dijalankan lewat API jaringan lokal TV — standby, Wake-on-LAN, HDMI, screensaver.
  *   Izin "NEXBILL" di TV dipicu dari tombol Nyalakan/Matikan atau "Deteksi TV" di dashboard.
+ *
+ * YANG BARU DI v1.7 — SMART PLUG COZYLIFE LEWAT JARINGAN LOKAL (sama dengan agent Windows 1.7):
+ *   turnOn/turnOff/getState dengan plugType 'cozylife' → plug CozyLife di TCP 5555, tanpa cloud.
  */
 
 const fs = require('fs');
@@ -51,7 +54,7 @@ const { execFile, execFileSync, spawn } = require('child_process');
 const http = require('http');
 const os = require('os');
 
-const AGENT_VERSION = '1.6.0';
+const AGENT_VERSION = '1.7.0';
 
 // .exe Windows: dulu dibangun dengan `pkg` (process.pkg), sejak v1.4 sebagai Node Single Executable
 // Application (node:sea). Keduanya diperlakukan sama: folder kerja = folder .exe, autostart & update aktif.
@@ -777,6 +780,25 @@ async function handleCommand(msg, config) {
   if (!SUPPORTED_ACTIONS.includes(action)) {
     log('WARN', t('commandRejected', { reason: `perintah "${String(action)}" tidak dikenal` }));
     return fail(`Perintah "${String(action)}" tidak didukung NexbillAgent ${AGENT_VERSION}.`);
+  }
+  // v1.7: smart plug CozyLife (bukan TV) — hanya perintah daya, lewat TCP 5555 di LAN.
+  if (msg.plugType !== undefined && msg.plugType !== null && msg.plugType !== '') {
+    if (msg.plugType !== 'cozylife') return fail(`Jenis smart plug "${String(msg.plugType)}" tidak didukung NexbillAgent ${AGENT_VERSION}.`);
+    if (action !== 'turnOn' && action !== 'turnOff' && action !== 'getState') return fail(`Perintah "${action}" tidak berlaku untuk smart plug.`);
+    if (!isPrivateLanIPv4(msg.ip)) return fail(`Alamat smart plug "${String(msg.ip)}" ditolak: hanya plug di jaringan lokal yang dihubungi.`);
+    const target = msg.ip.trim();
+    log('INFO', t('command', { action, target: `${target} (CozyLife)` }));
+    activeCommands++;
+    try {
+      const state = await cozylifeCommand(target, action === 'getState' ? null : action === 'turnOn');
+      return { type: 'result', id, ok: true, state };
+    } catch (err) {
+      const message = (err && err.message) || 'Perintah ke smart plug gagal.';
+      log('ERROR', message);
+      return fail(message);
+    } finally {
+      activeCommands--;
+    }
   }
   if (!isPrivateLanIPv4(msg.ip)) {
     log('WARN', t('commandRejected', { reason: `IP ${String(msg.ip)} bukan jaringan lokal` }));
@@ -1510,6 +1532,8 @@ function sanitizeLocalConfig(msg) {
       units.push({ id: u.id, name, device });
     } else if (d.kind === 'tasmota' && isPrivateLanIPv4(d.ip)) {
       units.push({ id: u.id, name, device: { kind: 'tasmota', ip: d.ip.trim() } });
+    } else if (d.kind === 'cozylife' && isPrivateLanIPv4(d.ip)) {
+      units.push({ id: u.id, name, device: { kind: 'cozylife', ip: d.ip.trim() } });
     }
   }
   const sessions = [];
@@ -1663,8 +1687,158 @@ function tasmotaCommand(config, ip, cmnd) {
   });
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// CozyLife (v1.7): smart plug lewat protokol lokalnya — TCP 5555, satu JSON per baris (CRLF).
+//   info  {"pv":0,"cmd":0,"sn":"<ms>","msg":{}}
+//   query {"pv":0,"cmd":2,"sn":"<ms>","msg":{"attr":[0]}}              → msg.data {"1":0|255,...}
+//   set   {"pv":0,"cmd":3,"sn":"<ms>","msg":{"attr":[1],"data":{"1":255}}} → balasan sn sama, res 0
+// DPID 1 = daya (0 mati, selain 0 menyala). Sama dengan pos-rental-ps/src/lib/devices/cozylife.ts.
+// ---------------------------------------------------------------------------------------------
+const COZYLIFE_PORT = 5555;
+const COZYLIFE_TIMEOUT_MS = 4000;
+let cozylifeLastSn = 0;
+
+/** MURNI: satu bingkai pesan. cmd 0 = info, 2 = query, 3 = set daya (on true/false). */
+function cozylifeFrame(cmd, sn, on) {
+  let msg;
+  if (cmd === 3) msg = { attr: [1], data: { 1: on ? 255 : 0 } };
+  else if (cmd === 2) msg = { attr: [0] };
+  else if (cmd === 0) msg = {};
+  else throw new Error(`Perintah CozyLife ${cmd} tidak dikenal.`);
+  return JSON.stringify({ pv: 0, cmd, sn: String(sn), msg }) + '\r\n';
+}
+
+/** MURNI: satu baris balasan → { cmd, sn, res, data } atau null. */
+function parseCozylifeReply(line) {
+  let v;
+  try {
+    v = JSON.parse(String(line).trim());
+  } catch (err) {
+    return null;
+  }
+  if (!v || typeof v !== 'object' || typeof v.cmd !== 'number') return null;
+  const msg = v.msg && typeof v.msg === 'object' && !Array.isArray(v.msg) ? v.msg : {};
+  const data = msg.data && typeof msg.data === 'object' && !Array.isArray(msg.data) ? msg.data : null;
+  return { cmd: v.cmd, sn: v.sn === undefined || v.sn === null ? '' : String(v.sn), res: typeof v.res === 'number' ? v.res : null, data };
+}
+
+/** MURNI: buffer → pesan lengkap + sisa. Firmware yang membalas tanpa CRLF: buffer utuh dicoba sebagai JSON. */
+function splitCozylifeFrames(buffer) {
+  const parts = String(buffer).split('\r\n');
+  let rest = parts.pop() || '';
+  const frames = [];
+  for (const part of parts) {
+    const f = parseCozylifeReply(part);
+    if (f) frames.push(f);
+  }
+  if (rest) {
+    const whole = parseCozylifeReply(rest);
+    if (whole) {
+      frames.push(whole);
+      rest = '';
+    }
+  }
+  return { frames, rest };
+}
+
+/** MURNI: status daya dari data balasan (DPID 1). */
+function cozylifePower(data) {
+  const v = data ? data['1'] : undefined;
+  if (typeof v !== 'number') return 'unknown';
+  return v !== 0 ? 'on' : 'off';
+}
+
+function nextCozylifeSn() {
+  cozylifeLastSn = Math.max(Date.now(), cozylifeLastSn + 1);
+  return cozylifeLastSn;
+}
+
+/**
+ * Menyalakan (on=true), mematikan (on=false), atau membaca (on=null) satu plug CozyLife.
+ * Mengembalikan 'on' | 'off' | 'unknown'. Melempar galat bila plug tidak bisa dihubungi/menolak.
+ */
+function cozylifeCommand(ip, on) {
+  const net = require('net');
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host: ip, port: COZYLIFE_PORT });
+    let buffer = '';
+    let done = false;
+    let stage = 'info';
+    let infoSn = '';
+    let cmdSn = '';
+    let reported = 'unknown';
+    const finish = (err, state) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      clearTimeout(infoTimer);
+      socket.destroy();
+      if (err) reject(err);
+      else resolve(state);
+    };
+    const timer = setTimeout(() => {
+      // Sebagian firmware hanya mengirim laporan (cmd 10) tanpa balasan bernomor; terima bila sesuai.
+      if (stage === 'cmd' && on !== null && reported === (on ? 'on' : 'off')) finish(null, reported);
+      else finish(new Error(`Smart plug CozyLife ${ip} tidak merespon. Pastikan plug menyala, satu WiFi dengan agent ini, dan IP-nya benar.`));
+    }, COZYLIFE_TIMEOUT_MS);
+    let infoTimer = null;
+    const sendCommand = () => {
+      if (stage === 'cmd') return;
+      stage = 'cmd';
+      clearTimeout(infoTimer);
+      const sn = nextCozylifeSn();
+      cmdSn = String(sn);
+      socket.write(on === null ? cozylifeFrame(2, sn) : cozylifeFrame(3, sn, on));
+    };
+    socket.setNoDelay(true);
+    socket.on('connect', () => {
+      // Seperti klien resmi: perkenalan (cmd 0) dulu, lalu perintahnya. Plug yang tidak membalas
+      // perkenalan tetap dikirimi perintah setelah 1 detik.
+      const sn = nextCozylifeSn();
+      infoSn = String(sn);
+      socket.write(cozylifeFrame(0, sn));
+      infoTimer = setTimeout(sendCommand, 1000);
+    });
+    socket.on('data', (chunk) => {
+      buffer += chunk.toString('utf8');
+      if (buffer.length > 65536) return finish(new Error(`Balasan smart plug ${ip} terlalu besar.`));
+      const { frames, rest } = splitCozylifeFrames(buffer);
+      buffer = rest;
+      for (const f of frames) {
+        if (f.data && (f.cmd === 10 || f.cmd === 2 || f.cmd === 3)) {
+          const p = cozylifePower(f.data);
+          if (p !== 'unknown') reported = p;
+        }
+        if (stage === 'info' && f.cmd === 0 && f.sn === infoSn) {
+          sendCommand();
+          continue;
+        }
+        if (stage === 'cmd' && f.sn === cmdSn) {
+          if (f.res !== null && f.res !== 0) return finish(new Error(`Smart plug CozyLife ${ip} menolak perintah (kode ${f.res}).`));
+          if (on === null) return finish(null, cozylifePower(f.data));
+          const p = cozylifePower(f.data);
+          return finish(null, p !== 'unknown' ? p : on ? 'on' : 'off');
+        }
+      }
+    });
+    socket.on('error', (err) => {
+      const code = err && err.code;
+      if (code === 'ECONNREFUSED') finish(new Error(`Smart plug ${ip} menolak koneksi di port ${COZYLIFE_PORT}. Pastikan perangkat ini benar plug CozyLife.`));
+      else if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH') finish(new Error(`Smart plug ${ip} tidak terjangkau dari agent ini. Pastikan satu WiFi dan router tidak memakai AP isolation.`));
+      else finish(err);
+    });
+    socket.on('close', () => finish(new Error(`Smart plug CozyLife ${ip} menutup koneksi sebelum membalas.`)));
+  });
+}
+
 async function setUnitPower(config, unit, on) {
   const d = unit.device;
+  if (d.kind === 'cozylife') {
+    const state = await cozylifeCommand(d.ip, on);
+    if (state === 'unknown') throw new Error(`Smart plug ${d.ip} tidak membalas status daya.`);
+    return state;
+  }
   if (d.kind === 'tasmota') {
     const state = parseTasmotaPower(await tasmotaCommand(config, d.ip, on ? 'Power On' : 'Power Off'));
     if (state === 'unknown') throw new Error(`Smart plug ${d.ip} tidak membalas status daya.`);
@@ -1690,6 +1864,7 @@ async function setUnitPower(config, unit, on) {
 async function readUnitPower(config, unit) {
   const d = unit.device;
   if (d.kind === 'tasmota') return parseTasmotaPower(await tasmotaCommand(config, d.ip, 'Power'));
+  if (d.kind === 'cozylife') return cozylifeCommand(d.ip, null);
   if (d.platform === 'samsung' || d.platform === 'lg') return (await smartTvCommand(config, d.platform, d.ip, 'getState', { mac: d.mac })).state || 'unknown';
   const outputs = await runPlan(adbExecutable(config), `${d.ip}:${d.port}`, buildCommandPlan('getState'));
   return parsePowerState(outputs[0].stdout);
@@ -2059,7 +2234,7 @@ function render(){
  h+='<div class="status '+(data.hubConnected?'ok':'down')+'">'+esc(data.hubConnected?T.online:T.offline)+'</div>';
  if(!data.units.length)h+='<p>'+esc(T.empty)+'</p>';
  h+='<div class="grid">';for(const u of data.units){const b=!!busy[u.id];
-  h+='<div class="card"><div class="name">'+esc(u.name)+'</div><div class="kind">'+esc(u.kind==='tasmota'?T.plug:T.tv)+'</div><span class="pw '+u.power+'">'+esc(T[u.power]||T.unknown)+'</span>';
+  h+='<div class="card"><div class="name">'+esc(u.name)+'</div><div class="kind">'+esc(u.kind==='tasmota'||u.kind==='cozylife'?T.plug:T.tv)+'</div><span class="pw '+u.power+'">'+esc(T[u.power]||T.unknown)+'</span>';
   if(u.until)h+='<div class="timer" data-until="'+u.until+'">'+esc(tr('remaining',{time:fmt(u.until-now)}))+'</div>';
   h+='<div class="row"><button class="primary" data-a="on" data-u="'+esc(u.id)+'" '+(b?'disabled':'')+'>'+esc(T.turnOn)+'</button><button class="danger" data-a="off" data-u="'+esc(u.id)+'" '+(b?'disabled':'')+'>'+esc(T.turnOff)+'</button></div>';
   h+='<div class="row"><select data-s="'+esc(u.id)+'">'+[30,60,90,120,180].map(n=>'<option value="'+n+'"'+(Number(sel[u.id]||60)===n?' selected':'')+'>'+esc(tr('minutes',{n}))+'</option>').join('')+'</select><button data-a="timer" data-u="'+esc(u.id)+'" '+(b?'disabled':'')+'>'+esc(T.withTimer)+'</button><button data-a="check" data-u="'+esc(u.id)+'" '+(b?'disabled':'')+'>'+esc(T.check)+'</button></div>';
@@ -2110,7 +2285,7 @@ function restartAgent(args) {
 }
 
 function capabilities() {
-  const caps = ['power', 'open_screensaver', 'switch_hdmi', 'tv_info', 'smart_tv_lan'];
+  const caps = ['power', 'open_screensaver', 'switch_hdmi', 'tv_info', 'smart_tv_lan', 'cozylife_lan'];
   if (updatesEnabled()) caps.push('self_update');
   if (localRuntime.enabled) caps.push('local_control');
   return caps;
@@ -2559,6 +2734,11 @@ module.exports = {
   parseLgPowerState,
   smartTvList,
   smartTvCommand,
+  cozylifeFrame,
+  parseCozylifeReply,
+  splitCozylifeFrames,
+  cozylifePower,
+  cozylifeCommand,
   capabilities,
   SCREENSAVER_URL,
   UPDATE_BASE_URL,

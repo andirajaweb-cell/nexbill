@@ -13,6 +13,7 @@ import { hasPermission, StaffRole } from "@/lib/auth/permissions";
 import { showAlert, showConfirm } from "@/lib/ui/dialog";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-devices";
+import "@/lib/i18n/dict-devices-cozylife";
 import { DeviceSetupGuide } from "./setup-guide";
 import { LocalControlCard } from "./local-control-card";
 import { DeviceMethodsAndRisks } from "./methods-and-risks";
@@ -82,6 +83,7 @@ const PROTOCOL_LABEL_KEYS: Record<string, { key: string; fallback: string }> = {
   sonoff_ewelink: { key: "devices.form.protocol.ewelink", fallback: "Sonoff eWeLink" },
   android_tv_relay: { key: "devices.form.protocol.tv", fallback: "TV (Android/Google TV, Samsung, LG)" },
   android_tv_adb: { key: "devices.form.protocol.androidTvAdb", fallback: "Android TV / Google TV (ADB Jaringan langsung)" },
+  cozylife_relay: { key: "devices.form.protocol.cozylife", fallback: "Smart plug CozyLife (lewat NexbillAgent)" },
 };
 
 /** Pulls { deviceId, switchCode, accountId } out of a device's config JSON — malformed/empty config just reads as "unset" rather than throwing. */
@@ -309,7 +311,7 @@ export default function DevicesPage() {
   const buildConfig = (f: typeof emptyForm): string | undefined => {
     const base = buildConfigBase(f);
     if (!f.fallbackDeviceId) return base;
-    if (base === undefined && f.protocol === "android_tv_relay") return undefined;
+    if (base === undefined && (f.protocol === "android_tv_relay" || f.protocol === "cozylife_relay")) return undefined;
     let obj: Record<string, unknown> = {};
     try {
       obj = base ? JSON.parse(base) : {};
@@ -344,12 +346,18 @@ export default function DevicesPage() {
       }
       return JSON.stringify({ relayAgentId: agentId, ip: f.tvIp, port: Number(f.tvPort) || 5555, adbPath: f.tvAdbPath || undefined });
     }
+    if (f.protocol === "cozylife_relay" && f.tvIp.trim()) {
+      // Smart plug CozyLife: dikontrol NexbillAgent di LAN (TCP 5555). Agent dipilih otomatis bila hanya satu.
+      const agentId = f.relayAgentId || (relayAgents.length === 1 ? relayAgents[0].id : "");
+      if (!agentId) return undefined;
+      return JSON.stringify({ relayAgentId: agentId, ip: f.tvIp.trim() });
+    }
     return undefined;
   };
 
   const addDevice = async () => {
     if (!form.name) return showAlert(t("devices.alert.nameRequired", "Nama perangkat wajib diisi."));
-    if (form.protocol === "android_tv_relay" && relayAgents.length === 0) {
+    if ((form.protocol === "android_tv_relay" || form.protocol === "cozylife_relay") && relayAgents.length === 0) {
       return showAlert(t("devices.alert.noRelayAgent", "Belum ada Relay Agent aktif untuk outlet ini. Hubungi tim NEXBILL untuk aktivasi kontrol TV."));
     }
     if (!outletId) return;
@@ -558,6 +566,11 @@ export default function DevicesPage() {
       if (d.protocol === "android_tv_relay" && cfg.relayAgentId && relayAgents.length > 1) {
         out.push(`via ${relayAgents.find((a) => a.id === cfg.relayAgentId)?.name ?? t("devices.relayNotFound", "agent tidak ditemukan")}`);
       }
+    }
+    if (d.protocol === "cozylife_relay") {
+      const cfg = parseAndroidTvConfig(d.config);
+      if (cfg.ip) out.push(`IP ${cfg.ip}`);
+      if (cfg.relayAgentId && relayAgents.length > 1) out.push(`via ${relayAgents.find((a) => a.id === cfg.relayAgentId)?.name ?? t("devices.relayNotFound", "agent tidak ditemukan")}`);
     }
     const fallbackId = fallbackDeviceIdOf(d.config);
     const fallback = fallbackId ? devices.find((x) => x.id === fallbackId) : undefined;
@@ -1231,6 +1244,7 @@ function DeviceFormFields({
         <option value="tasmota_mqtt">{t("devices.form.protocol.tasmota", "Tasmota (MQTT)")}</option>
         <option value="tuya">{t("devices.form.protocol.tuya", "Tuya Smart Life")}</option>
         <option value="android_tv_relay">{t("devices.form.protocol.tv", "TV (Android/Google TV, Samsung, LG)")}</option>
+        <option value="cozylife_relay">{t("devices.form.protocol.cozylife", "Smart plug CozyLife (lewat NexbillAgent)")}</option>
         {/*
           HTTP Generik dan Sonoff eWeLink sengaja disembunyikan dari pilihan perangkat baru (belum
           jadi cara setup resmi yang didukung penuh tim NEXBILL) — tapi kalau ada perangkat lama
@@ -1280,6 +1294,30 @@ function DeviceFormFields({
                 </option>
               ))}
             </select>
+          )}
+        </>
+      )}
+      {form.protocol === "cozylife_relay" && (
+        <>
+          {relayAgents.length === 0 ? (
+            <div className="col-span-full text-xs text-amber-400">
+              {t("devices.form.cozylifeNoAgent", "Smart plug CozyLife dikontrol lewat NexbillAgent di WiFi outlet. Pasang NexbillAgent dulu (tab Panduan), lalu tambahkan plug ini.")}
+            </div>
+          ) : (
+            <>
+              {relayAgents.length > 1 && (
+                <select className={cls} value={form.relayAgentId} onChange={(e) => setForm({ ...form, relayAgentId: e.target.value })}>
+                  <option value="">{t("devices.form.cozylifeSelectAgent", "— Pilih PC/HP agent yang satu WiFi dengan plug ini —")}</option>
+                  {relayAgents.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name} ({a.status === "online" ? t("devices.status.online", "online") : t("devices.status.offline", "offline")})</option>
+                  ))}
+                </select>
+              )}
+              <input className={cls} placeholder={t("devices.form.cozylifeIpPlaceholder", "IP smart plug (mis. 192.168.1.60)")} value={form.tvIp} onChange={(e) => setForm({ ...form, tvIp: e.target.value })} />
+              <div className="col-span-full text-[11px] leading-relaxed text-neutral-500">
+                {t("devices.form.cozylifeHint", "Pasang plug di aplikasi CozyLife (WiFi 2.4 GHz), lalu lihat IP-nya di router. Buat IP tetap (DHCP reservation) supaya tidak berubah. Butuh NexbillAgent 1.7 atau lebih baru.")}
+              </div>
+            </>
           )}
         </>
       )}

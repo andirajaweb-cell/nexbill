@@ -15,6 +15,7 @@ import { TvAppGuide, type GuideLevel } from "./tv-app-guide";
 import { SmartTvGuide } from "./smart-tv-guide";
 import "@/lib/i18n/dict-devices-smarttv";
 import "@/lib/i18n/dict-devices-guide-levels";
+import "@/lib/i18n/dict-devices-cozylife";
 
 /**
  * NexbillAgent v1.2 (2026-09-24): SATU zip untuk semua bahasa. Agent v1.2 memuat enam bahasa dalam
@@ -49,7 +50,7 @@ const FULL_GUIDE_URL = "/downloads/nexbill-agent/panduan-nexbillagent.html";
 const linkButtonCls =
   "inline-block rounded-lg px-3 py-2 text-xs font-medium transition bg-white/5 border border-white/10 text-neutral-100 hover:bg-white/10 hover:border-cyan-400/40";
 
-type SectionKey = "http" | "tuya" | "ewelink" | "tv";
+type SectionKey = "http" | "tuya" | "cozylife" | "ewelink" | "tv";
 
 /**
  * Step-by-step, outlet-facing setup guide for every device protocol on this page. Lives as its
@@ -116,6 +117,7 @@ export function DeviceSetupGuide() {
   // so re-enabling either one later is a one-line change back to this array.
   const sections: { key: SectionKey; title: string }[] = [
     { key: "tuya", title: t("devices.guide.tuya.title", "Tuya Smart Life") },
+    { key: "cozylife", title: t("devices.guide.cozylife.title", "Smart plug CozyLife (lewat NexbillAgent, tanpa cloud)") },
     { key: "tv", title: t("devices.guide.tv.title", "TV (Android/Google TV, Samsung, LG) via NexbillAgent") },
   ];
 
@@ -165,6 +167,20 @@ export function DeviceSetupGuide() {
                         'Kalau tombol Nyalakan/Matikan belum berfungsi setelah Langkah 4, cek dulu: (1) sudah isi Access ID/Secret Tuya Cloud API outlet ini di Pengaturan? (2) langganan IoT Core di akun Tuya itu masih aktif (belum expired)? Kalau sudah benar tapi tetap gagal, hubungi tim NEXBILL lewat menu Chat/Bantuan.'
                       )}
                     </p>
+                  </div>
+                )}
+
+                {s.key === "cozylife" && (
+                  <div className="space-y-2">
+                    <p>{t("devices.guide.cozylife.intro", "Untuk smart plug yang dipasang lewat aplikasi CozyLife. NEXBILL mengontrolnya langsung di WiFi outlet lewat NexbillAgent — tidak perlu akun cloud atau langganan apa pun.")}</p>
+                    <ol className="list-decimal space-y-1 pl-4">
+                      <li>{t("devices.guide.cozylife.s1", "Pasang NexbillAgent 1.7 atau lebih baru di PC kasir atau HP Android outlet (lihat bagian TV di bawah). Agent harus satu WiFi dengan smart plug.")}</li>
+                      <li>{t("devices.guide.cozylife.s2", "Pasang plug di aplikasi CozyLife dan sambungkan ke WiFi 2.4 GHz outlet. Coba nyalakan/matikan sekali dari aplikasi untuk memastikan plug tersambung.")}</li>
+                      <li>{t("devices.guide.cozylife.s3", "Cari IP plug di halaman router (daftar perangkat/DHCP client). Buat IP itu tetap (DHCP reservation/static lease) supaya tidak berganti setelah listrik padam.")}</li>
+                      <li>{t("devices.guide.cozylife.s4", "Di Kontrol Perangkat, tambah perangkat → pilih \"Smart plug CozyLife (lewat NexbillAgent)\" → isi nama dan IP plug → Simpan.")}</li>
+                      <li>{t("devices.guide.cozylife.s5", "Tekan Nyalakan/Matikan untuk menguji, lalu pasangkan perangkat ini ke unit rental. Saat internet putus, plug tetap bisa dikontrol dari Kontrol Lokal agent.")}</li>
+                    </ol>
+                    <p className="text-amber-400/90">{t("devices.guide.cozylife.trouble", "Kalau gagal: pastikan agent sudah versi 1.7+, plug menyala, IP benar, dan router tidak memakai AP/client isolation (perangkat WiFi harus bisa saling terhubung). Plug yang tidak memakai aplikasi CozyLife (mis. Tuya/Smart Life) pakai jenis perangkat Tuya.")}</p>
                   </div>
                 )}
 

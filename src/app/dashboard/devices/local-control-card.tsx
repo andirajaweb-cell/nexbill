@@ -18,7 +18,7 @@ interface LocalAgentView {
   supportsLocal: boolean;
   urls: string[];
   pin: string | null;
-  covered: { id: string; name: string; kind: "android_tv" | "tasmota" }[];
+  covered: { id: string; name: string; kind: "android_tv" | "tasmota" | "cozylife" }[];
   uncovered: { id: string; name: string; reason: LocalUncoveredReason; protocol?: string; deviceId?: string }[];
 }
 
@@ -144,7 +144,7 @@ export function LocalControlCard({ canManage, reloadSignal, onDeviceChanged }: {
                   {a.covered.length ? (
                     a.covered.map((u) => (
                       <span key={u.id} className="mr-1 inline-block rounded bg-emerald-500/15 px-1.5 py-0.5 text-emerald-200">
-                        {u.name} · {u.kind === "tasmota" ? t("devices.local.kind.plug", "Smart plug") : t("devices.local.kind.tv", "Android TV")}
+                        {u.name} · {u.kind === "tasmota" || u.kind === "cozylife" ? t("devices.local.kind.plug", "Smart plug") : t("devices.local.kind.tv", "Android TV")}
                       </span>
                     ))
                   ) : (
