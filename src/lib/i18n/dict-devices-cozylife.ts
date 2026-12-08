@@ -106,4 +106,12 @@ registerDict({
     fil: "Kung pumalya: tiyaking 1.7+ ang bersyon ng agent, naka-on ang plug, tama ang IP, at hindi naka-AP/client isolation ang router (dapat magkakonekta ang mga WiFi device). Ang plug na hindi gumagamit ng CozyLife app (hal. Tuya/Smart Life) ay gamitin ang uri ng device na Tuya.",
     vi: "Nếu không được: kiểm tra agent đã bản 1.7+, ổ cắm đang có điện, IP đúng, và router không bật AP/client isolation (các thiết bị WiFi phải kết nối được với nhau). Ổ cắm không dùng ứng dụng CozyLife (vd. Tuya/Smart Life) thì chọn loại thiết bị Tuya.",
   },
+  "devices.console.card.sharedWarn": {
+    id: "Satu perangkat dipakai {n} unit: perintah nyala/mati hanya sampai ke perangkat ini. Hubungkan setiap unit ke TV/perangkatnya sendiri.",
+    en: "One device is used by {n} units: on/off commands only reach this device. Link each unit to its own TV/device.",
+    ms: "Satu peranti digunakan oleh {n} unit: arahan hidup/mati hanya sampai ke peranti ini. Pautkan setiap unit ke TV/perantinya sendiri.",
+    th: "อุปกรณ์เดียวถูกใช้โดย {n} ยูนิต คำสั่งเปิด/ปิดจะไปถึงแค่อุปกรณ์นี้ ให้ผูกแต่ละยูนิตกับทีวี/อุปกรณ์ของตัวเอง",
+    fil: "Isang device ang gamit ng {n} unit: ang utos na on/off ay sa device na ito lang napupunta. I-link ang bawat unit sa sarili nitong TV/device.",
+    vi: "Một thiết bị đang dùng cho {n} unit: lệnh bật/tắt chỉ đến thiết bị này. Hãy gắn mỗi unit với TV/thiết bị riêng.",
+  },
 });

@@ -933,6 +933,11 @@ export default function DevicesPage() {
                           <Link2 size={11} /> {t("devices.console.card.noUnit", "Belum dihubungkan ke unit")}
                         </button>
                       )}
+                      {linked.length > 1 && (
+                        <button type="button" onClick={() => setTab("units")} className="mt-1 block text-left text-[11px] leading-snug text-amber-300 hover:underline">
+                          {t("devices.console.card.sharedWarn", "Satu perangkat dipakai {n} unit: perintah nyala/mati hanya sampai ke perangkat ini. Hubungkan setiap unit ke TV/perangkatnya sendiri.").replace("{n}", String(linked.length))}
+                        </button>
+                      )}
                     </div>
                   </div>
 

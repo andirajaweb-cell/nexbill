@@ -155,6 +155,22 @@ async function unitDevicesOn(unit: UnitRef, chain: DeviceRow[]): Promise<string 
   return [...notes, ...failures].join(" ") || null;
 }
 
+/** Nama unit LAIN yang masih punya sesi berjalan/dijeda dan memakai salah satu perangkat ini sebagai perangkat utamanya. */
+async function unitsStillPlayingOnDevices(unitId: string, deviceIds: string[]): Promise<string[]> {
+  if (!deviceIds.length) return [];
+  const others = await db
+    .select({ id: rentalUnits.id, name: rentalUnits.name })
+    .from(rentalUnits)
+    .where(and(inArray(rentalUnits.deviceId, deviceIds), ne(rentalUnits.id, unitId)));
+  if (!others.length) return [];
+  const active = await db
+    .select({ unitId: rentalSessions.rentalUnitId })
+    .from(rentalSessions)
+    .where(and(inArray(rentalSessions.rentalUnitId, others.map((u) => u.id)), inArray(rentalSessions.status, ["running", "paused"] as const)));
+  const busy = new Set(active.map((a) => a.unitId));
+  return others.filter((u) => busy.has(u.id)).map((u) => u.name);
+}
+
 /**
  * Mematikan/melepas unit lewat rantai kontrolnya (failover). Satu perangkat = perilaku lama persis.
  * Dengan cadangan: jalur paling atas dicoba dulu (aplikasi TV yang aktif → screensaver/standby lewat
@@ -162,6 +178,12 @@ async function unitDevicesOn(unit: UnitRef, chain: DeviceRow[]): Promise<string 
  */
 async function unitDevicesOff(unit: UnitRef, chain: DeviceRow[]): Promise<string | null> {
   const label = `Gagal mematikan device untuk unit ${unit.name}:`;
+  // Satu perangkat bisa (keliru) ditautkan ke beberapa unit — mis. satu TV Samsung untuk Reguler 5,
+  // 6, 7. Sesi selesai di satu unit TIDAK boleh mematikan TV yang sedang dipakai sesi unit lain.
+  const sharedWith = await unitsStillPlayingOnDevices(unit.id, chain.map((d) => d.id)).catch(() => [] as string[]);
+  if (sharedWith.length) {
+    return `Perangkat ${chain[0].name} tidak dimatikan karena juga terhubung ke unit ${sharedWith.join(", ")} yang sedang main. Hubungkan setiap unit ke TV/perangkatnya sendiri di Kontrol Perangkat › Unit & Perangkat.`;
+  }
   if (chain.length === 1) {
     const device = chain[0];
     // TV lewat Relay Agent: buka screensaver kalau otomatisasi aktif, selain itu tidurkan
