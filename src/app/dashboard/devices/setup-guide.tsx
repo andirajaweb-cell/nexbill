@@ -28,8 +28,10 @@ import "@/lib/i18n/dict-devices-cozylife";
  *
  * Zip v1.0 & v1.2 lama masih ada di folder yang sama tapi sudah tidak ditautkan dari sini.
  * v1.4 (Kontrol Lokal saat internet putus) dibangun dengan scripts/build-agent-exe.sh.
+ * v1.7 (layar Hubungkan TV, Samsung/LG, smart plug CozyLife) dibangun dari agent Windows lengkap:
+ *   AGENT_SRC=../nexbill-agent-dist/index.js bash scripts/build-agent-exe.sh
  */
-const AGENT_DOWNLOAD_URL = "/downloads/nexbill-agent/NexbillRelay-v1.4.zip";
+const AGENT_DOWNLOAD_URL = "/downloads/nexbill-agent/NexbillRelay-v1.7.zip";
 const DOWNLOAD_BY_LANG: Record<LangCode, string> = {
   id: AGENT_DOWNLOAD_URL,
   en: AGENT_DOWNLOAD_URL,

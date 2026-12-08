@@ -19,7 +19,8 @@
 # =====================================================================================
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-SRC="$ROOT/public/downloads/nexbill-agent/android/index.js"
+# AGENT_SRC: sumber lain, mis. agent Windows lengkap (../nexbill-agent-dist/index.js, punya layar Hubungkan TV).
+SRC="${AGENT_SRC:-$ROOT/public/downloads/nexbill-agent/android/index.js}"
 NODE_VERSION="${1:-$(node -p 'process.versions.node')}"
 AGENT_VERSION="$(node -p "require('$SRC').AGENT_VERSION")"
 OUT_ZIP="$ROOT/public/downloads/nexbill-agent/NexbillRelay-v${AGENT_VERSION%.*}.zip"
