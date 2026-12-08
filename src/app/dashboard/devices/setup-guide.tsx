@@ -13,6 +13,7 @@ import { URL_REKOMENDASI_SMART_PLUG } from "@/lib/tv/smart-plug-need";
 import { AndroidRelayGuide } from "./android-relay-guide";
 import { TvAppGuide, type GuideLevel } from "./tv-app-guide";
 import { SmartTvGuide } from "./smart-tv-guide";
+import { CozylifeGuide } from "./cozylife-guide";
 import "@/lib/i18n/dict-devices-smarttv";
 import "@/lib/i18n/dict-devices-guide-levels";
 import "@/lib/i18n/dict-devices-cozylife";
@@ -173,6 +174,25 @@ export function DeviceSetupGuide() {
                 )}
 
                 {s.key === "cozylife" && (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-neutral-500">{t("devices.guide.level.label", "Tampilan panduan:")}</span>
+                      <div className="flex flex-wrap gap-1 rounded-lg border border-neutral-800 bg-white/[0.02] p-1">
+                        {(["full", "quick"] as const).map((l) => (
+                          <button
+                            key={l}
+                            type="button"
+                            onClick={() => chooseLevel(l)}
+                            className={`rounded-md px-2.5 py-1 text-xs ${level === l ? "bg-cyan-500/15 text-cyan-300" : "text-neutral-400 hover:text-neutral-200"}`}
+                          >
+                            {l === "full" ? t("devices.guide.level.full", "Lengkap — untuk pemula") : t("devices.guide.level.quick", "Ringkas — sudah paham teknologi")}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    {level === "full" ? (
+                      <CozylifeGuide level={level} />
+                    ) : (
                   <div className="space-y-2">
                     <p>{t("devices.guide.cozylife.intro", "Untuk smart plug yang dipasang lewat aplikasi CozyLife. NEXBILL mengontrolnya langsung di WiFi outlet lewat NexbillAgent — tidak perlu akun cloud atau langganan apa pun.")}</p>
                     <ol className="list-decimal space-y-1 pl-4">
@@ -183,6 +203,8 @@ export function DeviceSetupGuide() {
                       <li>{t("devices.guide.cozylife.s5", "Tekan Nyalakan/Matikan untuk menguji, lalu pasangkan perangkat ini ke unit rental. Saat internet putus, plug tetap bisa dikontrol dari Kontrol Lokal agent.")}</li>
                     </ol>
                     <p className="text-amber-400/90">{t("devices.guide.cozylife.trouble", "Kalau gagal: pastikan agent sudah versi 1.7+, plug menyala, IP benar, dan router tidak memakai AP/client isolation (perangkat WiFi harus bisa saling terhubung). Plug yang tidak memakai aplikasi CozyLife (mis. Tuya/Smart Life) pakai jenis perangkat Tuya.")}</p>
+                  </div>
+                    )}
                   </div>
                 )}
 
