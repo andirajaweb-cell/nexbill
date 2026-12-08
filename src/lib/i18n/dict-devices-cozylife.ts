@@ -114,4 +114,12 @@ registerDict({
     fil: "Isang device ang gamit ng {n} unit: ang utos na on/off ay sa device na ito lang napupunta. I-link ang bawat unit sa sarili nitong TV/device.",
     vi: "Một thiết bị đang dùng cho {n} unit: lệnh bật/tắt chỉ đến thiết bị này. Hãy gắn mỗi unit với TV/thiết bị riêng.",
   },
+  "devices.guide.tv.downloadButtonVersion": {
+    id: "Unduh NexbillAgent v{version}",
+    en: "Download NexbillAgent v{version}",
+    ms: "Muat turun NexbillAgent v{version}",
+    th: "ดาวน์โหลด NexbillAgent v{version}",
+    fil: "I-download ang NexbillAgent v{version}",
+    vi: "Tải NexbillAgent v{version}",
+  },
 });

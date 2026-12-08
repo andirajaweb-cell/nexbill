@@ -54,7 +54,7 @@ const { execFile, execFileSync, spawn } = require('child_process');
 const http = require('http');
 const os = require('os');
 
-const AGENT_VERSION = '1.7.1';
+const AGENT_VERSION = '1.7.2';
 
 // .exe Windows: dulu dibangun dengan `pkg` (process.pkg), sejak v1.4 sebagai Node Single Executable
 // Application (node:sea). Keduanya diperlakukan sama: folder kerja = folder .exe, autostart & update aktif.
@@ -1163,11 +1163,33 @@ async function authorizedTvSocket(config, ip, platform, open, handshake) {
 
 // ---- Samsung -------------------------------------------------------------------------
 
+/** GET https dengan sertifikat self-signed TV (hanya ke IP LAN yang sudah divalidasi). */
+function httpsGetText(url, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { timeout: timeoutMs, rejectUnauthorized: false }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => {
+        if (body.length < 65536) body += c;
+      });
+      res.on('end', () => (res.statusCode === 200 ? resolve(body) : reject(new Error(`HTTP ${res.statusCode}`))));
+    });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+  });
+}
+
 async function samsungInfo(ip, timeoutMs) {
+  const ms = timeoutMs || SMART_TV_TIMEOUT_MS;
   try {
-    return parseSamsungInfo(await httpGetText(`http://${ip}:8001/api/v2/`, timeoutMs || SMART_TV_TIMEOUT_MS));
+    return parseSamsungInfo(await httpGetText(`http://${ip}:8001/api/v2/`, ms));
   } catch (err) {
-    return null;
+    // v1.7.2: sebagian firmware Samsung hanya membuka info perangkat di port aman 8002.
+    try {
+      return parseSamsungInfo(await httpsGetText(`https://${ip}:8002/api/v2/`, ms));
+    } catch (err2) {
+      return null;
+    }
   }
 }
 

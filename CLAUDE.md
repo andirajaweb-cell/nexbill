@@ -13,3 +13,4 @@
 - Migrasi SQL di `supabase/migrations/` dijalankan manual di Supabase — hindari migrasi baru bila bisa.
 - Materi publik tidak menyerang/menyebut pesaing; klaim harus bisa dibuktikan.
 - UI dashboard: semua teks lewat `t()` + kamus 6 bahasa (`src/lib/i18n/dict-*.ts`); dicek `hardcoded-text.test.ts`.
+- NexbillAgent berubah (`../nexbill-agent-dist/index.js`, juga salinan Termux `public/downloads/nexbill-agent/android/index.js`): naikkan `AGENT_VERSION` + `package.json`, jalankan `npm run selftest`, lalu `AGENT_SRC=../nexbill-agent-dist/index.js bash scripts/build-agent-exe.sh` — menghasilkan `public/downloads/nexbill-agent/NexbillAgent-<versi>.zip` + `latest-download.json` sehingga tombol unduh di tab Panduan langsung menunjuk versi terbaru (zip build lama terhapus otomatis).

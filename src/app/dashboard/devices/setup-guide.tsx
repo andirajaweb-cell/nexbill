@@ -2,7 +2,8 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { useDashboardLang, type LangCode } from "@/lib/i18n/dashboard-lang";
+import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
+import { useApi } from "@/lib/api/use-api";
 import { showAlert } from "@/lib/ui/dialog";
 import { setPsCursorLoading } from "@/lib/ui/ps-cursor";
 import "@/lib/i18n/dict-devices-guide";
@@ -32,15 +33,13 @@ import "@/lib/i18n/dict-devices-cozylife";
  * v1.7 (layar Hubungkan TV, Samsung/LG, smart plug CozyLife) dibangun dari agent Windows lengkap:
  *   AGENT_SRC=../nexbill-agent-dist/index.js bash scripts/build-agent-exe.sh
  */
-const AGENT_DOWNLOAD_URL = "/downloads/nexbill-agent/NexbillRelay-v1.7.zip";
-const DOWNLOAD_BY_LANG: Record<LangCode, string> = {
-  id: AGENT_DOWNLOAD_URL,
-  en: AGENT_DOWNLOAD_URL,
-  ms: AGENT_DOWNLOAD_URL,
-  th: AGENT_DOWNLOAD_URL,
-  fil: AGENT_DOWNLOAD_URL,
-  vi: AGENT_DOWNLOAD_URL,
-};
+/**
+ * Sejak 1.7.1 tombol unduh membaca public/downloads/nexbill-agent/latest-download.json yang ditulis
+ * scripts/build-agent-exe.sh setiap build — tidak perlu mengubah kode ini lagi tiap rilis. Nama zip
+ * berversi lengkap (NexbillAgent-1.7.1.zip) supaya browser/CDN tidak menyajikan zip versi lama.
+ */
+const AGENT_LATEST_JSON = "/downloads/nexbill-agent/latest-download.json";
+const AGENT_DOWNLOAD_FALLBACK = { version: "1.7.2", url: "/downloads/nexbill-agent/NexbillAgent-1.7.2.zip" };
 
 /**
  * Panduan lengkap untuk outlet (PC kasir, TV Android, masalah P01–P28, risiko). Satu file HTML
@@ -66,6 +65,9 @@ type SectionKey = "http" | "tuya" | "cozylife" | "ewelink" | "tv";
 export function DeviceSetupGuide() {
   const { t, lang } = useDashboardLang();
   const [open, setOpen] = useState<SectionKey | null>("tv");
+  // Versi NexbillAgent terbaru — lihat AGENT_LATEST_JSON (file statis Vercel selalu divalidasi ulang).
+  const { data: latestAgent } = useApi<{ version: string; url: string }>(AGENT_LATEST_JSON);
+  const agentDownload = latestAgent?.url && latestAgent?.version ? latestAgent : AGENT_DOWNLOAD_FALLBACK;
   const [requesting, setRequesting] = useState(false);
   // Relay Agent bisa dipasang di PC Windows (NexbillAgent.exe) atau di HP Android (Termux).
   const [tvPlatform, setTvPlatform] = useState<"app" | "pc" | "android" | "smarttv">("app");
@@ -377,8 +379,8 @@ export function DeviceSetupGuide() {
                           "Unduh file zip-nya, lalu extract ke folder mana saja di PC outlet. Satu file untuk semua bahasa — bahasanya dipilih saat aplikasi pertama kali dijalankan."
                         )}
                       </p>
-                      <a className={linkButtonCls} href={DOWNLOAD_BY_LANG[lang] ?? DOWNLOAD_BY_LANG.id} download>
-                        {t("devices.guide.tv.downloadButton", "Unduh NexbillAgent")}
+                      <a className={linkButtonCls} href={agentDownload.url} download>
+                        {t("devices.guide.tv.downloadButtonVersion", "Unduh NexbillAgent v{version}").replace("{version}", agentDownload.version)}
                       </a>
                     </div>
 

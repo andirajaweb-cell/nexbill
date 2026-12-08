@@ -6,7 +6,7 @@
 #  dibangun dari Linux/macOS/Windows tanpa `pkg` dan tanpa unduhan dari GitHub.
 #
 #  Pakai:  bash scripts/build-agent-exe.sh [versi-node]     (bawaan: versi `node` yang sedang dipakai)
-#  Hasil:  public/downloads/nexbill-agent/NexbillRelay-v<versi-agent>.zip berisi TEPAT empat file:
+#  Hasil:  public/downloads/nexbill-agent/NexbillAgent-<versi-lengkap>.zip (mis. NexbillAgent-1.7.1.zip) berisi TEPAT empat file:
 #          NexbillAgent.exe, adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll (adb diambil dari zip v1.2).
 #
 #  Catatan:
@@ -23,7 +23,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="${AGENT_SRC:-$ROOT/public/downloads/nexbill-agent/android/index.js}"
 NODE_VERSION="${1:-$(node -p 'process.versions.node')}"
 AGENT_VERSION="$(node -p "require('$SRC').AGENT_VERSION")"
-OUT_ZIP="$ROOT/public/downloads/nexbill-agent/NexbillRelay-v${AGENT_VERSION%.*}.zip"
+# Nama berversi lengkap: tiap rilis mendapat URL baru, jadi browser/CDN tidak pernah menyajikan zip lama.
+OUT_DIR="$ROOT/public/downloads/nexbill-agent"
+OUT_NAME="NexbillAgent-${AGENT_VERSION}.zip"
+OUT_ZIP="$OUT_DIR/$OUT_NAME"
 ADB_ZIP="$ROOT/public/downloads/nexbill-agent/NexbillRelay-v1.2.zip"
 WORK="$(mktemp -d)"
 trap 'echo "File kerja: $WORK"' EXIT
@@ -48,4 +51,13 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
     for f in ["NexbillAgent.exe", "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll"]:
         z.write(os.path.join(d, f), f)
 PY
-echo "Selesai: $OUT_ZIP"
+# Zip hasil build sebelumnya dihapus (repo tidak menumpuk puluhan MB per rilis); zip lama NexbillRelay-v1.x dibiarkan.
+find "$OUT_DIR" -maxdepth 1 -name 'NexbillAgent-*.zip' ! -name "$OUT_NAME" -delete
+# Dibaca tab Panduan (devices/setup-guide.tsx): tombol unduh selalu menunjuk versi terbaru.
+node -e '
+const fs=require("fs"),crypto=require("crypto");
+const [zip,name,version,out]=process.argv.slice(1);
+const buf=fs.readFileSync(zip);
+fs.writeFileSync(out, JSON.stringify({version,url:"/downloads/nexbill-agent/"+name,size:buf.length,sha256:crypto.createHash("sha256").update(buf).digest("hex"),builtAt:new Date().toISOString()},null,2)+"\n");
+' "$OUT_ZIP" "$OUT_NAME" "$AGENT_VERSION" "$OUT_DIR/latest-download.json"
+echo "Selesai: $OUT_ZIP (latest-download.json diperbarui)"
