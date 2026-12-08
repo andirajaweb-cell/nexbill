@@ -85,6 +85,7 @@ export default function AplikasiRentalPsPage() {
           { label: "Pelajari sisi billing & tagihan otomatisnya →", href: "/billing-rental-ps" },
           { label: "Lihat software rental PS versi lengkap →", href: "/software-rental-ps" },
           { label: "Cara sistem ini menyatukan operasional multi-cabang →", href: "/sistem-rental-ps" },
+          { label: "Panduan buka usaha rental PS: modal & cara memulai →", href: "/blog/usaha-rental-ps" },
         ]}
       />
     </>

@@ -3596,3 +3596,111 @@ export const activitySyncState = pgTable("activity_sync_state", {
   lastErrorAt: text("last_error_at"),
   updatedAt: text("updated_at").notNull().$defaultFn(nowIso),
 });
+
+// ---------------------------------------------------------------------------------------------
+// AI SEO Automation (Platform Admin › AI SEO) — migrasi supabase/migrations/0042_seo_automation.sql.
+// Konten buatan AI WAJIB disetujui admin sebelum tayang di /artikel/[slug]; posting media sosial &
+// YouTube diambil n8n di VPS lewat /api/seo/queue (lib/seo/*).
+// ---------------------------------------------------------------------------------------------
+export const seoKeywords = pgTable(
+  "seo_keywords",
+  {
+    id: id(),
+    keyword: text("keyword").notNull(),
+    normalized: text("normalized").notNull(),
+    cluster: text("cluster"),
+    intent: text("intent").notNull().default("informational"),
+    source: text("source").notNull().default("manual"),
+    impressions: integer("impressions").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+    priority: integer("priority").notNull().default(0),
+    status: text("status").notNull().default("new"),
+    targetUrl: text("target_url"),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull().$defaultFn(nowIso),
+    updatedAt: text("updated_at").notNull().$defaultFn(nowIso),
+  },
+  (t) => [uniqueIndex("seo_keywords_normalized_idx").on(t.normalized), index("seo_keywords_status_idx").on(t.status, t.priority)]
+);
+
+export const seoContents = pgTable(
+  "seo_contents",
+  {
+    id: id(),
+    keywordId: text("keyword_id").references(() => seoKeywords.id, { onDelete: "set null" }),
+    lang: text("lang").notNull().default("id"),
+    title: text("title").notNull(),
+    slug: text("slug").notNull(),
+    metaTitle: text("meta_title"),
+    metaDescription: text("meta_description"),
+    bodyMd: text("body_md").notNull().default(""),
+    faqJson: text("faq_json"),
+    socialJson: text("social_json"),
+    youtubeJson: text("youtube_json"),
+    seoScore: integer("seo_score").notNull().default(0),
+    seoIssuesJson: text("seo_issues_json"),
+    status: text("status").notNull().default("draft"),
+    approvedBy: text("approved_by"),
+    publishedAt: text("published_at"),
+    createdAt: text("created_at").notNull().$defaultFn(nowIso),
+    updatedAt: text("updated_at").notNull().$defaultFn(nowIso),
+  },
+  (t) => [uniqueIndex("seo_contents_slug_idx").on(t.lang, t.slug), index("seo_contents_status_idx").on(t.status, t.updatedAt)]
+);
+
+export const seoDistribution = pgTable(
+  "seo_distribution",
+  {
+    id: id(),
+    contentId: text("content_id")
+      .notNull()
+      .references(() => seoContents.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull(),
+    status: text("status").notNull().default("queued"),
+    scheduledAt: text("scheduled_at"),
+    payloadJson: text("payload_json"),
+    externalUrl: text("external_url"),
+    error: text("error"),
+    attempts: integer("attempts").notNull().default(0),
+    createdAt: text("created_at").notNull().$defaultFn(nowIso),
+    updatedAt: text("updated_at").notNull().$defaultFn(nowIso),
+  },
+  (t) => [index("seo_distribution_queue_idx").on(t.status, t.scheduledAt), index("seo_distribution_content_idx").on(t.contentId)]
+);
+
+export const seoOutreach = pgTable(
+  "seo_outreach",
+  {
+    id: id(),
+    targetName: text("target_name").notNull(),
+    targetUrl: text("target_url"),
+    contact: text("contact"),
+    kind: text("kind").notNull().default("community"),
+    status: text("status").notNull().default("idea"),
+    pitchSubject: text("pitch_subject"),
+    pitchBody: text("pitch_body"),
+    contentId: text("content_id").references(() => seoContents.id, { onDelete: "set null" }),
+    backlinkUrl: text("backlink_url"),
+    notes: text("notes"),
+    createdAt: text("created_at").notNull().$defaultFn(nowIso),
+    updatedAt: text("updated_at").notNull().$defaultFn(nowIso),
+  },
+  (t) => [index("seo_outreach_status_idx").on(t.status, t.updatedAt)]
+);
+
+export const seoMetrics = pgTable(
+  "seo_metrics",
+  {
+    id: id(),
+    keywordId: text("keyword_id").references(() => seoKeywords.id, { onDelete: "cascade" }),
+    query: text("query").notNull(),
+    date: text("date").notNull(),
+    source: text("source").notNull().default("gsc"),
+    position: real("position"),
+    impressions: integer("impressions").notNull().default(0),
+    clicks: integer("clicks").notNull().default(0),
+    page: text("page"),
+    createdAt: text("created_at").notNull().$defaultFn(nowIso),
+  },
+  (t) => [uniqueIndex("seo_metrics_unique_idx").on(t.query, t.date, t.source), index("seo_metrics_keyword_idx").on(t.keywordId, t.date)]
+);

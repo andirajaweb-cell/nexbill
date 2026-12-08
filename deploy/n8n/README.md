@@ -178,3 +178,19 @@ N8N_ENCRYPTION_KEY=... N8N_SECURE_COOKIE=false N8N_DIAGNOSTICS_ENABLED=false N8N
 - Backup: `docker run --rm -v n8n_n8n_data:/d -v $PWD:/b alpine tar czf /b/n8n-backup.tgz -C /d .`
   Nama volume bisa dicek dengan `docker volume ls`.
 - Ekspor workflow setelah diubah (⋯ → Download), lalu simpan ke `deploy/n8n/workflows/` supaya tercatat di Git.
+
+## AI SEO — posting media sosial & YouTube (workflow kedua)
+
+Modul **Platform Admin › AI SEO Automation** menaruh konten yang sudah disetujui ke antrean. n8n mengambilnya
+(pull — n8n tetap tidak dibuka ke internet):
+
+1. Isi env `SEO_N8N_TOKEN` (acak, ≥ 32 karakter: `openssl rand -hex 32`) di Vercel, lalu redeploy.
+2. Di n8n: **Credentials → New → Header Auth**, Name `Authorization`, Value `Bearer <SEO_N8N_TOKEN>`.
+3. Impor `workflows/seo-social-publisher.json`, pilih kredensial tadi di node *Ambil antrean NEXBILL* dan *Lapor hasil ke NEXBILL*.
+4. Ganti tiap node *Posting …* dengan node resmi platformnya (Facebook Graph API untuk Facebook Page & Instagram,
+   YouTube › Upload, X › Create Tweet, HTTP Request untuk TikTok). Kembalikan `{ id, status: "posted", externalUrl }`.
+   Selama node belum diganti, item dilaporkan `skipped` sehingga terlihat jelas di tab Distribusi.
+5. Aktifkan workflow. Antrean diperiksa tiap 15 menit; item yang tidak dilaporkan dalam 30 menit diantrekan ulang (maks. 3×).
+
+Opsional: workflow terjadwal yang membaca Google Search Console lalu `POST https://dashboard.nexbill.id/api/seo/metrics`
+dengan body `{ "date": "YYYY-MM-DD", "rows": [{ "query", "clicks", "impressions", "position" }] }` dan kredensial yang sama.

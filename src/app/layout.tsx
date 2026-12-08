@@ -29,13 +29,13 @@ export { SITE_URL };
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "NEXBILL — Sistem Billing All-in-One untuk Rental PlayStation",
+    default: "NEXBILL — Aplikasi Billing Rental PS & Kasir PlayStation",
     template: "%s | NEXBILL"
   },
-  description: "Kelola rental PlayStation Anda dalam satu sistem: kasir, kontrol TV/konsol otomatis, booking online, membership, laporan keuangan lengkap, dan AI assistant. Paket Starter mulai Rp6.000/unit/bulan, Pro Rp199.000/outlet/bulan — coba gratis 30 hari.",
+  description: "Aplikasi billing rental PS all-in-one: timer & tagihan otomatis sampai detik, TV mati-nyala sendiri, kasir dari HP, booking online, member, dan laporan keuangan. Mulai Rp6.000/unit/bulan — coba gratis 30 hari.",
   keywords: [
     // 🇮🇩 Indonesia
-    "billing PS", "software rental PlayStation", "aplikasi kasir rental PS", 
+    "billing PS", "billing rental PS", "aplikasi billing rental PS", "aplikasi rental PS", "software billing rental PS", "timer rental PS", "software rental PlayStation", "aplikasi kasir rental PS", 
     // 🇬🇧 English (Global)
     "PlayStation rental billing software", "game center management system", "PS5 TV automation control", "console rental POS",
     // 🇲🇾 Malaysia

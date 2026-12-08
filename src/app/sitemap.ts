@@ -1,13 +1,17 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "./layout";
 import { allBlogPaths } from "@/components/blog/blog-data";
+import { listPublishedArticles } from "@/lib/seo/service";
+
+// Artikel AI SEO yang sudah diterbitkan admin ikut masuk sitemap (dibaca ulang tiap jam).
+export const revalidate = 3600;
 
 // Auto-generated /sitemap.xml (Next.js App Router convention). Only public marketing pages are
 // listed here — /dashboard, /platform-admin, /api, /receipt, /payment, /book/[slug] etc. are
 // private/dynamic/per-outlet routes that should never be indexed (see robots.ts, which blocks
 // them outright). Keeping this list in sync with real routes under src/app is what lets Google
 // discover every public page without relying on internal link-crawling alone.
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
 
   const routes: { path: string; priority: number; changeFrequency: MetadataRoute.Sitemap[number]["changeFrequency"] }[] = [
@@ -53,10 +57,25 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "/hapus-akun", priority: 0.2, changeFrequency: "yearly" },
   ];
 
-  return routes.map((route) => ({
+  const base: MetadataRoute.Sitemap = routes.map((route) => ({
     url: `${SITE_URL}${route.path}`,
     lastModified: now,
     changeFrequency: route.changeFrequency,
     priority: route.priority,
   }));
+
+  // Platform Admin › AI SEO: hanya artikel berstatus "published". Tabel belum dimigrasi → dilewati.
+  let articles: Awaited<ReturnType<typeof listPublishedArticles>> = [];
+  try {
+    articles = await listPublishedArticles();
+  } catch {
+    articles = [];
+  }
+  if (articles.length) {
+    base.push({ url: `${SITE_URL}/artikel`, lastModified: now, changeFrequency: "weekly", priority: 0.7 });
+    for (const a of articles) {
+      base.push({ url: `${SITE_URL}/artikel/${a.slug}`, lastModified: new Date(a.updatedAt), changeFrequency: "monthly", priority: 0.7 });
+    }
+  }
+  return base;
 }

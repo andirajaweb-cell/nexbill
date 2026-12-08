@@ -85,6 +85,7 @@ export default function SistemRentalPsPage() {
           { label: "Detail perhitungan billing per detiknya →", href: "/billing-rental-ps" },
           { label: "Versi ringkas sebagai aplikasi harian →", href: "/aplikasi-rental-ps" },
           { label: "Cakupan penuh dua belas modul software →", href: "/software-rental-ps" },
+          { label: "Cara memulai usaha rental PS untuk pemula →", href: "/blog/usaha-rental-ps/cara-memulai-usaha-rental-ps" },
         ]}
       />
     </>

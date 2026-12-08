@@ -1,0 +1,415 @@
+{
+  "name": "NEXBILL — AI SEO: posting media sosial & YouTube",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "ac3c7a22-00bf-4691-9802-049d1ee400ff",
+      "name": "Tiap 15 menit",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://dashboard.nexbill.id/api/seo/queue?limit=10",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "a63787d0-300a-4e5b-af10-9dc3e7c621fb",
+      "name": "Ambil antrean NEXBILL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "NEXBILL SEO token (Authorization: Bearer …)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "items",
+        "options": {}
+      },
+      "id": "0de46b2d-2f85-47ad-bf72-d20932ca2d52",
+      "name": "Pecah per item",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "instagram",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "instagram"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "facebook",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "facebook"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "tiktok",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "tiktok"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "youtube",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "youtube"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.channel }}",
+                    "rightValue": "x",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "x"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "51072bf7-c0b4-4c8d-8d2a-97c621a68a61",
+      "name": "Per kanal",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GANTI node ini dengan node posting Instagram (mis. node Facebook Graph API: /{ig-user-id}/media + /media_publish) yang memakai kredensial akun NEXBILL Anda.\n// Data yang tersedia: $json.id, $json.channel, $json.payload (caption, link, title).\n// Setelah posting berhasil, kembalikan URL postingan sebagai externalUrl.\nreturn items.map((it) => ({ json: { id: it.json.id, status: \"skipped\", externalUrl: null, error: \"Node posting Instagram belum dipasang di n8n\" } }));"
+      },
+      "id": "d85ba29b-4199-4a5b-9b7e-8ab570573c50",
+      "name": "Posting Instagram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GANTI node ini dengan node posting Facebook Page (mis. node Facebook Graph API: POST /{page-id}/feed dengan message & link) yang memakai kredensial akun NEXBILL Anda.\n// Data yang tersedia: $json.id, $json.channel, $json.payload (message, link, title).\n// Setelah posting berhasil, kembalikan URL postingan sebagai externalUrl.\nreturn items.map((it) => ({ json: { id: it.json.id, status: \"skipped\", externalUrl: null, error: \"Node posting Facebook Page belum dipasang di n8n\" } }));"
+      },
+      "id": "42a33bf4-d32a-4f19-8f3b-a0cfff512636",
+      "name": "Posting Facebook Page",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GANTI node ini dengan node posting TikTok (mis. HTTP Request ke TikTok Content Posting API (butuh file video)) yang memakai kredensial akun NEXBILL Anda.\n// Data yang tersedia: $json.id, $json.channel, $json.payload (caption, script, link).\n// Setelah posting berhasil, kembalikan URL postingan sebagai externalUrl.\nreturn items.map((it) => ({ json: { id: it.json.id, status: \"skipped\", externalUrl: null, error: \"Node posting TikTok belum dipasang di n8n\" } }));"
+      },
+      "id": "6965f0de-6225-4b34-8a90-89d66a190440",
+      "name": "Posting TikTok",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GANTI node ini dengan node posting YouTube (mis. node YouTube › Video › Upload (butuh file video)) yang memakai kredensial akun NEXBILL Anda.\n// Data yang tersedia: $json.id, $json.channel, $json.payload (title, description, tags, shortScript, longOutline, thumbnailText, link).\n// Setelah posting berhasil, kembalikan URL postingan sebagai externalUrl.\nreturn items.map((it) => ({ json: { id: it.json.id, status: \"skipped\", externalUrl: null, error: \"Node posting YouTube belum dipasang di n8n\" } }));"
+      },
+      "id": "9557e786-9956-4e71-91c4-bffbe456a7c8",
+      "name": "Posting YouTube",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GANTI node ini dengan node posting X (Twitter) (mis. node X/Twitter › Create Tweet) yang memakai kredensial akun NEXBILL Anda.\n// Data yang tersedia: $json.id, $json.channel, $json.payload (text, link).\n// Setelah posting berhasil, kembalikan URL postingan sebagai externalUrl.\nreturn items.map((it) => ({ json: { id: it.json.id, status: \"skipped\", externalUrl: null, error: \"Node posting X (Twitter) belum dipasang di n8n\" } }));"
+      },
+      "id": "c9de4822-4f3f-46e1-a9c1-cc21b0435579",
+      "name": "Posting X (Twitter)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://dashboard.nexbill.id/api/seo/queue/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ status: $json.status || 'posted', externalUrl: $json.externalUrl || null, error: $json.error || null }) }}",
+        "options": {}
+      },
+      "id": "d0d22f63-31ad-4220-8799-130278554dfc",
+      "name": "Lapor hasil ke NEXBILL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1160,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "NEXBILL SEO token (Authorization: Bearer …)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Tiap 15 menit": {
+      "main": [
+        [
+          {
+            "node": "Ambil antrean NEXBILL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ambil antrean NEXBILL": {
+      "main": [
+        [
+          {
+            "node": "Pecah per item",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pecah per item": {
+      "main": [
+        [
+          {
+            "node": "Per kanal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Per kanal": {
+      "main": [
+        [
+          {
+            "node": "Posting Instagram",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Posting Facebook Page",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Posting TikTok",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Posting YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Posting X (Twitter)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Posting Instagram": {
+      "main": [
+        [
+          {
+            "node": "Lapor hasil ke NEXBILL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Posting Facebook Page": {
+      "main": [
+        [
+          {
+            "node": "Lapor hasil ke NEXBILL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Posting TikTok": {
+      "main": [
+        [
+          {
+            "node": "Lapor hasil ke NEXBILL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Posting YouTube": {
+      "main": [
+        [
+          {
+            "node": "Lapor hasil ke NEXBILL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Posting X (Twitter)": {
+      "main": [
+        [
+          {
+            "node": "Lapor hasil ke NEXBILL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "note": "Ambil antrean dari Platform Admin › AI SEO (GET /api/seo/queue), posting per kanal, lalu lapor (POST /api/seo/queue/{id}). Ganti node 'Posting …' dengan node resmi n8n untuk tiap platform."
+  }
+}

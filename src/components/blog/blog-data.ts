@@ -49,6 +49,25 @@ export const BLOG_CLUSTERS: BlogCluster[] = [
       en: "Guides to pricing PS rentals, break-even analysis, closing cashier shifts and the daily operations of a PlayStation rental — NEXBILL's billing & operations articles.",
     },
   },
+  {
+    key: "business",
+    slug: { id: "usaha-rental-ps", en: "ps-rental-business" },
+    label: { id: "Usaha Rental PS", en: "Starting a PS Rental" },
+    heading: { id: "Panduan Usaha Rental PS", en: "Starting a PS Rental Business" },
+    desc: {
+      id: "Modal, cara memulai, usaha di rumah atau desa, dan cara pasang billing untuk rental PS baru.",
+      en: "Startup costs, how to get started, home and village outlets, and setting up billing for a new PS rental.",
+    },
+    intro: {
+      id: "Panduan untuk yang sedang merencanakan atau baru membuka rental PlayStation: menghitung modal, menyiapkan outlet dari nol, menilai lokasi rumahan dan desa, sampai memasang billing dengan timer otomatis.",
+      en: "Guides for anyone planning or just opening a PlayStation rental: working out startup costs, preparing an outlet from scratch, judging home and village locations, and setting up billing with automatic timers.",
+    },
+    metaTitle: { id: "Panduan Usaha Rental PS: Modal, Cara Memulai & Billing", en: "Starting a PS Rental Business: Costs, Setup & Billing" },
+    metaDescription: {
+      id: "Cara memulai usaha rental PS: rincian modal PS3/PS4/PS5, checklist persiapan, usaha rental PS di rumah atau desa, dan cara pasang billing rental PS dengan timer otomatis.",
+      en: "How to start a PS rental business: PS3/PS4/PS5 startup cost breakdown, a preparation checklist, home and village rentals, and setting up PS rental billing with automatic timers.",
+    },
+  },
 ];
 
 export interface BlogArticleMeta {
@@ -169,6 +188,74 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     readingTime: { id: "7 menit baca", en: "7 min read" },
     publishedAt: "2026-08-28",
   },
+  {
+    key: "startupCost",
+    cluster: "business",
+    slug: { id: "modal-buka-usaha-rental-ps", en: "ps-rental-startup-costs" },
+    title: { id: "Modal Buka Usaha Rental PS: Rincian Biaya PS3, PS4 & PS5 dan Cara Menghitungnya", en: "PS Rental Startup Costs: A PS3, PS4 & PS5 Cost Breakdown and How to Work It Out" },
+    shortTitle: { id: "Modal Buka Usaha Rental PS: Rincian Biaya", en: "PS Rental Startup Costs" },
+    dek: {
+      id: "\"Buka rental PS modal berapa?\" Jawabannya tergantung jumlah unit, generasi konsol, dan tempat. Ini daftar pos biaya lengkap dan cara menghitung modal Anda sendiri.",
+      en: "\"How much does it cost to open a PS rental?\" It depends on the number of units, the console generation and the venue. Here is the full list of cost items and how to work out your own budget.",
+    },
+    summary: {
+      id: "Pos biaya awal dan bulanan rental PS, contoh hitungan 4 unit, dan cara menekan modal tanpa mengorbankan pelanggan.",
+      en: "Upfront and monthly cost items for a PS rental, a 4-unit worked example, and how to keep costs down without hurting customers.",
+    },
+    readingTime: { id: "9 menit baca", en: "9 min read" },
+    publishedAt: "2026-12-08",
+  },
+  {
+    key: "startGuide",
+    cluster: "business",
+    slug: { id: "cara-memulai-usaha-rental-ps", en: "how-to-start-a-ps-rental-business" },
+    title: { id: "Cara Memulai Usaha Rental PS untuk Pemula: Checklist dari Persiapan sampai Hari Pertama", en: "How to Start a PS Rental Business: A Beginner's Checklist from Planning to Opening Day" },
+    shortTitle: { id: "Cara Memulai Usaha Rental PS untuk Pemula", en: "How to Start a PS Rental Business" },
+    dek: {
+      id: "Membuka rental PS bukan cuma beli konsol dan TV. Ini urutan langkah yang membuat outlet baru langsung rapi sejak hari pertama — dari riset lokasi sampai aturan kasir.",
+      en: "Opening a PS rental is more than buying consoles and TVs. Here is the order of steps that keeps a new outlet tidy from day one — from location research to cashier rules.",
+    },
+    summary: {
+      id: "Delapan langkah memulai rental PS: riset lokasi, pilih konsol, tata ruang, tarif, sistem kasir, sampai hari pertama buka.",
+      en: "Eight steps to start a PS rental: location research, choosing consoles, layout, pricing, a cashier system, and opening day.",
+    },
+    readingTime: { id: "10 menit baca", en: "10 min read" },
+    publishedAt: "2026-12-08",
+  },
+  {
+    key: "homeVillage",
+    cluster: "business",
+    slug: { id: "usaha-rental-ps-di-rumah-dan-desa", en: "home-and-village-ps-rental" },
+    title: { id: "Usaha Rental PS di Rumah atau di Desa: Masih Menguntungkan? Ini Cara Menilainya", en: "Running a PS Rental from Home or in a Village: Is It Still Worth It? How to Judge It" },
+    shortTitle: { id: "Usaha Rental PS di Rumah atau di Desa", en: "PS Rental from Home or in a Village" },
+    dek: {
+      id: "Rental PS rumahan dan di desa punya biaya tetap rendah, tapi pasarnya terbatas. Cara menilai apakah lokasi Anda cukup ramai — dan cara mengelolanya supaya tidak menyita seluruh waktu Anda.",
+      en: "Home and village PS rentals have low fixed costs but a limited market. How to judge whether your location is busy enough — and how to run it without it taking over your whole day.",
+    },
+    summary: {
+      id: "Kelebihan, risiko, dan hitungan sederhana untuk rental PS rumahan atau di desa, plus cara mengelolanya dengan sedikit tenaga.",
+      en: "Pros, risks and simple numbers for a home or village PS rental, plus how to run it with little manpower.",
+    },
+    readingTime: { id: "8 menit baca", en: "8 min read" },
+    publishedAt: "2026-12-08",
+  },
+  {
+    key: "billingSetup",
+    cluster: "business",
+    slug: { id: "cara-pasang-billing-rental-ps", en: "how-to-set-up-ps-rental-billing" },
+    title: { id: "Cara Pasang Billing Rental PS: Timer Otomatis dan TV Mati Sendiri", en: "How to Set Up PS Rental Billing: Automatic Timers and TVs That Switch Off by Themselves" },
+    shortTitle: { id: "Cara Pasang Billing Rental PS", en: "How to Set Up PS Rental Billing" },
+    dek: {
+      id: "Dari stopwatch manual sampai TV yang mati sendiri saat waktu habis: pilihan cara kerja billing rental PS, apa yang perlu dibeli untuk tiap jenis TV, dan urutan pemasangannya.",
+      en: "From a manual stopwatch to TVs that switch off when time runs out: how PS rental billing works, what to buy for each type of TV, and the order to set it up in.",
+    },
+    summary: {
+      id: "Cara kerja billing & timer rental PS, kebutuhan alat per jenis TV (Android TV, Samsung/LG, TV biasa), dan langkah pasangnya.",
+      en: "How PS rental billing and timers work, the hardware each TV type needs (Android TV, Samsung/LG, standard TVs) and the setup steps.",
+    },
+    readingTime: { id: "9 menit baca", en: "9 min read" },
+    publishedAt: "2026-12-08",
+  },
 ];
 
 /** Halaman pilar (produk) per bahasa — tujuan tautan "Terkait dengan NEXBILL". */
@@ -233,7 +320,7 @@ export const BLOG_UI: Record<BlogLang, {
     indexTitle: "Blog NEXBILL",
     indexIntro: "Panduan praktis mengelola bisnis rental PlayStation, ditulis dari pengalaman langsung mengoperasikan outlet — bukan konten generik.",
     indexMetaTitle: "Blog NEXBILL — Bisnis, Billing & Operasional Rental PlayStation",
-    indexMetaDescription: "Panduan praktis mengelola bisnis rental PlayStation — dari cara hitung tarif sewa, BEP, sampai operasional kasir harian, ditulis dari pengalaman langsung.",
+    indexMetaDescription: "Panduan praktis usaha rental PlayStation — modal buka rental PS, cara memulai, cara pasang billing, hitung tarif sewa, BEP, sampai operasional kasir harian, ditulis dari pengalaman langsung.",
     otherLanguage: "Read in English",
   },
   en: {
@@ -246,7 +333,7 @@ export const BLOG_UI: Record<BlogLang, {
     indexTitle: "NEXBILL Blog",
     indexIntro: "Practical guides to running a PlayStation rental business, written from first-hand experience operating an outlet — not generic content.",
     indexMetaTitle: "NEXBILL Blog — PlayStation Rental Business, Billing & Operations",
-    indexMetaDescription: "Practical guides to running a PlayStation rental business — from setting rental rates and break-even analysis to daily cashier operations, written from first-hand experience.",
+    indexMetaDescription: "Practical guides to the PlayStation rental business — startup costs, how to get started, setting up billing, rental pricing, break-even analysis and daily cashier operations, written from first-hand experience.",
     otherLanguage: "Baca dalam Bahasa Indonesia",
   },
 };

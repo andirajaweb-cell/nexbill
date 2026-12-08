@@ -1,0 +1,40 @@
+# NEXBILL
+
+> NEXBILL is an all-in-one billing and management app for PlayStation (PS3/PS4/PS5) rental outlets and gaming centers, built in Indonesia. It times each rental session to the second, calculates the bill automatically (hourly rates, bundles, member prices), switches TVs on and off with each session, and runs the cashier, online booking, membership, shift closing and financial reports. Starter plan from Rp6.000 per PS unit per month (minimum 5 units); Pro Rp199.000 per outlet per month with unlimited units. 30-day free trial with every feature, no credit card. Available in Indonesian, English, Malay, Thai, Filipino and Vietnamese.
+
+Key facts:
+- TV control: NEXBILL TV app for Android TV / Google TV (6-digit pairing, no PC), Samsung (Tizen) and LG (webOS) TVs to standby over WiFi via NexbillAgent, and WiFi smart plugs (NEXBILL, Tuya / Smart Life, Tasmota) for other TVs. Automatic failover between control paths.
+- Offline Mode: sessions keep running and screens still lock on time when the internet drops; data syncs when back online.
+- Runs on an Android phone as the cashier (Bluetooth receipt printer, barcode scanning) or on any computer browser.
+- Pro adds full bookkeeping to the SAK EMKM standard (balance sheet, cash flow, closing), asset depreciation, PPOB, shift anti-fraud controls, AI Business Assistant and multi-branch management.
+- Support 24 hours via WhatsApp, Telegram and in-dashboard Customer Service (human replies during working hours).
+- Contact: WhatsApp +62 856 0332 2222 · https://www.nexbill.id
+
+## Product pages (Indonesian)
+- [Beranda](https://www.nexbill.id/): overview, features, pricing, FAQ
+- [Harga](https://www.nexbill.id/harga): Starter vs Pro, full plan comparison, cost examples
+- [Fitur](https://www.nexbill.id/fitur): all features by group
+- [TV mati-nyala otomatis](https://www.nexbill.id/kontrol-tv-otomatis): which control method fits each TV type
+- [Cara mulai](https://www.nexbill.id/cara-mulai): from sign-up to the first session
+- [Demo](https://www.nexbill.id/demo): public demo account, no sign-up
+- [Billing rental PS](https://www.nexbill.id/billing-rental-ps)
+- [Aplikasi rental PS](https://www.nexbill.id/aplikasi-rental-ps)
+- [Software rental PS](https://www.nexbill.id/software-rental-ps)
+- [Sistem rental PS](https://www.nexbill.id/sistem-rental-ps)
+- [Kalkulator kebocoran kas](https://www.nexbill.id/kalkulator-kebocoran)
+- [Katalog fitur lengkap](https://www.nexbill.id/downloads/katalog-fitur-nexbill.html)
+
+## Product pages (English)
+- [PlayStation rental billing software](https://www.nexbill.id/en/playstation-rental-billing-software)
+- [PlayStation rental app](https://www.nexbill.id/en/playstation-rental-app)
+- [PlayStation rental management software](https://www.nexbill.id/en/playstation-rental-management-software)
+- [PS rental system](https://www.nexbill.id/en/ps-rental-system)
+
+## Guides (blog)
+- [Panduan usaha rental PS](https://www.nexbill.id/blog/usaha-rental-ps): startup costs, getting started, home/village rentals, setting up billing
+- [Billing & operasional rental PS](https://www.nexbill.id/blog/billing-dan-operasional): pricing, break-even, cashier mistakes, shift closing, PS4 vs PS5 pricing, multi-branch
+- [English blog](https://www.nexbill.id/en/blog)
+
+## Optional
+- [Kebijakan privasi](https://www.nexbill.id/kebijakan-privasi)
+- [Syarat & ketentuan](https://www.nexbill.id/syarat-ketentuan)

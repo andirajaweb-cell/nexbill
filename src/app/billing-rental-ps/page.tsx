@@ -86,6 +86,7 @@ export default function BillingRentalPsPage() {
           { label: "Lihat NEXBILL sebagai aplikasi rental PS →", href: "/aplikasi-rental-ps" },
           { label: "Software rental PS lengkap dengan kontrol unit →", href: "/software-rental-ps" },
           { label: "Sistem rental PS end-to-end untuk multi-cabang →", href: "/sistem-rental-ps" },
+          { label: "Panduan cara pasang billing rental PS & timer otomatis →", href: "/blog/usaha-rental-ps/cara-pasang-billing-rental-ps" },
         ]}
       />
     </>

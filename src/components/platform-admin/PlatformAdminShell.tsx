@@ -31,6 +31,7 @@ import {
   Tv,
   Users,
   X,
+  SearchCheck,
 } from "lucide-react";
 import { PlatformAdminTopBar } from "./PlatformAdminTopBar";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
@@ -53,6 +54,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/platform-admin/outlets", label: "Outlet / Merchant", icon: Store },
       { href: "/platform-admin/leads", label: "Leads & CRM", icon: Users },
       { href: "/platform-admin/google-ads", label: "Google Ads (Konversi)", icon: MousePointerClick },
+      { href: "/platform-admin/seo", label: "AI SEO Automation", icon: SearchCheck },
       { href: "/platform-admin/whatsapp-bot", label: "WhatsApp Bot (CRM)", icon: MessageCircle },
       { href: "/platform-admin/telegram-bot", label: "Telegram Bot (Support)", icon: Send },
       { href: "/platform-admin/announcements", label: "Pengumuman", icon: Megaphone },

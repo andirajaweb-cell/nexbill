@@ -86,6 +86,7 @@ export default function SoftwareRentalPsPage() {
           { label: "Sisi kasir & billing presisi detiknya →", href: "/billing-rental-ps" },
           { label: "Versi paling sederhana sebagai aplikasi →", href: "/aplikasi-rental-ps" },
           { label: "Bagaimana sistem ini bekerja untuk multi-cabang →", href: "/sistem-rental-ps" },
+          { label: "Rincian modal buka usaha rental PS →", href: "/blog/usaha-rental-ps/modal-buka-usaha-rental-ps" },
         ]}
       />
     </>
