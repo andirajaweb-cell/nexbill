@@ -1,12 +1,12 @@
 "use client";
 import { useIsAndroidApp } from "@/lib/app-mode";
 import "@/lib/i18n/dict-app-mode";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth/client";
 import { useApi } from "@/lib/api/use-api";
 import { Button } from "@/components/ui/Button";
-import { Lock } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-shell";
 
@@ -64,7 +64,9 @@ export function SubscriptionGate({ children }: { children: React.ReactNode }) {
   // navigation (same "never go stale" intent as before, and still drives the lazy lifecycle
   // self-heal in getOrCreateSubscription), but a call already in flight or freshly resolved
   // within the dedupingInterval is reused instead of firing a brand new request.
-  const { data, mutate } = useApi<{ isLocked: boolean; subscription: { status: string } }>("/api/subscription");
+  const { data, mutate } = useApi<{ isLocked: boolean; trialStillRunning?: boolean; trialDaysLeft?: number; subscription: { status: string } }>("/api/subscription");
+  // Checkout dibuat saat trial masih berjalan: pengingat "Menunggu Pembayaran" bisa ditutup (sekali per kunjungan).
+  const [reminderClosed, setReminderClosed] = useState(false);
   // Aplikasi Android (Play Store): tanpa tombol bayar — lihat lib/app-mode.ts.
   const isAndroidApp = useIsAndroidApp();
   useEffect(() => {
@@ -77,6 +79,41 @@ export function SubscriptionGate({ children }: { children: React.ReactNode }) {
   if (pathname?.startsWith("/dashboard/billing")) return <>{children}</>;
   // Still loading auth/gate status — render children optimistically rather than flash a lock
   // screen for every paid outlet on every single page load.
+  if (!authLoading && gate && !gate.isLocked && data?.trialStillRunning && !reminderClosed) {
+    return (
+      <>
+        {children}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
+          <div className="relative max-w-md w-full rounded-2xl border border-amber-400/30 bg-[#0f1426] p-8 text-center space-y-4 shadow-[0_0_40px_-10px_rgba(251,191,36,0.35)]">
+            <button
+              type="button"
+              onClick={() => setReminderClosed(true)}
+              aria-label={t("subGate.close", "Tutup")}
+              className="absolute right-3 top-3 rounded-lg p-1.5 text-neutral-400 hover:bg-white/10 hover:text-neutral-100"
+            >
+              <X size={18} />
+            </button>
+            <div className="mx-auto w-14 h-14 rounded-full bg-amber-500/10 border border-amber-400/30 flex items-center justify-center">
+              <Lock size={24} className="text-amber-300" />
+            </div>
+            <h1 className="text-xl font-bold text-amber-200 gm-display">{t("subGate.pendingPayment.title", "Menunggu Pembayaran")}</h1>
+            <p className="text-sm text-neutral-400">{t("subGate.pendingPayment.body", "Checkout sudah dibuat tapi belum lunas. Selesaikan tagihan di halaman Langganan untuk mengaktifkan akses.")}</p>
+            <p className="text-sm text-emerald-300">
+              {t("subGate.pendingTrial.note", "Masa percobaanmu masih berjalan ({n} hari lagi). Semua fitur tetap bisa dipakai — tutup pesan ini dan selesaikan pembayaran kapan saja sebelum trial berakhir.").replace("{n}", String(data.trialDaysLeft ?? 0))}
+            </p>
+            {!isAndroidApp && (
+              <Button className="w-full" onClick={() => { setReminderClosed(true); router.push("/dashboard/billing"); }}>
+                {t("subGate.renewNow", "Perpanjang / Bayar Sekarang")}
+              </Button>
+            )}
+            <button type="button" onClick={() => setReminderClosed(true)} className="w-full rounded-lg border border-white/10 px-4 py-2 text-sm text-neutral-300 hover:bg-white/5">
+              {t("subGate.continueTrial", "Lanjut pakai dulu")}
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
   if (authLoading || !gate || !gate.isLocked) return <>{children}</>;
 
   const copyKeys = STATUS_COPY_KEYS[gate.status] ?? STATUS_COPY_KEYS.suspended;

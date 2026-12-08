@@ -137,6 +137,33 @@ export default function PlatformOutletDetailPage() {
     }
   };
 
+  /** Aktifkan / nonaktifkan satu akun staf (termasuk Owner) — mis. Owner yang terkunci. */
+  const toggleStaff = async (s: Detail["staff"][number]) => {
+    if (!data) return;
+    const next = !s.isActive;
+    const roleLabel = ROLE_LABEL[s.role] ?? s.role;
+    const ok = await showConfirm(
+      next
+        ? `Aktifkan kembali akun ${roleLabel} "${s.name}" (${s.email})? Akun ini bisa login lagi.${!data.outlet.isActive ? " Catatan: outlet ini sedang nonaktif — aktifkan outletnya juga supaya bisa dipakai." : ""}`
+        : `Nonaktifkan akun ${roleLabel} "${s.name}" (${s.email})? Akun ini langsung keluar dan tidak bisa login sampai diaktifkan lagi.`,
+      { tone: next ? "default" : "danger" }
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/platform-admin/outlets/${id}/staff/${s.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: next }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { await showAlert(d.error ?? "Gagal mengubah status akun."); return; }
+      load();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const startDelete = () => {
     setDeleteConfirmName("");
     setDeletePassword("");
@@ -261,6 +288,16 @@ export default function PlatformOutletDetailPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-neutral-400">{ROLE_LABEL[s.role] ?? s.role}</span>
                   {!s.isActive && <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300">Nonaktif</span>}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void toggleStaff(s)}
+                    className={`rounded-md px-2 py-1 text-[11px] font-medium disabled:opacity-50 ${
+                      s.isActive ? "border border-white/10 text-neutral-300 hover:bg-white/5" : "bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+                    }`}
+                  >
+                    {s.isActive ? "Nonaktifkan" : "Aktifkan"}
+                  </button>
                 </div>
               </div>
             ))}

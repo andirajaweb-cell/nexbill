@@ -8,7 +8,6 @@ import {
   smartPlugOrders,
   platformProducts,
   rentalUnits,
-  devices,
   staffUsers,
   outlets,
   billingGroups,
@@ -503,6 +502,20 @@ export function isLockedStatus(status: string): boolean {
   return LOCKED_STATUSES.has(status);
 }
 
+/**
+ * Checkout dibuat SAAT masa percobaan masih berjalan (status "pending_payment" tapi trialEndsAt belum
+ * lewat). Merchant tidak boleh kehilangan sisa trial hanya karena sudah membuat tagihan: aksesnya tetap
+ * seperti trial sampai trialEndsAt, dan layar "Menunggu Pembayaran" hanya pengingat yang bisa ditutup.
+ */
+export function trialStillRunning(sub: Pick<SubscriptionRow, "status" | "trialEndsAt">, nowIso: string = new Date().toISOString()): boolean {
+  return sub.status === "pending_payment" && !!sub.trialEndsAt && sub.trialEndsAt > nowIso;
+}
+
+/** Status yang dipakai untuk hak akses: checkout di tengah trial tetap diperlakukan sebagai "trial". */
+export function effectiveStatus(sub: Pick<SubscriptionRow, "status" | "trialEndsAt">): string {
+  return trialStillRunning(sub) ? "trial" : sub.status;
+}
+
 export function isPaidStatus(status: string): boolean {
   return PAID_STATUSES.has(status);
 }
@@ -542,7 +555,7 @@ export async function revokeFreeForever(outletId: string, revokedByLabel: string
 
 /** Days remaining until trialEndsAt, floored at 0 — used for the countdown banner + reminder checkpoints. */
 export function trialDaysLeft(sub: SubscriptionRow): number {
-  if (sub.status !== "trial") return 0;
+  if (effectiveStatus(sub) !== "trial") return 0;
   return Math.max(0, Math.ceil((new Date(sub.trialEndsAt).getTime() - Date.now()) / 86_400_000));
 }
 
@@ -557,7 +570,7 @@ export async function getSubscriptionSummary(outletId: string) {
   // always goes through assertAiAllowed.
   const aiAddonPeriodActive = !!(sub.aiAddonActive && sub.aiAddonPeriodEnd && sub.aiAddonPeriodEnd > new Date().toISOString());
   const includedViaPlan = planIncludesAi(sub, plan);
-  const isAiLocked = sub.status !== "trial" && !aiAddonPeriodActive && !includedViaPlan;
+  const isAiLocked = effectiveStatus(sub) !== "trial" && !aiAddonPeriodActive && !includedViaPlan;
   const entitlements = entitlementsFor(sub, plan);
   const activeUnits = await countActiveUnits(outletId);
   const additionalOutlet = await isAdditionalProOutlet(sub);
@@ -592,11 +605,13 @@ export async function getSubscriptionSummary(outletId: string) {
     isAdditionalOutlet: additionalOutlet,
     catalog: catalogPricing,
     pendingUpgradeInvoice: pendingUpgrade ?? null,
-    isLocked: isLockedStatus(sub.status),
+    isLocked: isLockedStatus(effectiveStatus(sub)),
+    /** Checkout dibuat saat trial masih berjalan — dashboard menampilkan pengingat yang bisa ditutup. */
+    trialStillRunning: trialStillRunning(sub),
     isPaid: isPaidStatus(sub.status),
     isAiLocked,
     aiAddon: {
-      freeViaTrial: sub.status === "trial",
+      freeViaTrial: effectiveStatus(sub) === "trial",
       // Akses Gratis Selamanya termasuk AI sejak 2026-11-02 (dibatasi kuota per outlet).
       freeViaFreeForever: sub.status === "free_forever",
       // True when the current plan bundles AI in (Pro) — no separate purchase needed.
@@ -622,7 +637,7 @@ function planIncludesAi(sub: SubscriptionRow, plan: PlanRow | null): boolean {
 
 function entitlementsFor(sub: SubscriptionRow, plan: PlanRow | null): Entitlements {
   return resolveEntitlements({
-    status: sub.status,
+    status: effectiveStatus(sub),
     tier: plan ? planTierOf(plan) : null,
     planUnits: sub.planUnits,
     minUnits: plan ? minUnitsOf(plan) : null,
@@ -695,7 +710,7 @@ export async function assertDeviceAllowed(outletId: string, protocol: DeviceProt
   const sub = await getOrCreateSubscription(outletId);
   if (isPaidStatus(sub.status)) return;
 
-  if (isLockedStatus(sub.status)) {
+  if (isLockedStatus(effectiveStatus(sub))) {
     throw new Error("Langganan tidak aktif. Selesaikan pembayaran di halaman Langganan untuk menambah perangkat.");
   }
 
@@ -745,7 +760,7 @@ export function assertAiRoleAllowed(role?: string): void {
 export async function assertAiAllowed(outletId: string, role?: string): Promise<void> {
   if (role === "superuser") return;
   const sub = await getOrCreateSubscription(outletId);
-  if (sub.status === "trial") return; // free during the 30-day trial, no add-on purchase needed yet
+  if (effectiveStatus(sub) === "trial") return; // free during the 30-day trial (also mid-checkout), no add-on purchase needed yet
   // Paket Pro (flat per outlet) bundles AI in — the per-call AI cost is absorbed into the flat
   // plan price, a deliberate pricing decision. Starter still buys the AI Add-on
   // (aiAddonActive/aiAddonPeriodEnd below).

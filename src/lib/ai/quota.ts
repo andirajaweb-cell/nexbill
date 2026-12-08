@@ -3,7 +3,7 @@ import { db } from "@/db/client";
 import { activitySyncState } from "@/db/schema";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 import { isMissingRelation } from "@/lib/activity-calendar/http";
-import { getOrCreateSubscription } from "@/lib/subscription/service";
+import { effectiveStatus, getOrCreateSubscription } from "@/lib/subscription/service";
 import {
   accessTierFor,
   addTokens,
@@ -83,7 +83,7 @@ export async function loadAiUsage(outletId: string): Promise<AiUsage> {
 
 async function contextFor(outletId: string, role?: string | null): Promise<{ tier: AiAccessTier; limits: AiLimits }> {
   const sub = await getOrCreateSubscription(outletId);
-  const tier = accessTierFor(sub.status, role);
+  const tier = accessTierFor(effectiveStatus(sub), role);
   return { tier, limits: resolveLimits(tier, process.env.AI_QUOTA) };
 }
 

@@ -363,4 +363,14 @@ registerDict({
   "staff.role.supervisor": { id: "Supervisor", en: "Supervisor", ms: "Penyelia", th: "หัวหน้างาน", fil: "Supervisor", vi: "Giám sát" },
   "staff.role.superuser": { id: "Superuser", en: "Superuser", ms: "Superuser", th: "Superuser", fil: "Superuser", vi: "Superuser" },
   "staff.role.owner": { id: "Owner", en: "Owner", ms: "Pemilik", th: "เจ้าของ", fil: "May-ari", vi: "Chủ cửa hàng" },
+  "subGate.pendingTrial.note": {
+    id: "Masa percobaanmu masih berjalan ({n} hari lagi). Semua fitur tetap bisa dipakai — tutup pesan ini dan selesaikan pembayaran kapan saja sebelum trial berakhir.",
+    en: "Your trial is still running ({n} days left). Every feature stays available — close this message and complete the payment any time before the trial ends.",
+    ms: "Tempoh percubaan anda masih berjalan ({n} hari lagi). Semua ciri masih boleh digunakan — tutup mesej ini dan selesaikan pembayaran bila-bila masa sebelum percubaan tamat.",
+    th: "ช่วงทดลองใช้ยังไม่หมด (เหลือ {n} วัน) ใช้ทุกฟีเจอร์ได้ตามปกติ ปิดข้อความนี้แล้วชำระเงินเมื่อไรก็ได้ก่อนหมดช่วงทดลองใช้",
+    fil: "Tumatakbo pa ang trial mo ({n} araw pa). Magagamit pa rin ang lahat ng feature — isara ang mensaheng ito at tapusin ang bayad anumang oras bago matapos ang trial.",
+    vi: "Thời gian dùng thử vẫn còn ({n} ngày nữa). Mọi tính năng vẫn dùng được — đóng thông báo này và thanh toán bất cứ lúc nào trước khi hết dùng thử.",
+  },
+  "subGate.continueTrial": { id: "Lanjut pakai dulu", en: "Keep using for now", ms: "Teruskan guna dahulu", th: "ใช้งานต่อก่อน", fil: "Ituloy muna ang paggamit", vi: "Tiếp tục dùng trước" },
+  "subGate.close": { id: "Tutup", en: "Close", ms: "Tutup", th: "ปิด", fil: "Isara", vi: "Đóng" },
 });
