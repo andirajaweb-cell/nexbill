@@ -15,7 +15,7 @@ const globalForDb = globalThis as unknown as {
   conn: postgres.Sql | undefined;
 };
 
-const sql = globalForDb.conn ?? postgres(connectionString, { max: 10 });
+const sql = globalForDb.conn ?? postgres(connectionString, { max: 5, idle_timeout: 20, max_lifetime: 300, connect_timeout: 15, prepare: false });
 
 if (process.env.NODE_ENV !== "production") {
   globalForDb.conn = sql;
