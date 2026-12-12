@@ -93,11 +93,20 @@ export async function cancelKitchenItem(itemId: string, reason: string, staffUse
   if (item.kitchenStatus === "served") throw new Error("Item sudah disajikan — gunakan void item di POS, bukan batal dapur.");
   if (item.kitchenStatus === "cancelled") throw new Error("Item sudah dibatalkan.");
 
-  await db.update(orderItems).set({ kitchenStatus: "cancelled", cancelReason: reason }).where(eq(orderItems.id, itemId));
-
-  if (item.productId) {
-    await restockForItem(item.productId, item.qty, item.orderId, `Batal dapur: ${reason}`);
-  }
+  // Status + pengembalian stok dalam satu transaksi, dan hanya permintaan yang BENAR-BENAR mengubah
+  // status (bukan 'served'/'cancelled') yang mengembalikan stok. Dulu dua klik "Batal" bersamaan
+  // sama-sama lolos cek di atas dan stok dikembalikan dua kali — stok sistem lebih besar dari fisik.
+  const flipped = await db.transaction(async (tx) => {
+    const rows = await tx
+      .update(orderItems)
+      .set({ kitchenStatus: "cancelled", cancelReason: reason })
+      .where(and(eq(orderItems.id, itemId), sql`${orderItems.kitchenStatus} not in ('served', 'cancelled')`))
+      .returning({ id: orderItems.id });
+    if (rows.length === 0) return false;
+    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, `Batal dapur: ${reason}`, tx);
+    return true;
+  });
+  if (!flipped) throw new Error("Item sudah dibatalkan atau disajikan.");
 
   await recomputeBillTotals(item.orderId);
   await logAudit({ staffUserId, action: "cancel_kitchen_item", entityType: "order_item", entityId: itemId, after: { reason } });

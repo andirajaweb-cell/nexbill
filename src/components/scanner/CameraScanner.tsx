@@ -83,7 +83,13 @@ export function CameraScanner({
       const code = raw.trim();
       if (!code || busyRef.current) return;
       const now = Date.now();
-      if (code === lastRef.current.code && now - lastRef.current.at < SAME_CODE_COOLDOWN_MS) return;
+      if (code === lastRef.current.code && now - lastRef.current.at < SAME_CODE_COOLDOWN_MS) {
+        // Barcode yang sama MASIH terlihat: geser jeda dari penampakan terakhir, bukan dari hitungan
+        // terakhir. Dulu barang yang dibiarkan di depan kamera terhitung lagi tiap 1,5 detik —
+        // di Mode Hitung Stok itu membuat hitungan fisik membengkak.
+        lastRef.current = { code, at: now };
+        return;
+      }
       lastRef.current = { code, at: now };
       busyRef.current = true;
       beep();

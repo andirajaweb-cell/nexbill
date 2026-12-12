@@ -1,6 +1,6 @@
 import { db } from "@/db/client";
 import { orders, orderItems, payments, journalEntries, approvalRequests } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { voidJournal } from "@/lib/accounting/journal";
 import { restockForItem } from "@/lib/inventory/stock";
 import { hasPermission, StaffRole } from "@/lib/auth/permissions";
@@ -31,6 +31,14 @@ export async function executeRefundOrder(orderId: string, reason: string, staffU
     if (order.status === "open" || order.status === "awaiting_payment") {
       throw new Error("Bill ini belum ada pembayaran yang berhasil — gunakan void, bukan refund.");
     }
+    // Klaim order lewat UPDATE bersyarat sebelum apa pun dibalik — refund yang dijalankan dua kali
+    // bersamaan dulu mengembalikan stok dua kali. Status "cancelled" juga ditulis lagi di bawah (no-op).
+    const claimed = await tx
+      .update(orders)
+      .set({ status: "cancelled" })
+      .where(and(eq(orders.id, orderId), sql`${orders.status} not in ('cancelled', 'open', 'awaiting_payment')`))
+      .returning({ id: orders.id });
+    if (claimed.length === 0) throw new Error("Order sudah dibatalkan/direfund.");
 
     // Saldo waktu member dari sesi ini (simpan sisa / pakai) — jurnalnya ikut dibalik di bawah.
     await reverseTimeCreditsForOrder(orderId, tx);

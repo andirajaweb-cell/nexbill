@@ -183,6 +183,9 @@ type AdjustMode = "add" | "subtract" | "set";
 type AdjustReason = "normal" | "waste";
 type ProductSortOption = "name_asc" | "name_desc" | "price_asc" | "price_desc" | "stock_desc" | "stock_asc";
 
+/** Jam perangkat (ms) — dipanggil hanya dari event handler Mode Hitung Stok. */
+const clockMs = () => Date.now();
+
 function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focusOpnameId?: string | null }) {
   const { t } = useDashboardLang();
   const { formatMoney: rupiah } = useCurrency();
@@ -247,23 +250,32 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
   const [counts, setCounts] = useState<Record<string, number>>({});
   const countsRef = useRef<Record<string, number>>({});
   countsRef.current = counts;
+  // Kapan tiap produk terakhir dihitung (ms, jam perangkat) — dikirim sebagai "N ms yang lalu" agar
+  // penjualan/belanja sesudah barang dihitung tidak ikut terhapus saat diterapkan.
+  const countedAtRef = useRef<Record<string, number>>({});
+  // Jam hitung manual (HH:mm). Wajib untuk tanggal lampau; kosong untuk hari ini = waktu tiap scan/ketik.
+  const [countTime, setCountTime] = useState("");
   const [applying, setApplying] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
   const countOne = (p: Product) => {
     if (!isStockTracked(p)) return t("inventory.count.untrackedSkip", "{name}: stok tidak dilacak").replace("{name}", p.name);
     const next = (countsRef.current[p.id] ?? 0) + 1;
     countsRef.current = { ...countsRef.current, [p.id]: next };
+    countedAtRef.current[p.id] = clockMs();
     setCounts(countsRef.current);
     return t("inventory.barcode.opnameCounted", "{name}: {n} dihitung").replace("{name}", p.name).replace("{n}", String(next));
   };
   const setCount = (id: string, raw: string) => {
     const next = { ...countsRef.current };
     const v = raw.trim();
-    if (v === "") delete next[id];
-    else {
+    if (v === "") {
+      delete next[id];
+      delete countedAtRef.current[id];
+    } else {
       const n = Math.floor(Number(v));
       if (!Number.isFinite(n) || n < 0) return;
       next[id] = n;
+      countedAtRef.current[id] = clockMs();
     }
     countsRef.current = next;
     setCounts(next);
@@ -284,21 +296,30 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
   }, [counts, products]);
   const applyCount = async () => {
     if (applying) return;
-    const items = Object.entries(counts).map(([productId, actualQty]) => ({ productId, actualQty }));
-    if (items.length === 0) return showAlert(t("inventory.count.nothing", "Belum ada produk yang dihitung. Isi kolom Fisik atau scan barang."));
+    if (Object.keys(counts).length === 0) return showAlert(t("inventory.count.nothing", "Belum ada produk yang dihitung. Isi kolom Fisik atau scan barang."));
+    if (countDate !== todayYmd && !countTime) return showAlert(t("inventory.count.timeRequired", "Isi jam hitung untuk tanggal yang sudah lewat, supaya penjualan & belanja sesudah barang dihitung tidak ikut terhapus."));
+    const liveCount = countDate === todayYmd && !countTime;
+    const when = countTime ? `${countDate} ${countTime}` : countDate;
     const ok = await showConfirm(
-      `${t("inventory.count.confirm", "Terapkan hasil hitung {n} produk? Stok sistem disamakan dengan hitungan fisik; selisihnya dicatat sebagai Koreksi Persediaan (tidak masuk Laba Rugi).").replace("{n}", String(items.length))}\n\n${t("inventory.count.confirmMeta", "Tanggal hitung: {date} · Dicatat oleh: {name}").replace("{date}", countDate).replace("{name}", user?.name ?? "-")}`,
+      `${t("inventory.count.confirm", "Terapkan hasil hitung {n} produk? Stok sistem disamakan dengan hitungan fisik, lalu ditambah/dikurangi penjualan & belanja yang tercatat SESUDAH barang dihitung. Selisihnya dicatat sebagai Koreksi Persediaan (tidak masuk Laba Rugi).").replace("{n}", String(Object.keys(counts).length))}\n\n${t("inventory.count.confirmMeta", "Tanggal hitung: {date} · Dicatat oleh: {name}").replace("{date}", when).replace("{name}", user?.name ?? "-")}`,
       { confirmLabel: t("inventory.count.apply", "Simpan & Terapkan") }
     );
     if (!ok) return;
     setApplying(true);
     try {
-      const res = await fetch("/api/stock-opnames", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, apply: true, countDate }) });
+      const sentAt = clockMs();
+      const items = Object.entries(countsRef.current).map(([productId, actualQty]) => {
+        const at = countedAtRef.current[productId];
+        return { productId, actualQty, ...(liveCount && at ? { countedAgoMs: Math.max(0, sentAt - at) } : {}) };
+      });
+      const res = await fetch("/api/stock-opnames", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, apply: true, countDate, countTime: countTime || undefined }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return showAlert(data.error ?? res.statusText);
       showAlert(t("inventory.opname.completeMsg", "Selesai. {n} item disesuaikan.").replace("{n}", String(data.itemsApplied ?? 0)));
       countsRef.current = {};
+      countedAtRef.current = {};
       setCounts({});
+      setCountTime("");
       setCountMode(false);
       setHistoryKey((k) => k + 1);
       load();
@@ -652,7 +673,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
         })()}
         {countMode && (
           <div className="mb-3 rounded-lg border border-cyan-500/30 bg-cyan-500/5 p-3 text-xs text-neutral-300 space-y-2">
-            <p>{t("inventory.count.help", "Isi jumlah barang yang benar-benar ada di kolom Fisik (atau scan barang satu per satu). Kosongkan produk yang tidak dihitung. Saat diterapkan, stok sistem disamakan dengan hitungan; selisihnya dicatat sebagai Koreksi Persediaan — tidak masuk Laba Rugi. Produk tidak dilacak dilewati.")}</p>
+            <p>{t("inventory.count.help", "Isi jumlah barang yang benar-benar ada di kolom Fisik (atau scan barang satu per satu). Kosongkan produk yang tidak dihitung. Saat diterapkan, stok sistem disamakan dengan hitungan, lalu penjualan & belanja yang tercatat sesudah barang dihitung tetap diperhitungkan — jadi boleh berjualan sambil menghitung. Menghitung untuk tanggal lalu? Isi juga jam hitungnya. Selisihnya dicatat sebagai Koreksi Persediaan — tidak masuk Laba Rugi. Produk tidak dilacak dilewati.")}</p>
             <div className="flex flex-wrap items-end gap-3">
               <label className="space-y-1">
                 <span className="block text-[11px] text-neutral-400">{t("inventory.count.dateLabel", "Tanggal hitung")}</span>
@@ -662,6 +683,18 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                   max={todayYmd}
                   onChange={(e) => setCountDate(e.target.value)}
                   className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs text-neutral-100"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="block text-[11px] text-neutral-400">
+                  {t("inventory.count.timeLabel", "Jam hitung")}
+                  {countDate === todayYmd && <span className="text-neutral-600"> · {t("inventory.count.timeOptional", "kosong = saat tiap barang dihitung")}</span>}
+                </span>
+                <input
+                  type="time"
+                  value={countTime}
+                  onChange={(e) => setCountTime(e.target.value)}
+                  className={`rounded-lg bg-neutral-800 border px-2 py-1 text-xs text-neutral-100 ${countDate !== todayYmd && !countTime ? "border-amber-500/70" : "border-neutral-700"}`}
                 />
               </label>
               <div className="space-y-1">
@@ -677,7 +710,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                 <Button className="text-xs" onClick={applyCount} disabled={applying || countSummary.total === 0}>
                   {applying ? t("inventory.count.applying", "Menerapkan...") : t("inventory.count.apply", "Simpan & Terapkan")}
                 </Button>
-                <Button variant="ghost" className="text-xs" disabled={applying || countSummary.total === 0} onClick={() => { countsRef.current = {}; setCounts({}); }}>
+                <Button variant="ghost" className="text-xs" disabled={applying || countSummary.total === 0} onClick={() => { countsRef.current = {}; countedAtRef.current = {}; setCounts({}); }}>
                   {t("inventory.count.clear", "Kosongkan hitungan")}
                 </Button>
               </div>
@@ -744,6 +777,9 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                             placeholder={t("inventory.opname.countPlaceholder", "fisik")}
                             value={counts[p.id] ?? ""}
                             onChange={(e) => setCount(p.id, e.target.value)}
+                            // Roda mouse di atas kotak angka yang aktif diam-diam menambah/mengurangi
+                            // hitungan saat halaman digulir — lepas fokus dulu.
+                            onWheel={(e) => e.currentTarget.blur()}
                           />
                           {counts[p.id] !== undefined && counts[p.id] - p.stockQty !== 0 && (
                             <span className={`text-[11px] ${counts[p.id] - p.stockQty > 0 ? "text-emerald-400" : "text-red-400"}`}>
@@ -2478,7 +2514,7 @@ function StockOpnameHistory({ productName, onChanged, focusId = null }: { produc
               <div key={o.id} id={`opname-${o.id}`} className={`rounded-lg border p-3 ${focusId === o.id ? "border-cyan-500/60" : "border-neutral-800"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <button className="text-left flex-1" onClick={() => setExpandedId(expanded ? null : o.id)}>
-                    <div className="text-sm">{t("inventory.opname.headerLine", "Opname {date} — {n} item").replace("{date}", new Date(o.opnameDate).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Jakarta" })).replace("{n}", String(items.length))}</div>
+                    <div className="text-sm">{t("inventory.opname.headerLine", "Opname {date} — {n} item").replace("{date}", new Date(o.opnameDate).toLocaleString("id-ID", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" })).replace("{n}", String(items.length))}</div>
                     <div className="text-[11px] text-neutral-500">{t("inventory.opname.byLine", "Dicatat oleh {name}").replace("{name}", o.staffName ?? "-")}</div>
                     <div className="text-xs text-neutral-500 mt-0.5">
                       {over.length > 0 && <span className="text-emerald-400">{t("inventory.opname.overCount", "{n} selisih lebih").replace("{n}", String(over.length))}</span>}

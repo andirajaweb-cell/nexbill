@@ -190,6 +190,14 @@ export async function settleOrderAfterPayment(orderId: string, paymentId: string
   if (newStatus !== order.status) {
     await db.update(orders).set({ status: newStatus }).where(eq(orders.id, orderId));
   }
+  // Lunas: pembayaran lain yang masih "menunggu konfirmasi" (mis. QRIS yang batal dipakai) dibatalkan,
+  // supaya tidak bisa dikonfirmasi belakangan dan membuat bill terbayar dua kali.
+  if (fullyPaid) {
+    await db
+      .update(payments)
+      .set({ status: "expired" })
+      .where(and(eq(payments.orderId, orderId), eq(payments.status, "pending"), ne(payments.kind, "deposit")));
+  }
 
   const [existingReceivable] = await db.select().from(receivables).where(eq(receivables.orderId, orderId)).limit(1);
 
@@ -334,6 +342,19 @@ export async function markPaymentSuccess(paymentId: string, confirmation?: Payme
   const [existing] = await db.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
   if (!existing) return null;
   if (existing.status === "success") return existing;
+  if (existing.status === "expired") throw new Error("Pembayaran ini sudah dibatalkan karena bill sudah lunas dengan metode lain.");
+
+  // Bill sudah lunas lewat pembayaran lain (mis. QRIS menunggu konfirmasi, lalu pelanggan bayar tunai):
+  // pembayaran tertunda ini tidak boleh ikut dikonfirmasi — kalau tidak, uang tercatat dua kali.
+  if (existing.kind !== "deposit") {
+    const [ord] = await db.select({ total: orders.total }).from(orders).where(eq(orders.id, existing.orderId)).limit(1);
+    const done = await db.select({ amount: payments.amount }).from(payments).where(and(eq(payments.orderId, existing.orderId), eq(payments.status, "success")));
+    const paid = done.reduce((sum, p) => sum + p.amount, 0);
+    if (ord && paid >= ord.total - 0.5) {
+      await db.update(payments).set({ status: "expired" }).where(and(eq(payments.id, paymentId), eq(payments.status, "pending")));
+      throw new Error("Bill ini sudah lunas dengan pembayaran lain — pembayaran tertunda ini dibatalkan supaya tidak tercatat dua kali.");
+    }
+  }
 
   // Conditional on still not being "success": a double-clicked "Tandai Diterima" (or a webhook
   // racing a manual confirm) can't settle the same payment twice.

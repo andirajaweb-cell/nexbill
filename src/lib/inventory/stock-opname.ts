@@ -1,6 +1,6 @@
 import { db } from "@/db/client";
-import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines } from "@/db/schema";
-import { and, eq, sql, inArray, isNull } from "drizzle-orm";
+import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices } from "@/db/schema";
+import { and, eq, sql, inArray, isNull, gt } from "drizzle-orm";
 import { autoFillLowStockPurchaseOrders } from "@/lib/inventory/auto-po";
 import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
 import { getMappedAccountId } from "@/lib/accounting/account-mapping";
@@ -10,6 +10,7 @@ import { isPeriodLocked } from "@/lib/accounting/periods";
 import { isStockTracked } from "./stock-tracking-rules";
 import { logAudit } from "@/lib/audit/log";
 import { opnameDateFromCountDate } from "./opname-date";
+import { effectiveMovementTime, itemCountedAt, movementsAfterCount, opnameDifference } from "./opname-timing";
 
 // PARALLEL_CHUNK_SIZE used to live here, bounding how many stock updates ran per Promise.all
 // batch. completeStockOpname now applies them sequentially inside a single transaction instead —
@@ -23,6 +24,8 @@ export interface CreateStockOpnameInput {
   items: { productId: string; actualQty: number }[];
   /** Tanggal hitung fisik (YYYY-MM-DD, zona outlet). Kosong = sekarang. */
   countDate?: string | null;
+  /** Jam hitung fisik ("HH:mm", WIB). Kosong = sekarang (hari ini) / 12.00 (tanggal lampau). */
+  countTime?: string | null;
 }
 
 
@@ -55,7 +58,7 @@ export async function createStockOpname(input: CreateStockOpnameInput) {
   // meninggalkan draf kosong di Riwayat Stock Opname.
   const [opname] = await db
     .insert(stockOpnames)
-    .values({ outletId: input.outletId, warehouseId: input.warehouseId, staffUserId: input.staffUserId, status: "draft", opnameDate: opnameDateFromCountDate(input.countDate) })
+    .values({ outletId: input.outletId, warehouseId: input.warehouseId, staffUserId: input.staffUserId, status: "draft", opnameDate: opnameDateFromCountDate(input.countDate, new Date(), input.countTime) })
     .returning();
 
   const rows = input.items.map((item) => {
@@ -73,8 +76,12 @@ export async function createStockOpname(input: CreateStockOpnameInput) {
   return opname;
 }
 
-/** Apply the counted differences to actual stock (adjustment stock movements) and lock the opname. */
-export async function completeStockOpname(stockOpnameId: string) {
+/**
+ * Apply the counted differences to actual stock (adjustment stock movements) and lock the opname.
+ * `countedAgoMs` (Mode Hitung Stok, hari ini): per produk, berapa ms sebelum diterapkan barang itu
+ * dihitung — lihat itemCountedAt. Tanpa itu, waktu hitung = opnameDate.
+ */
+export async function completeStockOpname(stockOpnameId: string, opts: { countedAgoMs?: Record<string, unknown> } = {}) {
   const [opname] = await db.select().from(stockOpnames).where(eq(stockOpnames.id, stockOpnameId)).limit(1);
   if (!opname) throw new Error("Stock opname tidak ditemukan.");
   if (opname.status === "completed") throw new Error("Stock opname sudah selesai diproses.");
@@ -111,17 +118,43 @@ export async function completeStockOpname(stockOpnameId: string) {
     // Selisih dihitung ULANG terhadap stok SAAT INI (baris produk dikunci FOR UPDATE), bukan memakai
     // selisih yang disimpan saat draf dibuat. Dulu selisih lama ditambahkan begitu saja: bila ada
     // penjualan/belanja di antara hitung dan terapkan (atau draf lama diterapkan belakangan), stok
-    // akhir tidak sama dengan hitungan fisik. Sekarang hasilnya selalu = hitungan fisik.
+    // akhir tidak sama dengan hitungan fisik.
     const ids = items.map((i) => i.productId);
     const current = ids.length
       ? await tx.select({ id: products.id, stockQty: products.stockQty }).from(products).where(inArray(products.id, ids)).for("update")
       : [];
     const stockNow = new Map(current.map((p) => [p.id, p.stockQty]));
+
+    // 2026-12-13: hasil hitung berlaku pada SAAT DIHITUNG, bukan saat tombol Terapkan ditekan.
+    // Dulu stok langsung disamakan dengan hitungan, sehingga penjualan/belanja/koreksi yang tercatat
+    // di antara hitung dan terapkan (hitung pagi–terapkan sore, atau hitung kemarin–input hari ini)
+    // ikut terhapus — dan opname berikutnya selalu selisih sebesar transaksi itu. Sekarang stok akhir
+    // = hasil hitung + mutasi tercatat sesudah waktu hitung (lihat opname-timing.ts).
+    const nowMs = Date.now();
+    const countedAt = new Map(items.map((i) => [i.productId, itemCountedAt(opname.opnameDate, opts.countedAgoMs?.[i.productId], nowMs)]));
+    const earliest = [...countedAt.values()].sort()[0];
+    const laterMovements = ids.length && earliest
+      ? await tx
+          .select({ productId: stockMovements.productId, qty: stockMovements.qty, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId })
+          .from(stockMovements)
+          .where(and(inArray(stockMovements.productId, ids), gt(stockMovements.createdAt, earliest)))
+      : [];
+    const invoiceRefIds = [...new Set(laterMovements.map((m) => m.refId).filter((x): x is string => !!x))];
+    const invoiceDate = new Map(
+      invoiceRefIds.length
+        ? (await tx.select({ id: purchaseInvoices.id, invoiceDate: purchaseInvoices.invoiceDate }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, invoiceRefIds))).map((r) => [r.id, r.invoiceDate])
+        : []
+    );
+    const afterCount = movementsAfterCount(
+      laterMovements.map((m) => ({ productId: m.productId, qty: m.qty, effectiveAt: effectiveMovementTime(m.createdAt, m.refId ? invoiceDate.get(m.refId) : null) })),
+      countedAt
+    );
+
     const changed: { productId: string; differenceQty: number }[] = [];
     for (const item of items) {
-      const systemQty = stockNow.get(item.productId);
-      if (systemQty === undefined) continue;
-      const differenceQty = item.actualQty - systemQty;
+      const now = stockNow.get(item.productId);
+      if (now === undefined) continue;
+      const { systemQty, differenceQty } = opnameDifference(item.actualQty, now, afterCount.get(item.productId) ?? 0);
       if (systemQty !== item.systemQty || differenceQty !== item.differenceQty) {
         await tx.update(stockOpnameItems).set({ systemQty, differenceQty }).where(eq(stockOpnameItems.id, item.id));
       }

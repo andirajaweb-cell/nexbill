@@ -16,4 +16,10 @@ describe("tanggal hitung stock opname", () => {
     expect(() => opnameDateFromCountDate("28/11/2026", now)).toThrow();
     expect(() => opnameDateFromCountDate("2025-11-01", now)).toThrow();
   });
+  it("jam hitung dipakai persis (WIB) dan tidak boleh di masa depan", () => {
+    expect(opnameDateFromCountDate("2026-11-28", now, "21:30")).toBe("2026-11-28T14:30:00.000Z");
+    expect(opnameDateFromCountDate("2026-12-01", now, "08:15")).toBe("2026-12-01T01:15:00.000Z");
+    expect(() => opnameDateFromCountDate("2026-12-01", now, "13:00")).toThrow();
+    expect(() => opnameDateFromCountDate("2026-11-28", now, "25:00")).toThrow();
+  });
 });

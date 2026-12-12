@@ -1287,7 +1287,8 @@ function OnlineRentalPage() {
       const refreshed = await fetchJsonObject<BillBreakdown>(`/api/orders/${orderId}/bill`);
       setSplitMode(false);
       setSplitRows([]);
-      if (!refreshed || (refreshed.balanceDue <= 0.5 && refreshed.payments.every((p) => p.status !== "pending"))) {
+      // Lunas = selesai, walau ada sisa "menunggu konfirmasi" (server sudah membatalkannya otomatis).
+      if (!refreshed || refreshed.balanceDue <= 0.5) {
         updateFinishedBillEntry(orderId, null);
         load();
       } else {
@@ -1357,8 +1358,9 @@ function OnlineRentalPage() {
   const confirmPendingPayment = async (paymentId: string, paymentMethod: string, amount: number) => {
     const orderId = activeFinishedBill?.order.id;
     if (!orderId) return;
-    const ok = await confirmPaymentReceived(paymentId, paymentMethod, { methodLabel: methodLabel(paymentMethod), amountLabel: rupiah(amount) });
-    if (!ok) return;
+    await confirmPaymentReceived(paymentId, paymentMethod, { methodLabel: methodLabel(paymentMethod), amountLabel: rupiah(amount) });
+    // Disegarkan juga bila konfirmasi ditolak (mis. bill sudah lunas lewat metode lain dan pembayaran
+    // tertunda ini dibatalkan server) — kartu langsung menampilkan keadaan sebenarnya.
     const refreshed = await fetchJsonObject<BillBreakdown>(`/api/orders/${orderId}/bill`);
     if (!refreshed || refreshed.balanceDue <= 0.5) {
       updateFinishedBillEntry(orderId, null);
@@ -1736,7 +1738,7 @@ function OnlineRentalPage() {
               <select className="rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
                 {methods.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
               </select>
-              <Button onClick={payFinishedOrder} disabled={payBusy}>{payBusy ? t("rental.payButtonBusy", "Memproses...") : t("rental.payButtonAmount", "Bayar {amount}").replace("{amount}", rupiah(payAmount))}</Button>
+              <Button onClick={payFinishedOrder} disabled={payBusy || payAmount <= 0 || bill.balanceDue <= 0.5}>{payBusy ? t("rental.payButtonBusy", "Memproses...") : t("rental.payButtonAmount", "Bayar {amount}").replace("{amount}", rupiah(payAmount))}</Button>
               <Button variant="ghost" onClick={() => { rememberDismissedBill(bill.order.id); updateFinishedBillEntry(bill.order.id, null); }}>{t("rental.closePayLater", "Tutup (bayar nanti di POS)")}</Button>
             </div>
             <div className="mt-2">

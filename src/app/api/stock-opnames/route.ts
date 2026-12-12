@@ -6,6 +6,7 @@ import { completeStockOpname, createStockOpname } from "@/lib/inventory/stock-op
 import { getSession } from "@/lib/auth/session";
 import { describeError, errorStatus } from "@/lib/api/error";
 import { forbidUnless } from "@/lib/auth/require-permission";
+import { outletDateYmd } from "@/lib/time/outlet-time";
 
 export async function GET() {
   try {
@@ -37,17 +38,32 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   try {
     const body = await req.json();
+    const rawItems: unknown[] = Array.isArray(body?.items) ? body.items : [];
+    const items = rawItems.map((i) => {
+      const it = (i ?? {}) as { productId?: unknown; actualQty?: unknown };
+      return { productId: String(it.productId ?? ""), actualQty: Number(it.actualQty) };
+    });
+    // Mode Hitung Stok: per produk "dihitung N ms sebelum Terapkan" — dipakai agar penjualan/belanja
+    // sesudah barang dihitung tidak ikut terhapus (lihat lib/inventory/opname-timing.ts).
+    const countedAgoMs: Record<string, unknown> = {};
+    for (const i of rawItems) {
+      const it = (i ?? {}) as { productId?: unknown; countedAgoMs?: unknown };
+      if (typeof it.productId === "string") countedAgoMs[it.productId] = it.countedAgoMs;
+    }
     const opname = await createStockOpname({
-      items: body?.items,
+      items,
       warehouseId: body?.warehouseId,
       outletId: session.outletId,
       // Selalu pengguna yang login — tidak diambil dari body.
       staffUserId: session.sub,
       countDate: typeof body?.countDate === "string" ? body.countDate : null,
+      countTime: typeof body?.countTime === "string" && body.countTime ? body.countTime : null,
     });
     // Mode Hitung Stok (tab Produk): simpan & langsung terapkan dalam satu langkah — tidak ada draf
-    // yang menunggu sementara stok terus berubah.
-    if (body?.apply === true) return NextResponse.json(await completeStockOpname(opname.id));
+    // yang menunggu sementara stok terus berubah. Waktu hitung per produk hanya dipakai untuk
+    // hitungan langsung hari ini tanpa jam manual; selain itu semua produk memakai tanggal+jam hitung.
+    const liveCount = !body?.countTime && (!body?.countDate || body.countDate === outletDateYmd(new Date()));
+    if (body?.apply === true) return NextResponse.json(await completeStockOpname(opname.id, { countedAgoMs: liveCount ? countedAgoMs : {} }));
     return NextResponse.json(opname);
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: errorStatus(err, 400) });

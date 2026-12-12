@@ -1,6 +1,6 @@
 import { db } from "@/db/client";
 import { orders, orderItems, payments, journalEntries, journalLines, approvalRequests, staffUsers, receivables } from "@/db/schema";
-import { eq, and, inArray } from "drizzle-orm";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { voidJournal } from "@/lib/accounting/journal";
 import { restockForItem } from "@/lib/inventory/stock";
 import { recomputeBillTotals } from "@/lib/pos/bill";
@@ -39,6 +39,14 @@ export async function executeVoidOrder(orderId: string, reason: string, staffUse
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (!order) throw new Error("Order tidak ditemukan.");
     if (order.status === "cancelled") throw new Error("Order sudah dibatalkan.");
+    // Kunci lewat UPDATE bersyarat SEBELUM apa pun dibalik: void yang dijalankan dua kali bersamaan
+    // (klik ganda / dua persetujuan) dulu sama-sama lolos cek di atas dan mengembalikan stok 2x.
+    const claimed = await tx
+      .update(orders)
+      .set({ status: "cancelled" })
+      .where(and(eq(orders.id, orderId), sql`${orders.status} <> 'cancelled'`))
+      .returning({ id: orders.id });
+    if (claimed.length === 0) throw new Error("Order sudah dibatalkan.");
 
     // Saldo waktu member dari sesi ini (simpan sisa / pakai) — jurnalnya ikut dibalik di bawah.
     await reverseTimeCreditsForOrder(orderId, tx);
@@ -52,8 +60,6 @@ export async function executeVoidOrder(orderId: string, reason: string, staffUse
     for (const item of items) {
       if (item.productId && item.kitchenStatus !== "cancelled") await restockForItem(item.productId, item.qty, orderId, "Void order", tx);
     }
-
-    await tx.update(orders).set({ status: "cancelled" }).where(eq(orders.id, orderId));
     await tx.update(payments).set({ status: "refunded" }).where(eq(payments.orderId, orderId));
 
     await logAudit({ outletId: order.outletId, staffUserId, action: "void_order", entityType: "order", entityId: orderId, after: { reason } });
@@ -171,12 +177,16 @@ export async function executeVoidItem(orderItemId: string, reason: string, staff
     if (order.status === "cancelled") throw new Error("Order sudah dibatalkan.");
     if (item.itemType === "rental") throw new Error("Item biaya rental tidak bisa di-void sendiri — void seluruh order jika perlu.");
 
-    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, "Void item", tx);
-
-    await tx
+    // Ubah status dulu secara bersyarat: hanya satu permintaan yang bisa mengubahnya, jadi void item
+    // yang diklik/disetujui dua kali bersamaan tidak lagi mengembalikan stok dua kali.
+    const flipped = await tx
       .update(orderItems)
       .set({ kitchenStatus: "cancelled", cancelReason: reason, voidedBy: staffUserId, voidedAt: new Date().toISOString() })
-      .where(eq(orderItems.id, orderItemId));
+      .where(and(eq(orderItems.id, orderItemId), sql`${orderItems.kitchenStatus} <> 'cancelled'`))
+      .returning({ id: orderItems.id });
+    if (flipped.length === 0) throw new Error("Item sudah dibatalkan.");
+
+    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, "Void item", tx);
 
     return { item, order };
   });
