@@ -24,6 +24,7 @@ export type Permission =
   | "manage_supplier_purchase_history" // view/edit/void a purchase invoice's history (Belanja Supplier + PO-received invoices) — narrower than manage_inventory_purchasing so granting it doesn't also hand out product/recipe/PO CRUD
   | "permanently_delete_purchase_history" // hard-delete an ALREADY-cancelled purchase invoice (row + items + stock movements + its journal entries, including the void-reversal entry) from the database entirely — owner/superuser only, deliberately narrower than manage_supplier_purchase_history since this is irreversible and removes ledger rows, not just a status flip
   | "view_reports"
+  | "view_transactions" // Pusat Transaksi (daftar + detail) HANYA LIHAT — edit/hapus/tandai lunas tetap Owner/Superuser
   | "manage_devices"
   | "kitchen_display"
   | "manage_admin_data" // generic CRUD panel across master tables
@@ -53,7 +54,7 @@ export const PERMISSION_GROUPS: { group: string; groupKey: string; permissions: 
   {
     group: "Kasir & Transaksi",
     groupKey: "staff.permGroup.cashier",
-    permissions: ["void_order_direct", "refund_order", "approve_requests", "manage_bookings", "manage_ppob", "manage_membership", "kitchen_display"],
+    permissions: ["view_transactions", "void_order_direct", "refund_order", "approve_requests", "manage_bookings", "manage_ppob", "manage_membership", "kitchen_display"],
   },
   { group: "Pendapatan Lain-lain", groupKey: "staff.permGroup.otherIncome", permissions: ["manage_other_income"] },
   { group: "Marketplace Antar-Outlet", groupKey: "staff.permGroup.marketplace", permissions: ["manage_marketplace"] },
@@ -83,6 +84,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   manage_supplier_purchase_history: "Lihat/Edit/Hapus Riwayat Belanja Supplier",
   permanently_delete_purchase_history: "Hapus Permanen Riwayat Belanja Supplier (termasuk jurnal, tidak bisa dikembalikan)",
   view_reports: "Lihat Laporan",
+  view_transactions: "Lihat Pusat Transaksi (tanpa edit/hapus)",
   manage_devices: "Kontrol Perangkat",
   kitchen_display: "Akses Kitchen Display",
   manage_admin_data: "Akses Panel Admin Data",
@@ -119,6 +121,7 @@ export const PERMISSION_LABEL_KEY: Record<Permission, string> = {
   manage_supplier_purchase_history: "staff.permission.manageSupplierPurchaseHistory",
   permanently_delete_purchase_history: "staff.permission.permanentlyDeletePurchaseHistory",
   view_reports: "staff.permission.viewReports",
+  view_transactions: "staff.permission.viewTransactions",
   manage_devices: "staff.permission.manageDevices",
   kitchen_display: "staff.permission.kitchenDisplay",
   manage_admin_data: "staff.permission.manageAdminData",
@@ -158,7 +161,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   superuser: [
     "view_dashboard_owner", "manage_staff", "view_accounting", "post_manual_journal",
     "void_order_direct", "refund_order", "approve_requests", "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "permanently_delete_purchase_history",
-    "view_reports", "manage_devices", "manage_admin_data", "kitchen_display",
+    "view_reports", "view_transactions", "manage_devices", "manage_admin_data", "kitchen_display",
     "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "manage_settings", "manage_bookings", "manage_ppob", "manage_coa", "manage_other_income",
     "manage_home_rental", "manage_feature_flags", "manage_membership", "manage_marketplace", "manage_cash_deposit", "void_cash_deposit", "close_period", "reopen_period",
   ],
@@ -168,13 +171,13 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
     "view_dashboard_owner", "manage_staff", "view_accounting", "post_manual_journal",
     "void_order_direct", "refund_order", "approve_requests", "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "permanently_delete_purchase_history",
-    "view_reports", "manage_devices", "manage_admin_data", "kitchen_display",
+    "view_reports", "view_transactions", "manage_devices", "manage_admin_data", "kitchen_display",
     "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "manage_settings", "manage_bookings", "manage_ppob", "manage_coa", "manage_other_income",
     "manage_home_rental", "manage_feature_flags", "manage_membership", "manage_marketplace", "manage_cash_deposit", "void_cash_deposit", "close_period", "reopen_period",
   ],
   manager: [
     "view_dashboard_owner", "view_accounting", "void_order_direct", "refund_order", "approve_requests",
-    "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "view_reports", "manage_devices",
+    "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "view_reports", "view_transactions", "manage_devices",
     "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "manage_bookings", "manage_ppob", "manage_other_income",
     "manage_home_rental", "manage_membership", "manage_marketplace", "manage_cash_deposit", "void_cash_deposit",
   ],
@@ -185,12 +188,12 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   // close_period included (routine month-end close is core accountant work) but NOT
   // reopen_period — undoing a close is a higher-trust action reserved for owner/superuser,
   // same segregation-of-duty pattern as manage_expenses (accountant) vs approve_expenses (not).
-  accountant: ["view_accounting", "post_manual_journal", "view_reports", "manage_expenses", "void_expense", "manage_assets", "manage_coa", "manage_other_income", "manage_cash_deposit", "void_cash_deposit", "close_period"],
+  accountant: ["view_accounting", "post_manual_journal", "view_reports", "view_transactions", "manage_expenses", "void_expense", "manage_assets", "manage_coa", "manage_other_income", "manage_cash_deposit", "void_cash_deposit", "close_period"],
   // approve_requests already covers reviewing void/refund/shift-close-review approvals; adding
   // manage_cash_deposit lets a supervisor record their own pickup on the spot, since they're one
   // of the four roles a cashier can name as the receiver — but not void_cash_deposit, same trust
   // tier as manage_expenses (which supervisor also lacks).
-  supervisor: ["approve_requests", "manage_pricing_promo", "manage_supplier_purchase_history", "view_reports", "manage_devices", "manage_bookings", "manage_home_rental", "manage_membership", "manage_cash_deposit"],
+  supervisor: ["approve_requests", "manage_pricing_promo", "manage_supplier_purchase_history", "view_reports", "view_transactions", "manage_devices", "manage_bookings", "manage_home_rental", "manage_membership", "manage_cash_deposit"],
   // Can create + pay expenses under the outlet's approval threshold directly, handle
   // the front-desk booking flow, and record PPOB sales (top-up/token/pulsa/tarik tunai)
   // at the counter — this is core cashier-facing work, not a manager-gated action.
@@ -203,7 +206,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   // an Owner/Manager/Supervisor/Accounting is exactly the cashier-facing task this feature was
   // built for (see lib/cash/deposits.ts) — but never void_cash_deposit, matching how cashier also
   // lacks void_expense.
-  cashier: ["manage_expenses", "manage_bookings", "manage_ppob", "manage_home_rental", "manage_membership", "manage_cash_deposit"],
+  // view_transactions (2026-12): kasir boleh MELIHAT Pusat Transaksi untuk mengecek pembayaran/struk;
+  // semua aksi ubah di halaman itu tetap Owner/Superuser (dicek ulang di server).
+  cashier: ["view_transactions", "manage_expenses", "manage_bookings", "manage_ppob", "manage_home_rental", "manage_membership", "manage_cash_deposit"],
   kitchen: ["kitchen_display"],
 };
 

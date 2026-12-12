@@ -253,4 +253,12 @@ registerDict({
     fil: "Nabigo (status {status}).",
     vi: "Thất bại (trạng thái {status}).",
   },
+  "transactions.viewOnly": {
+    id: "Mode lihat saja — Anda bisa melihat transaksi dan mencetak struk, tetapi tidak bisa mengubah, membatalkan, atau menghapus transaksi.",
+    en: "View-only mode — you can see transactions and print receipts, but you can't edit, cancel, or delete transactions.",
+    ms: "Mod lihat sahaja — anda boleh melihat transaksi dan mencetak resit, tetapi tidak boleh mengubah, membatalkan atau memadam transaksi.",
+    th: "โหมดดูอย่างเดียว — ดูธุรกรรมและพิมพ์ใบเสร็จได้ แต่แก้ไข ยกเลิก หรือลบธุรกรรมไม่ได้",
+    fil: "View-only mode — makikita mo ang mga transaksyon at makakapag-print ng resibo, pero hindi ka makakapag-edit, makakapagkansela, o makakapagbura ng transaksyon.",
+    vi: "Chế độ chỉ xem — bạn xem được giao dịch và in hóa đơn, nhưng không thể sửa, hủy hoặc xóa giao dịch.",
+  },
 });

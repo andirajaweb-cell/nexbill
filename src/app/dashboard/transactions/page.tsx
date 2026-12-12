@@ -8,7 +8,7 @@ import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { fetchJsonArray, fetchJsonObject } from "@/lib/api/fetch-json";
 import { useApi } from "@/lib/api/use-api";
 import { useAuth } from "@/lib/auth/client";
-import { hasPermission } from "@/lib/auth/permissions";
+import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import { DATE_LOCALE, useDashboardLang, type LangCode } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-transactions";
@@ -207,10 +207,14 @@ export default function TransactionsPage() {
   const [tab, setTab] = useState<"list" | "cashier">("list");
   const { data: outlet } = useApi<{ id: string }>("/api/outlets/default");
   useEffect(() => { if (outlet) setOutletId(outlet.id); }, [outlet]);
+  const { user: pageUser } = useAuth();
+  // Kasir (atau peran tanpa "Lihat Laporan") hanya melihat daftar transaksi — tab laporan Performa
+  // Kasir disembunyikan, dan semua aksi ubah/hapus di TransactionListTab dimatikan.
+  const canSeeReports = hasPermission((pageUser?.role ?? "cashier") as StaffRole, "view_reports");
 
   const tabs = [
     { k: "list", l: t("transactions.tab.list", "Daftar Transaksi") },
-    { k: "cashier", l: t("transactions.tab.cashier", "Performa Kasir") },
+    ...(canSeeReports ? [{ k: "cashier", l: t("transactions.tab.cashier", "Performa Kasir") }] : []),
   ];
 
   return (
@@ -228,7 +232,7 @@ export default function TransactionsPage() {
         ))}
       </div>
 
-      {!outletId ? null : tab === "list" ? <TransactionListTab outletId={outletId} /> : <CashierPerformanceTab outletId={outletId} />}
+      {!outletId ? null : tab === "list" || !canSeeReports ? <TransactionListTab outletId={outletId} /> : <CashierPerformanceTab outletId={outletId} />}
     </div>
   );
 }
@@ -237,8 +241,11 @@ function TransactionListTab({ outletId }: { outletId: string }) {
   const { t, lang } = useDashboardLang();
   const { user } = useAuth();
   const role = (user?.role ?? "cashier") as any;
-  const canRefund = hasPermission(role, "refund_order");
-  const canVoid = hasPermission(role, "void_order_direct");
+  // Mode lihat saja: peran Kasir tidak pernah melihat tombol ubah/batalkan/refund di sini, meski izin
+  // void/refund-nya dibuka di Role & Izin (aksi itu tetap tersedia di layar Kasir/Rental).
+  const viewOnly = role === "cashier" || !hasPermission(role, "view_reports");
+  const canRefund = !viewOnly && hasPermission(role, "refund_order");
+  const canVoid = !viewOnly && hasPermission(role, "void_order_direct");
   // Exact-role check, not hasPermission() — hard-delete (and "Tandai Lunas") are deliberately
   // restricted to just Owner/Superuser, never grantable to other roles via the per-outlet
   // permission table, unlike void/refund below which route through hasPermission(). Naming kept
@@ -339,6 +346,11 @@ function TransactionListTab({ outletId }: { outletId: string }) {
 
   return (
     <div className="space-y-4">
+      {viewOnly && (
+        <div className="rounded-lg border border-cyan-400/20 bg-cyan-400/5 px-3 py-2 text-xs text-cyan-200">
+          {t("transactions.viewOnly", "Mode lihat saja — Anda bisa melihat transaksi dan mencetak struk, tetapi tidak bisa mengubah, membatalkan, atau menghapus transaksi.")}
+        </div>
+      )}
       <Card className="space-y-3">
         <PeriodBar preset={preset} setPreset={setPreset} customFrom={customFrom} setCustomFrom={setCustomFrom} customTo={customTo} setCustomTo={setCustomTo} />
         <div className="flex flex-wrap gap-2">

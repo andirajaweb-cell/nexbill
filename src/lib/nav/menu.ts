@@ -34,7 +34,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/billing-board", key: "nav.billingBoard", group: "operations" },
   { href: "/dashboard/booking", key: "nav.booking", group: "operations", anyOf: ["manage_bookings"] },
   { href: "/dashboard/pos", key: "nav.pos", group: "operations" },
-  { href: "/dashboard/transactions", key: "nav.transactions", group: "operations" },
+  { href: "/dashboard/transactions", key: "nav.transactions", group: "operations", anyOf: ["view_transactions", "view_reports"] },
   { href: "/dashboard/shift", key: "nav.shift", group: "operations" },
   { href: "/dashboard/home-rental", key: "nav.homeRental", group: "operations", anyOf: ["manage_home_rental"] },
   { href: "/dashboard/ppob", key: "nav.ppob", group: "operations", anyOf: ["manage_ppob"] },

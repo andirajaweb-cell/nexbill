@@ -11,7 +11,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Belum login." }, { status: 401 });
-    if (!hasPermission(session.role as StaffRole, "view_reports")) {
+    // Lihat saja: kasir punya view_transactions; aksi ubah/hapus ada di endpoint lain (Owner/Superuser).
+    if (!hasPermission(session.role as StaffRole, "view_reports") && !hasPermission(session.role as StaffRole, "view_transactions")) {
       return NextResponse.json({ error: "Role kamu tidak punya izin melihat Transaction Center." }, { status: 403 });
     }
 

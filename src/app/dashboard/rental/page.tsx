@@ -91,6 +91,25 @@ interface RentalSession {
   timeCreditMinutes?: number;
 }
 
+const DISMISSED_BILLS_KEY = "rental_dismissed_bills_v1";
+/** Bill yang ditutup kasir ("bayar nanti di POS") di perangkat ini — maks. 200 terakhir. */
+function readDismissedBills(): Set<string> {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(DISMISSED_BILLS_KEY) ?? "[]");
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+function rememberDismissedBill(orderId: string) {
+  try {
+    const ids = [...readDismissedBills(), orderId].slice(-200);
+    window.localStorage.setItem(DISMISSED_BILLS_KEY, JSON.stringify(ids));
+  } catch {
+    /* storage diblokir — kartu bisa muncul lagi saat halaman dimuat ulang */
+  }
+}
+
 const CONSOLE_TYPES = [
   { value: "ps2", label: "PS2" },
   { value: "ps3", label: "PS3" },
@@ -443,6 +462,9 @@ function OnlineRentalPage() {
   // Sesi yang permintaan /stop-nya gagal/terputus — bila kemudian hilang dari daftar aktif, berarti
   // server tetap mengakhirinya: tampilkan bill-nya (berlaku juga untuk sesi tanpa batas waktu).
   const stopAttemptedRef = useRef(new Set<string>());
+  // Bill sesi selesai yang sedang dimuat / sudah ditutup kasir ("bayar nanti di POS") — supaya pemulihan
+  // dari daftar order terbuka tidak memunculkannya berulang kali.
+  const restoringBillsRef = useRef(new Set<string>());
   // Split payment eksplisit: beberapa metode sekaligus (mis. tunai sebagian + QRIS sisanya).
   const [splitMode, setSplitMode] = useState(false);
   const [splitRows, setSplitRows] = useState<{ method: string; amount: number }[]>([]);
@@ -491,6 +513,7 @@ function OnlineRentalPage() {
         }
       }
       knownActiveRef.current = new Map(active.map((s: RentalSession) => [s.id, { rentalUnitId: s.rentalUnitId, timed: !!s.plannedMinutes || !!s.promoId }]));
+      void restoreFinishedBills();
       await Promise.all(
         active
           .filter((s: RentalSession) => !sessionFetchInFlightRef.current.has(s.id))
@@ -647,6 +670,31 @@ function OnlineRentalPage() {
       setSplitRows([]);
       return bill.order.id;
     });
+  };
+
+  /**
+   * Sumber kebenaran untuk kartu "Sesi Selesai": order rental yang masih TERBUKA (belum dibayar) dan
+   * sesinya sudah selesai dalam 12 jam terakhir. Menangkap semua kasus — sesi diakhiri otomatis oleh
+   * server, halaman Rental sempat ditutup/pindah ke Kasir, atau diakhiri dari perangkat lain. Kartu yang
+   * ditutup kasir ("bayar nanti di POS") diingat di perangkat ini supaya tidak muncul lagi.
+   */
+  const lastRestoreRef = useRef(0);
+  const restoreFinishedBills = async () => {
+    // Cukup tiap ±20 dtk (load() berjalan tiap 8 dtk).
+    if (Date.now() - lastRestoreRef.current < 20_000) return;
+    lastRestoreRef.current = Date.now();
+    const open = await fetchJsonArray<{ id: string; rentalSessionId: string | null; rentalEndedAt?: string | null; rentalUnitName?: string | null }>("/api/orders?status=open");
+    const dismissed = readDismissedBills();
+    const cutoff = Date.now() - 12 * 3600_000;
+    for (const o of open) {
+      if (!o.rentalSessionId || !o.rentalEndedAt || Date.parse(o.rentalEndedAt) < cutoff) continue;
+      if (dismissed.has(o.id) || restoringBillsRef.current.has(o.id)) continue;
+      restoringBillsRef.current.add(o.id);
+      const bill = await fetchJsonObject<BillBreakdown>(`/api/orders/${o.id}/bill`);
+      if (!bill || bill.balanceDue <= 0.5) continue;
+      stoppedHereRef.current.add(o.rentalSessionId);
+      addFinishedBill(bill, o.rentalUnitName ?? "Unit", o.rentalSessionId);
+    }
   };
 
   /** Bill sesi yang diakhiri di tempat lain (scheduler server / auto-stop yang kalah cepat). */
@@ -1640,7 +1688,7 @@ function OnlineRentalPage() {
                 {methods.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
               </select>
               <Button onClick={payFinishedOrder} disabled={payBusy}>{payBusy ? t("rental.payButtonBusy", "Memproses...") : t("rental.payButtonAmount", "Bayar {amount}").replace("{amount}", rupiah(payAmount))}</Button>
-              <Button variant="ghost" onClick={() => updateFinishedBillEntry(bill.order.id, null)}>{t("rental.closePayLater", "Tutup (bayar nanti di POS)")}</Button>
+              <Button variant="ghost" onClick={() => { rememberDismissedBill(bill.order.id); updateFinishedBillEntry(bill.order.id, null); }}>{t("rental.closePayLater", "Tutup (bayar nanti di POS)")}</Button>
             </div>
             <div className="mt-2">
               <PaymentInstructions method={findMethod(payMethod)} amount={payAmount} />
