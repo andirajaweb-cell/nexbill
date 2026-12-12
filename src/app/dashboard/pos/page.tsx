@@ -22,6 +22,7 @@ import { PageGuide } from "@/components/dashboard/PageGuide";
 import Link from "next/link";
 import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { QuickAddProduct } from "./quick-add-product";
+import { ProductCollection, ViewModeSwitcher, usePosViewMode } from "./product-views";
 import { groupProductsByCategory, matchesProductQuery, sortProductsByName } from "@/lib/pos/product-search";
 import "@/lib/i18n/dict-setup";
 
@@ -104,6 +105,12 @@ export default function PosPage() {
   const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
   const [search, setSearch] = useState("");
+  const [viewMode, setViewMode] = usePosViewMode();
+  // Split pembayaran (mis. tunai sebagian + QRIS): baris terakhir otomatis menerima sisa tagihan
+  // sebenarnya dari server (pajak/service charge ikut dihitung di sana).
+  const [splitMode, setSplitMode] = useState(false);
+  const [splitRows, setSplitRows] = useState<{ method: string; amount: number }[]>([]);
+  const [splitPending, setSplitPending] = useState<{ id: string; method: string; amount: number }[]>([]);
   const isFirstRender = useRef(true);
   // Fokus otomatis ke kolom cari/scan hanya di layar lebar — di ponsel autofocus langsung memunculkan
   // keyboard dan menutupi separuh layar.
@@ -201,6 +208,45 @@ export default function PosPage() {
     }
   };
 
+  /**
+   * Membayar satu order dengan beberapa metode. Semua baris kecuali yang terakhir memakai jumlah yang
+   * diketik kasir; baris terakhir menerima SISA tagihan sebenarnya (`orderTotal`). Tunai langsung
+   * dikonfirmasi (uang sudah di tangan); metode lain menunggu "Tandai Diterima".
+   */
+  const paySplit = async (orderId: string, orderTotal: number): Promise<boolean> => {
+    const rows = splitRows.filter((r, i) => i === splitRows.length - 1 || r.amount > 0);
+    let allocated = 0;
+    const pending: { id: string; method: string; amount: number }[] = [];
+    for (let i = 0; i < rows.length; i++) {
+      const isLast = i === rows.length - 1;
+      const amount = isLast ? Math.round(orderTotal - allocated) : Math.min(rows[i].amount, orderTotal - allocated);
+      if (amount <= 0) continue;
+      const res = await fetch(`/api/orders/${orderId}/pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method: rows[i].method, amount }),
+      });
+      const payment = await res.json();
+      if (!res.ok) {
+        await showAlert(payment.error);
+        setSplitPending(pending);
+        return false;
+      }
+      allocated += amount;
+      if (rows[i].method === "cash") await fetch(`/api/payments/${payment.id}/confirm-cash`, { method: "POST" });
+      else pending.push({ id: payment.id, method: rows[i].method, amount });
+    }
+    setSplitPending(pending);
+    return true;
+  };
+
+  const startSplit = () => {
+    const firstNonCash = methods.find((m) => m.value !== "cash")?.value ?? "cash";
+    const half = Math.round(estimatedTotal / 2);
+    setSplitRows([{ method: "cash", amount: half }, { method: firstNonCash, amount: Math.max(0, estimatedTotal - half) }]);
+    setSplitMode(true);
+  };
+
   const checkout = async () => {
     // Guards against a double/triple-tap firing a second checkout before the first request even
     // lands — the backend now also closes this race server-side for the payment step itself (see
@@ -226,6 +272,20 @@ export default function PosPage() {
       const order = await orderRes.json();
       if (!orderRes.ok) return showAlert(order.error);
 
+      if (splitMode && splitRows.length > 1) {
+        await paySplit(order.id, order.total);
+        setCheckoutResult({ order, payment: null, split: true });
+        setCart([]);
+        setDiscount(0);
+        setVoucherCode("");
+        setVoucherDiscount(0);
+        setVoucherMsg("");
+        setSplitMode(false);
+        setSplitRows([]);
+        loadOpenOrders();
+        return;
+      }
+
       const payRes = await fetch(`/api/orders/${order.id}/pay`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -248,6 +308,15 @@ export default function PosPage() {
     if (payingOrderId) return; // same double-tap guard as checkout() above
     setPayingOrderId(orderId);
     try {
+      if (splitMode && splitRows.length > 1) {
+        const total = openOrders.find((o) => o.id === orderId)?.total ?? 0;
+        await paySplit(orderId, total);
+        setCheckoutResult({ order: { id: orderId }, payment: null, split: true });
+        setSplitMode(false);
+        setSplitRows([]);
+        loadOpenOrders();
+        return;
+      }
       const res = await fetch(`/api/orders/${orderId}/pay`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -276,7 +345,9 @@ export default function PosPage() {
       // Non-cash asks for the QRIS/transfer reference first — see confirmPaymentReceived.
       const ok = await confirmPaymentReceived(paymentId, paymentMethod, { methodLabel: findMethod(paymentMethod)?.label, amountLabel: rupiah(amount) });
       if (!ok) return;
-      setCheckoutResult(null);
+      const rest = splitPending.filter((p) => p.id !== paymentId);
+      setSplitPending(rest);
+      if (rest.length === 0) setCheckoutResult(null);
       loadOpenOrders();
     } finally {
       setConfirmingPayment(false);
@@ -388,6 +459,11 @@ export default function PosPage() {
             </button>
           )}
         </div>
+        {productsLoaded && products.length > 0 && (
+          <div className="flex justify-end">
+            <ViewModeSwitcher mode={viewMode} onChange={setViewMode} />
+          </div>
+        )}
         <CameraScanner
           open={scanOpen}
           onClose={() => setScanOpen(false)}
@@ -417,24 +493,7 @@ export default function PosPage() {
             {filteredProducts.length === 0 ? (
               <div className="text-sm text-neutral-500 py-4 text-center rounded-xl border border-neutral-800 bg-neutral-900/60">{t("pos.noMatchingProducts", "Tidak ada produk yang cocok.")}</div>
             ) : (
-              <div className="space-y-1.5">
-                {filteredProducts.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => addToCart(p)}
-                    className="w-full flex items-center justify-between text-left rounded-xl border border-neutral-800 bg-neutral-900/60 px-3 py-2.5 hover:border-emerald-500/50 transition"
-                  >
-                    <div>
-                      <div className="text-sm font-medium">{p.name}</div>
-                      <div className="text-[10px] text-neutral-600 uppercase">{p.category.replace("_", " ")}{p.barcode ? ` · ${p.barcode}` : p.sku ? ` · ${p.sku}` : ""}</div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-medium">{rupiah(p.price)}</div>
-                      {(p.lowStockThreshold ?? 0) >= 0 && <div className="text-[10px] text-neutral-600">{t("pos.stockLabel", "Stok: {n}").replace("{n}", String(p.stockQty))}</div>}
-                    </div>
-                  </button>
-                ))}
-              </div>
+              <ProductCollection items={filteredProducts} mode={viewMode === "grid" ? "list" : viewMode} onAdd={(p) => addToCart(p as Product)} formatMoney={rupiah} />
             )}
           </div>
         ) : productsLoaded && products.length === 0 ? (
@@ -461,19 +520,7 @@ export default function PosPage() {
           grouped.map(({ category, label, items }) => (
             <div key={category}>
               <h2 className="text-sm font-medium text-neutral-400 uppercase mb-2">{label}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {items.map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => addToCart(p)}
-                    className="text-left rounded-xl border border-neutral-800 bg-neutral-900/60 p-3 hover:border-emerald-500/50 transition"
-                  >
-                    <div className="text-sm font-medium">{p.name}</div>
-                    <div className="text-xs text-neutral-500">{rupiah(p.price)}</div>
-                    {(p.lowStockThreshold ?? 0) >= 0 && <div className="text-[10px] text-neutral-600">{t("pos.stockLabel", "Stok: {n}").replace("{n}", String(p.stockQty))}</div>}
-                  </button>
-                ))}
-              </div>
+              <ProductCollection items={items} mode={viewMode} onAdd={(p) => addToCart(p as Product)} formatMoney={rupiah} />
             </div>
           ))
         )}
@@ -519,28 +566,110 @@ export default function PosPage() {
           <span>{rupiah(estimatedTotal)}</span>
         </div>
 
-        <div>
-          <label className="text-xs text-neutral-500">{t("pos.paymentMethod", "Metode Pembayaran")}</label>
-          <select
-            className="w-full mt-1 rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-2 text-sm"
-            value={method}
-            onChange={(e) => setMethod(e.target.value)}
-          >
-            {methods.map((m) => (
-              <option key={m.value} value={m.value}>{m.label}</option>
+        {splitMode ? (
+          <div className="space-y-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-cyan-200">{t("pos.split.title", "Split pembayaran")}</span>
+              <button type="button" className="text-xs text-neutral-400 hover:text-neutral-200" onClick={() => { setSplitMode(false); setSplitRows([]); }}>
+                {t("pos.split.single", "Satu metode saja")}
+              </button>
+            </div>
+            {splitRows.map((r, i) => {
+              const isLast = i === splitRows.length - 1;
+              const before = splitRows.slice(0, i).reduce((sum, x) => sum + (x.amount || 0), 0);
+              return (
+                <div key={i} className="flex gap-2">
+                  {isLast ? (
+                    <div className="w-28 shrink-0 rounded-lg border border-neutral-800 bg-neutral-900 px-2 py-1.5 text-sm text-neutral-300" title={t("pos.split.restHint", "Baris terakhir otomatis menerima sisa tagihan (termasuk pajak/service charge).")}>
+                      {cart.length > 0 ? rupiah(Math.max(0, estimatedTotal - before)) : t("pos.split.restLabel", "Sisa tagihan")}
+                    </div>
+                  ) : (
+                    <input
+                      type="number"
+                      className="w-28 shrink-0 rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1.5 text-sm"
+                      value={r.amount || ""}
+                      onChange={(e) => setSplitRows((rows) => rows.map((x, j) => (j === i ? { ...x, amount: Math.max(0, Number(e.target.value)) } : x)))}
+                    />
+                  )}
+                  <select
+                    className="min-w-0 flex-1 rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1.5 text-sm"
+                    value={r.method}
+                    onChange={(e) => setSplitRows((rows) => rows.map((x, j) => (j === i ? { ...x, method: e.target.value } : x)))}
+                  >
+                    {methods.map((m) => (
+                      <option key={m.value} value={m.value}>{m.label}</option>
+                    ))}
+                  </select>
+                  {splitRows.length > 2 && (
+                    <button type="button" className="shrink-0 text-xs text-rose-300" onClick={() => setSplitRows((rows) => rows.filter((_, j) => j !== i))} aria-label={t("pos.split.remove", "Hapus")}>
+                      ✕
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              className="text-xs text-cyan-300 hover:underline"
+              onClick={() => setSplitRows((rows) => [...rows.slice(0, -1), { method: "cash", amount: 0 }, rows[rows.length - 1]])}
+            >
+              {t("pos.split.add", "+ Tambah metode")}
+            </button>
+            <p className="text-[11px] text-neutral-500">{t("pos.split.restHint", "Baris terakhir otomatis menerima sisa tagihan (termasuk pajak/service charge).")}</p>
+            {splitRows.filter((r, i) => r.method !== "cash" && (i < splitRows.length - 1 ? r.amount > 0 : true)).map((r, i) => (
+              <PaymentInstructions key={`${r.method}-${i}`} method={findMethod(r.method)} amount={r.amount} compact />
             ))}
-          </select>
-        </div>
-        <PaymentInstructions method={findMethod(method)} amount={estimatedTotal} />
+          </div>
+        ) : (
+          <div>
+            <div className="flex items-center justify-between">
+              <label className="text-xs text-neutral-500">{t("pos.paymentMethod", "Metode Pembayaran")}</label>
+              <button type="button" className="text-xs text-cyan-300 hover:underline" onClick={startSplit}>
+                {t("pos.split.toggle", "Split (mis. tunai + QRIS)")}
+              </button>
+            </div>
+            <select
+              className="w-full mt-1 rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-2 text-sm"
+              value={method}
+              onChange={(e) => setMethod(e.target.value)}
+            >
+              {methods.map((m) => (
+                <option key={m.value} value={m.value}>{m.label}</option>
+              ))}
+            </select>
+          </div>
+        )}
+        {!splitMode && <PaymentInstructions method={findMethod(method)} amount={estimatedTotal} />}
 
         <Button className="w-full" onClick={checkout} disabled={cart.length === 0 || checkoutBusy}>
-          {checkoutBusy ? t("pos.payBusy", "Memproses...") : t("pos.payButton", "Bayar {amount}").replace("{amount}", rupiah(estimatedTotal))}
+          {checkoutBusy
+            ? t("pos.payBusy", "Memproses...")
+            : splitMode
+              ? t("pos.split.payButton", "Bayar split {amount}").replace("{amount}", rupiah(estimatedTotal))
+              : t("pos.payButton", "Bayar {amount}").replace("{amount}", rupiah(estimatedTotal))}
         </Button>
 
         {checkoutResult && (
           <div className="text-xs text-neutral-400 border-t border-neutral-800 pt-3 space-y-1">
             <div>{t("pos.orderCreated", "Order #{id} dibuat.").replace("{id}", checkoutResult.order.id.slice(0, 8))}</div>
-            {checkoutResult.payment.method !== "cash" && checkoutResult.payment.status === "pending" && (
+            {checkoutResult.split && (
+              <div className="space-y-2 pt-1">
+                {splitPending.length === 0 ? (
+                  <div className="text-emerald-300">{t("pos.split.done", "Split pembayaran tercatat. Tunai sudah dikonfirmasi.")}</div>
+                ) : (
+                  splitPending.map((p) => (
+                    <div key={p.id} className="space-y-1 rounded-lg border border-amber-400/20 bg-amber-500/5 p-2">
+                      <div className="text-amber-200">{t("pos.split.awaiting", "Menunggu {method} — {amount}").replace("{method}", findMethod(p.method)?.label ?? p.method).replace("{amount}", rupiah(p.amount))}</div>
+                      <PaymentInstructions method={findMethod(p.method)} amount={p.amount} compact />
+                      <Button className="w-full" disabled={confirmingPayment} onClick={() => confirmPendingPayment(p.id, p.method, p.amount)}>
+                        {confirmingPayment ? t("pos.payBusy", "Memproses...") : t("pos.markReceived", "Tandai Diterima")}
+                      </Button>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+            {checkoutResult.payment && checkoutResult.payment.method !== "cash" && checkoutResult.payment.status === "pending" && (
               <div className="space-y-2 pt-1">
                 <PaymentInstructions method={findMethod(checkoutResult.payment.method)} amount={checkoutResult.payment.amount} />
                 <Button className="w-full" disabled={confirmingPayment} onClick={() => confirmPendingPayment(checkoutResult.payment.id, checkoutResult.payment.method, checkoutResult.payment.amount)}>
@@ -548,7 +677,7 @@ export default function PosPage() {
                 </Button>
               </div>
             )}
-            {checkoutResult.payment.method === "cash" && (
+            {checkoutResult.payment && checkoutResult.payment.method === "cash" && (
               <Button
                 variant="secondary"
                 className="w-full mt-1"
@@ -602,7 +731,11 @@ export default function PosPage() {
                     );
                   })()}
                   <Button variant="secondary" className="shrink-0 px-2 py-1 text-xs" onClick={() => payOpenOrder(o.id)} disabled={payingOrderId === o.id}>
-                    {payingOrderId === o.id ? t("pos.payBusy", "Memproses...") : t("pos.payWithMethod", "Bayar ({method})").replace("{method}", method)}
+                    {payingOrderId === o.id
+                      ? t("pos.payBusy", "Memproses...")
+                      : splitMode
+                        ? t("pos.split.payOpen", "Bayar (split)")
+                        : t("pos.payWithMethod", "Bayar ({method})").replace("{method}", method)}
                   </Button>
                 </div>
               ))}
