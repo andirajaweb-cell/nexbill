@@ -196,7 +196,7 @@ async function ensureGroupRenewalInvoiceExists(billingGroupId: string, forceSubI
     if (dueMembers.every((m) => covered.has(m.outletId))) return existingUnpaid;
     await db
       .update(subscriptionInvoices)
-      .set({ status: "expired", cancelReason: "regenerated_new_members", method: null, providerRef: null, qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null })
+      .set({ status: "expired", cancelReason: "regenerated_new_members", ...EXPIRED_INVOICE_CLEAR })
       .where(eq(subscriptionInvoices.id, existingUnpaid.id));
   }
   if (dueMembers.length === 0) return null;
@@ -264,6 +264,25 @@ async function ensureGroupRenewalInvoiceExists(billingGroupId: string, forceSubI
 const INVOICE_AUTO_EXPIRE_HOURS = 48;
 
 /**
+ * Kolom yang dikosongkan saat invoice dikedaluwarsakan. `method` & `providerRef` SENGAJA DISIMPAN:
+ * pembayaran yang sudah dibuat di gateway bisa saja dilunasi merchant setelah invoice kedaluwarsa
+ * (mis. VA dibayar di jam ke-49). Dulu providerRef ikut dihapus, sehingga webhook iPaymu tidak lagi
+ * menemukan invoicenya — uang masuk tapi langganan tetap "masa tenggang".
+ */
+const EXPIRED_INVOICE_CLEAR = { qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null } as const;
+
+/** Invoice yang pembayarannya masih berjalan di gateway (sudah dibuat, belum lewat batas gateway) tidak dikedaluwarsakan. */
+function staleUnpaidCondition(cutoffIso: string) {
+  const nowIso = new Date().toISOString();
+  const hardCutoff = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  return and(
+    eq(subscriptionInvoices.status, "unpaid"),
+    lte(subscriptionInvoices.createdAt, cutoffIso),
+    or(isNull(subscriptionInvoices.providerRef), lte(subscriptionInvoices.expiresAt, nowIso), lte(subscriptionInvoices.createdAt, hardCutoff))
+  );
+}
+
+/**
  * "Tagihan yang belum lunas memiliki masa berlaku 2x24 jam" — any invoice still `unpaid`
  * INVOICE_AUTO_EXPIRE_HOURS after it was created gets soft-cancelled: status -> "expired",
  * cancelReason recorded, method/providerRef/VA/QR cleared (so a stale VA number can never be
@@ -285,11 +304,11 @@ async function sweepExpireStaleUnpaidInvoicesForOutlet(sub: SubscriptionRow): Pr
   const stale = await db
     .select({ id: subscriptionInvoices.id, invoiceNumber: subscriptionInvoices.invoiceNumber, outletId: subscriptionInvoices.outletId, subscriptionId: subscriptionInvoices.subscriptionId })
     .from(subscriptionInvoices)
-    .where(and(scope, eq(subscriptionInvoices.status, "unpaid"), lte(subscriptionInvoices.createdAt, cutoff)));
+    .where(and(scope, staleUnpaidCondition(cutoff)));
   for (const inv of stale) {
     await db
       .update(subscriptionInvoices)
-      .set({ status: "expired", cancelReason: "auto_expired_48h", method: null, providerRef: null, qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null })
+      .set({ status: "expired", cancelReason: "auto_expired_48h", ...EXPIRED_INVOICE_CLEAR })
       .where(eq(subscriptionInvoices.id, inv.id));
     await logEvent(inv.outletId, inv.subscriptionId, "invoice_expired", `${inv.invoiceNumber} — kedaluwarsa otomatis setelah ${INVOICE_AUTO_EXPIRE_HOURS} jam tidak dibayar.`);
   }
@@ -378,9 +397,64 @@ export async function requestManualRenewal(outletId: string) {
   return invoice;
 }
 
+/** Setelah satu invoice perpanjangan lunas: tutup invoice perpanjangan individu lain yang masih terbuka. */
+async function expireOtherOpenRenewalInvoices(sub: SubscriptionRow, paidInvoiceId: string) {
+  await db
+    .update(subscriptionInvoices)
+    .set({ status: "expired", cancelReason: "superseded_paid_renewal", ...EXPIRED_INVOICE_CLEAR })
+    .where(
+      and(
+        eq(subscriptionInvoices.subscriptionId, sub.id),
+        eq(subscriptionInvoices.type, "subscription_fee"),
+        eq(subscriptionInvoices.status, "unpaid"),
+        isRenewalFeeInvoice,
+        sql`${subscriptionInvoices.id} <> ${paidInvoiceId}`
+      )
+    );
+}
+
+/**
+ * Rekonsiliasi: invoice yang kedaluwarsa tapi sudah punya transaksi di gateway (≤ 7 hari) ditanyakan
+ * ulang ke gateway; bila ternyata lunas, langganan diperpanjang. Menangkap webhook yang hilang/telat.
+ * Dipanggil scheduler (semua outlet) dan saat halaman Langganan dibuka (satu outlet, dibatasi 1×/menit).
+ */
+export async function reconcileExpiredInvoicePayments(outletId?: string): Promise<number> {
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const rows = await db
+    .select({ id: subscriptionInvoices.id })
+    .from(subscriptionInvoices)
+    .where(
+      and(
+        eq(subscriptionInvoices.status, "expired"),
+        sql`${subscriptionInvoices.providerRef} is not null`,
+        gte(subscriptionInvoices.createdAt, since),
+        ...(outletId ? [eq(subscriptionInvoices.outletId, outletId)] : [])
+      )
+    )
+    .limit(50);
+  let paid = 0;
+  for (const r of rows) {
+    try {
+      if ((await syncInvoicePaymentStatus(r.id)).status === "paid") paid++;
+    } catch (err) {
+      console.error("[subscription] rekonsiliasi invoice gagal:", r.id, err);
+    }
+  }
+  return paid;
+}
+
+const lastReconcileAt = new Map<string, number>();
+/** Versi per-outlet yang dibatasi (dipanggil dari ringkasan langganan untuk outlet yang belum aktif). */
+async function reconcileOutletThrottled(outletId: string) {
+  const last = lastReconcileAt.get(outletId) ?? 0;
+  if (Date.now() - last < 60_000) return 0;
+  lastReconcileAt.set(outletId, Date.now());
+  return reconcileExpiredInvoicePayments(outletId);
+}
+
 /** Kedaluwarsakan invoice perpanjangan yang masih terbuka (individu atau gabungan) supaya dibuat ulang dengan pilihan paket terbaru. */
 async function expireOpenRenewalInvoices(sub: SubscriptionRow, reason: string) {
-  const cleared = { status: "expired" as const, cancelReason: reason, method: null, providerRef: null, qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null };
+  const cleared = { status: "expired" as const, cancelReason: reason, ...EXPIRED_INVOICE_CLEAR };
   if (sub.billingGroupId) {
     await db
       .update(subscriptionInvoices)
@@ -561,7 +635,11 @@ export function trialDaysLeft(sub: SubscriptionRow): number {
 
 /** Full gate summary a dashboard/UI needs to render trial banners, lock screens, and AI teasers — one call, no business-rule duplication in components. */
 export async function getSubscriptionSummary(outletId: string) {
-  const sub = await getOrCreateSubscription(outletId);
+  let sub = await getOrCreateSubscription(outletId);
+  // Sudah bayar tapi status belum berubah (webhook hilang / invoice terlanjur kedaluwarsa)? Cek ke gateway.
+  if (["grace", "suspended", "pending_payment", "trial_expired"].includes(sub.status)) {
+    if ((await reconcileOutletThrottled(outletId).catch(() => 0)) > 0) sub = await getOrCreateSubscription(outletId);
+  }
   const catalog = await ensureDefaultPlans();
   const plan = await getPlanById(sub.planId);
   const nextPlan = sub.nextPlanId ? await getPlanById(sub.nextPlanId) : null;
@@ -1513,8 +1591,9 @@ export async function initiateInvoicePayment(invoiceId: string, method: "qris" |
 export async function syncInvoicePaymentStatus(invoiceId: string): Promise<{ status: string }> {
   const [invoice] = await db.select().from(subscriptionInvoices).where(eq(subscriptionInvoices.id, invoiceId)).limit(1);
   if (!invoice) throw new Error("Invoice tidak ditemukan.");
-  if (invoice.status !== "unpaid") return { status: invoice.status };
-  if (!invoice.method || invoice.method === "cash" || !invoice.providerRef) return { status: "unpaid" };
+  // "expired" ikut dicek: merchant bisa melunasi VA/QRIS setelah invoice kedaluwarsa (lihat EXPIRED_INVOICE_CLEAR).
+  if (invoice.status !== "unpaid" && invoice.status !== "expired") return { status: invoice.status };
+  if (!invoice.method || invoice.method === "cash" || !invoice.providerRef) return { status: invoice.status };
 
   // Same map initiateInvoicePayment used, so a poll always asks the gateway that actually created
   // the payment. An unknown method (a legacy row from before a channel was retired — "cash", or
@@ -1528,14 +1607,14 @@ export async function syncInvoicePaymentStatus(invoiceId: string): Promise<{ sta
     const updated = await confirmInvoicePayment(invoiceId);
     return { status: updated.status };
   }
-  if (gwStatus === "failed") {
+  if (gwStatus === "failed" && invoice.status === "unpaid") {
     await db
       .update(subscriptionInvoices)
       .set({ method: null, providerRef: null, qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null, expiresAt: null })
       .where(eq(subscriptionInvoices.id, invoiceId));
     return { status: "unpaid" };
   }
-  return { status: "unpaid" };
+  return { status: invoice.status };
 }
 
 /**
@@ -1551,12 +1630,14 @@ export async function syncInvoicePaymentStatus(invoiceId: string): Promise<{ sta
  */
 export async function applyInvoiceWebhookStatus(providerRef: string, status: "success" | "failed"): Promise<void> {
   const [invoice] = await db.select().from(subscriptionInvoices).where(eq(subscriptionInvoices.providerRef, providerRef)).limit(1);
-  if (!invoice || invoice.status !== "unpaid") return;
+  // Lunas setelah kedaluwarsa tetap diterima — uangnya sudah masuk (lihat EXPIRED_INVOICE_CLEAR).
+  if (!invoice || (invoice.status !== "unpaid" && invoice.status !== "expired")) return;
 
   if (status === "success") {
     await confirmInvoicePayment(invoice.id);
     return;
   }
+  if (invoice.status !== "unpaid") return;
   await db
     .update(subscriptionInvoices)
     .set({ method: null, providerRef: null, qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null, expiresAt: null })
@@ -1632,7 +1713,7 @@ export async function confirmInvoicePayment(invoiceId: string) {
     .where(eq(subscriptionInvoices.id, invoiceId))
     .returning();
 
-  await logEvent(invoice.outletId, invoice.subscriptionId, "invoice_paid", `${invoice.invoiceNumber} — Rp${invoice.amount}`);
+  await logEvent(invoice.outletId, invoice.subscriptionId, "invoice_paid", `${invoice.invoiceNumber} — Rp${invoice.amount}${invoice.status === "expired" ? " (dibayar setelah kedaluwarsa)" : ""}`);
 
   // Referral commission accrual — no-ops for an outlet that wasn't referred, and is idempotent
   // per invoice (see accrueReferralCommission), so this is safe to run unconditionally on every
@@ -1749,6 +1830,9 @@ export async function confirmInvoicePayment(invoiceId: string) {
       if (sub.status === "suspended") await logEvent(invoice.outletId, sub.id, "reactivated", `${invoice.invoiceNumber} lunas — akses dibuka kembali.`);
     }
     await grantUnlimitedEntitlementIfEligible(sub);
+    // Invoice perpanjangan lain yang masih terbuka (mis. dibuat ulang setelah invoice ini kedaluwarsa,
+    // padahal merchant melunasi yang lama) ditutup supaya tidak dibayar dua kali.
+    if (months > 0) await expireOtherOpenRenewalInvoices(sub, invoice.id);
   } else if (invoice.type === "group_renewal" && invoice.billingGroupId) {
     // One payment renews every member outlet listed on the invoice — each by its own line
     // (bulanan/tahunan, paket & kuota masing-masing). Invoice gabungan lama tanpa subscriptionId
@@ -1812,11 +1896,11 @@ export async function sweepExpireStaleUnpaidInvoices() {
   const stale = await db
     .select({ id: subscriptionInvoices.id, invoiceNumber: subscriptionInvoices.invoiceNumber, outletId: subscriptionInvoices.outletId, subscriptionId: subscriptionInvoices.subscriptionId })
     .from(subscriptionInvoices)
-    .where(and(eq(subscriptionInvoices.status, "unpaid"), lte(subscriptionInvoices.createdAt, cutoff)));
+    .where(staleUnpaidCondition(cutoff));
   for (const inv of stale) {
     await db
       .update(subscriptionInvoices)
-      .set({ status: "expired", cancelReason: "auto_expired_48h", method: null, providerRef: null, qrString: null, qrImageUrl: null, vaNumber: null, vaBankCode: null })
+      .set({ status: "expired", cancelReason: "auto_expired_48h", ...EXPIRED_INVOICE_CLEAR })
       .where(eq(subscriptionInvoices.id, inv.id));
     await logEvent(inv.outletId, inv.subscriptionId, "invoice_expired", `${inv.invoiceNumber} — kedaluwarsa otomatis setelah ${INVOICE_AUTO_EXPIRE_HOURS} jam tidak dibayar.`);
   }

@@ -21,6 +21,7 @@ import {
   sweepGenerateRenewalInvoices,
   sweepGraceAndSuspend,
   sweepExpireStaleUnpaidInvoices,
+  reconcileExpiredInvoicePayments,
   sweepRenewalReminders,
   sendRenewalReminderIfDue,
   getOutletBillingContact,
@@ -72,6 +73,13 @@ async function tick() {
     // per-request self-heal in applyLifecycleTransitions already covers outlets someone is
     // actively viewing; this table-wide sweep is the backstop for everyone else.
     const staleInvoices = await sweepExpireStaleUnpaidInvoices();
+
+    // 5b) Invoice kedaluwarsa yang ternyata sudah dibayar di gateway (webhook hilang/telat) → lunaskan.
+    const reconciled = await reconcileExpiredInvoicePayments().catch((err) => {
+      console.error("[subscription-scheduler] Rekonsiliasi pembayaran gagal:", err);
+      return 0;
+    });
+    if (reconciled) console.log(`[subscription-scheduler] ${ranAt} — ${reconciled} invoice kedaluwarsa ternyata sudah dibayar, langganan diperbarui.`);
 
     // 6) Penghapusan akun yang sudah lewat 30 hari sejak dikonfirmasi Owner (Kebijakan Privasi bagian 8).
     const purgedAccounts = await sweepDueAccountDeletions();

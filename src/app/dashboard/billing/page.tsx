@@ -1210,7 +1210,7 @@ export default function BillingPage() {
                           </div>
                         )}
 
-                        {inv.method === "cash" ? (
+                        {inv.method === "cash" && isSuperuser ? (
                           <Button onClick={() => doConfirm(inv.id)}>
                             {t("billing.invoices.markPaid", "Tandai Lunas (Manual)")}
                           </Button>

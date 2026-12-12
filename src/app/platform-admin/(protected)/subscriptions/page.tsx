@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { fetchJsonObject } from "@/lib/api/fetch-json";
+import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 
 const rupiah = (n: number) => `Rp${Math.round(n ?? 0).toLocaleString("id-ID")}`;
 
@@ -19,7 +20,7 @@ const TYPE_LABEL: Record<string, string> = {
   // subscription-fee line, see checkoutProductOrder in lib/subscription/service.ts.
   product_order: "Belanja Toko",
 };
-const STATUS_BADGE: Record<string, string> = { paid: "success", unpaid: "pending", cancelled: "failed" };
+const STATUS_BADGE: Record<string, string> = { paid: "success", unpaid: "pending", cancelled: "failed", expired: "failed" };
 
 interface SubscriptionInvoice {
   id: string;
@@ -28,7 +29,7 @@ interface SubscriptionInvoice {
   invoiceNumber: string;
   description: string;
   amount: number;
-  status: "paid" | "unpaid" | "cancelled";
+  status: "paid" | "unpaid" | "cancelled" | "expired";
   createdAt: string;
   paidAt: string | null;
   dueDate: string | null;
@@ -78,9 +79,37 @@ export default function PlatformSubscriptionsPage() {
   const [data, setData] = useState<Data | null>(null);
   const [filter, setFilter] = useState<"all" | "paid" | "unpaid">("all");
 
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const reload = () => fetchJsonObject<Data>("/api/platform-admin/subscriptions").then(setData);
+
   useEffect(() => {
     fetchJsonObject<Data>("/api/platform-admin/subscriptions").then(setData);
   }, []);
+
+  /** Merchant sudah bayar tapi status langganan tidak berubah: cek ulang ke iPaymu, atau tandai lunas manual. */
+  const invoiceAction = async (inv: SubscriptionInvoice, action: "sync" | "confirm") => {
+    let note = "";
+    if (action === "confirm") {
+      const ok = await showConfirm(`Tandai ${inv.invoiceNumber} (${inv.outletName}, ${rupiah(inv.amount)}) LUNAS? Lakukan hanya setelah dana terverifikasi di dashboard iPaymu / mutasi rekening. Langganan outlet langsung diperpanjang.`, { tone: "danger" });
+      if (!ok) return;
+      note = (await showPrompt("Catatan verifikasi (ID transaksi iPaymu / tanggal mutasi):")) ?? "";
+      if (!note.trim()) return;
+    }
+    setBusyId(inv.id);
+    try {
+      const res = await fetch(`/api/platform-admin/subscriptions/invoices/${inv.id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, note }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) await showAlert(out.error ?? "Gagal.");
+      else if (action === "sync") await showAlert(out.status === "paid" ? "Pembayaran ditemukan di iPaymu — invoice lunas dan langganan diperpanjang." : "iPaymu belum mencatat pembayaran untuk invoice ini (atau invoice belum pernah dibayar lewat gateway).");
+      await reload();
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const visible = data ? (filter === "all" ? data.invoices : data.invoices.filter((i) => i.status === filter)) : [];
 
@@ -229,7 +258,17 @@ export default function PlatformSubscriptionsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-neutral-100">{rupiah(inv.amount)}</span>
-                  <Badge status={STATUS_BADGE[inv.status] ?? "unknown"}>{inv.status === "paid" ? "Lunas" : inv.status === "unpaid" ? "Belum Lunas" : "Batal"}</Badge>
+                  <Badge status={STATUS_BADGE[inv.status] ?? "unknown"}>{inv.status === "paid" ? "Lunas" : inv.status === "unpaid" ? "Belum Lunas" : inv.status === "expired" ? "Kedaluwarsa" : "Batal"}</Badge>
+                  {(inv.status === "unpaid" || inv.status === "expired") && (
+                    <>
+                      <button type="button" disabled={busyId === inv.id} onClick={() => void invoiceAction(inv, "sync")} className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-cyan-300 hover:bg-white/5 disabled:opacity-50">
+                        Cek iPaymu
+                      </button>
+                      <button type="button" disabled={busyId === inv.id} onClick={() => void invoiceAction(inv, "confirm")} className="rounded-md border border-amber-400/30 px-2 py-1 text-[11px] text-amber-300 hover:bg-amber-500/10 disabled:opacity-50">
+                        Tandai Lunas
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}

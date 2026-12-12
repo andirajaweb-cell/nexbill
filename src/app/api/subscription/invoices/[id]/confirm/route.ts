@@ -21,7 +21,9 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Belum login." }, { status: 401 });
-    if (!hasPermission(session.role as StaffRole, "manage_settings")) {
+    // Hanya Superuser (akun internal NEXBILL). Dulu cukup izin "manage_settings" — yang juga dimiliki
+    // Owner — sehingga merchant bisa menandai tagihan langganannya sendiri lunas tanpa membayar.
+    if (session.role !== "superuser" || !hasPermission(session.role as StaffRole, "manage_settings")) {
       return NextResponse.json({ error: "Hanya Superuser yang bisa konfirmasi pembayaran langganan." }, { status: 403 });
     }
     const { id } = await params;
