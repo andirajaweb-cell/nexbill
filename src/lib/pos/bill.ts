@@ -1,5 +1,5 @@
 import { db } from "@/db/client";
-import { orders, orderItems, outlets, products, payments, recipes } from "@/db/schema";
+import { orders, orderItems, outlets, products, payments, recipes, rentalSessions, promos } from "@/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { deductStockForItem } from "@/lib/inventory/stock";
 import { validateVoucher, consumeVoucher } from "@/lib/pos/vouchers";
@@ -197,6 +197,18 @@ export interface BillBreakdown {
   payments: (typeof payments.$inferSelect)[];
   paidTotal: number;
   balanceDue: number;
+  /** Ringkasan sesi rental untuk rincian bill (jam main, rencana, tambahan waktu, jeda, paket). null untuk order non-rental. */
+  rentalSession?: {
+    startedAt: string;
+    endedAt: string | null;
+    playedMinutes: number;
+    plannedMinutes: number | null;
+    extendedMinutes: number;
+    pausedMinutes: number;
+    ratePerHour: number;
+    customerName: string | null;
+    packageName: string | null;
+  } | null;
 }
 
 /** Full bill view used by the invoice screen and the live billing board — subtotals split by Rental vs F&B vs accessory vs misc, plus payment/split-payment status. */
@@ -217,5 +229,26 @@ export async function getBillBreakdown(orderId: string): Promise<BillBreakdown |
   const paidTotal = orderPayments.filter((p) => p.status === "success").reduce((s, p) => s + p.amount, 0);
   const balanceDue = Math.max(0, Math.round((order.total - paidTotal) * 100) / 100);
 
-  return { order, items, rentalSubtotal, fnbSubtotal, miscSubtotal, accessorySubtotal, fnbItemCount, payments: orderPayments, paidTotal, balanceDue };
+  let rentalSession: BillBreakdown["rentalSession"] = null;
+  if (order.rentalSessionId) {
+    const [s] = await db.select().from(rentalSessions).where(eq(rentalSessions.id, order.rentalSessionId)).limit(1);
+    if (s) {
+      const end = s.endedAt ? Date.parse(s.endedAt) : Date.now();
+      const pauseMs = (s.accumulatedPauseMs || 0) + (s.status === "paused" && s.pausedAt && !s.endedAt ? Date.now() - Date.parse(s.pausedAt) : 0);
+      const [promo] = s.promoId ? await db.select({ name: promos.name }).from(promos).where(eq(promos.id, s.promoId)).limit(1) : [];
+      rentalSession = {
+        startedAt: s.startedAt,
+        endedAt: s.endedAt,
+        playedMinutes: Math.max(0, Math.round((end - Date.parse(s.startedAt) - pauseMs) / 60000)),
+        plannedMinutes: s.plannedMinutes,
+        extendedMinutes: s.extendedMinutes || 0,
+        pausedMinutes: Math.round(pauseMs / 60000),
+        ratePerHour: s.ratePerHour,
+        customerName: s.customerName,
+        packageName: promo?.name ?? null,
+      };
+    }
+  }
+
+  return { order, items, rentalSubtotal, fnbSubtotal, miscSubtotal, accessorySubtotal, fnbItemCount, payments: orderPayments, paidTotal, balanceDue, rentalSession };
 }

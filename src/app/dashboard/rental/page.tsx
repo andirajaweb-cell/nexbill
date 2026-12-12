@@ -2,6 +2,7 @@
 import { CameraScanner } from "@/components/scanner/CameraScanner";
 import { ScanLine } from "lucide-react";
 import { PrintReceiptButton } from "@/components/printer/PrintReceiptButton";
+import { BillDetail, type BillDetailData } from "./bill-detail";
 import "@/lib/i18n/dict-scanner";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -211,6 +212,7 @@ interface BillBreakdown {
   payments: { id: string; method: string; amount: number; status: string; qrString?: string | null; qrImageUrl?: string | null }[];
   paidTotal: number;
   balanceDue: number;
+  rentalSession?: BillDetailData["rentalSession"];
 }
 
 interface SessionAccessory {
@@ -1605,13 +1607,8 @@ function OnlineRentalPage() {
               )}
             </h2>
             <SaveLeftoverCredit sessionId={entry.sessionId} />
-            <div className="text-sm space-y-1 mb-3">
-              <div className="flex justify-between"><span className="text-neutral-500">{t("rental.rentalLabel", "Rental")}</span><span>{rupiah(bill.rentalSubtotal)}</span></div>
-              {bill.accessorySubtotal > 0 && <div className="flex justify-between"><span className="text-neutral-500">{t("rental.accessoriesLabel", "Aksesoris")}</span><span>{rupiah(bill.accessorySubtotal)}</span></div>}
-              <div className="flex justify-between"><span className="text-neutral-500">{t("rental.fnbLabel", "F&B")}</span><span>{rupiah(bill.fnbSubtotal)}</span></div>
-              {bill.order.discount > 0 && <div className="flex justify-between text-amber-400"><span>{t("rental.discountLabel", "Diskon")}</span><span>-{rupiah(bill.order.discount)}</span></div>}
-              {bill.order.tax > 0 && <div className="flex justify-between"><span className="text-neutral-500">{t("rental.taxLabel", "Pajak")}</span><span>{rupiah(bill.order.tax)}</span></div>}
-              <div className="flex justify-between font-semibold pt-1 border-t border-white/10"><span>{t("rental.grandTotal", "Grand Total")}</span><span className="text-cyan-300">{rupiah(bill.order.total)}</span></div>
+            <div className="mb-3">
+              <BillDetail bill={bill} formatMoney={rupiah} />
             </div>
 
             {bill.payments.filter((p) => p.status === "success").length > 0 && (
@@ -1750,9 +1747,9 @@ function OnlineRentalPage() {
                 {t("rental.splitPaymentNote", "Split payment: sisa {amount} bisa dibayar dengan metode lain setelah ini.").replace("{amount}", rupiah(bill.balanceDue - payAmount))}
               </div>
             )}
-            <button
-              type="button"
-              className="mt-2 text-xs text-cyan-300 hover:underline"
+            <Button
+              variant="secondary"
+              className="mt-3 text-xs"
               onClick={() => {
                 const firstNonCash = methods.find((m) => m.value !== "cash")?.value ?? "cash";
                 const half = Math.round(bill.balanceDue / 2);
@@ -1760,8 +1757,8 @@ function OnlineRentalPage() {
                 setSplitMode(true);
               }}
             >
-              {t("rental.split.toggle", "Bagi ke beberapa metode (mis. tunai + QRIS)")}
-            </button>
+              <span className="inline-flex items-center gap-1.5"><ArrowLeftRight size={14} /> {t("rental.split.toggle", "Bagi ke beberapa metode (mis. tunai + QRIS)")}</span>
+            </Button>
               </>
             )}
           </Card>
@@ -2382,23 +2379,7 @@ function OnlineRentalPage() {
               <h3 className="gm-heading font-semibold">{recentDetail.title}</h3>
               <button type="button" className="text-neutral-400 hover:text-neutral-100" onClick={() => setRecentDetail(null)} aria-label={t("rental.recent.close", "Tutup")}>✕</button>
             </div>
-            <div className="space-y-1 text-xs">
-              {recentDetail.bill.items.filter((i) => i.kitchenStatus !== "cancelled").map((i) => (
-                <div key={i.id} className="flex justify-between gap-3">
-                  <span className="text-neutral-300">{i.qty}× {i.description}</span>
-                  <span className="shrink-0">{rupiah(i.lineTotal)}</span>
-                </div>
-              ))}
-            </div>
-            <div className="space-y-1 border-t border-white/10 pt-2 text-xs">
-              {recentDetail.bill.order.discount > 0 && (
-                <div className="flex justify-between text-neutral-400"><span>{t("rental.recent.discount", "Diskon")}</span><span>−{rupiah(recentDetail.bill.order.discount)}</span></div>
-              )}
-              {recentDetail.bill.order.tax > 0 && (
-                <div className="flex justify-between text-neutral-400"><span>{t("rental.taxLabel", "Pajak")}</span><span>{rupiah(recentDetail.bill.order.tax)}</span></div>
-              )}
-              <div className="flex justify-between font-semibold"><span>{t("rental.grandTotal", "Grand Total")}</span><span className="text-cyan-300">{rupiah(recentDetail.bill.order.total)}</span></div>
-            </div>
+            <BillDetail bill={recentDetail.bill} formatMoney={rupiah} />
             {recentDetail.bill.payments.length > 0 && (
               <div className="space-y-1 border-t border-white/10 pt-2 text-xs">
                 <div className="text-neutral-500">{t("rental.recent.payments", "Pembayaran")}</div>
