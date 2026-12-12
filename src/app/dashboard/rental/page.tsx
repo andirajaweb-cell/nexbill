@@ -1,6 +1,7 @@
 "use client";
 import { CameraScanner } from "@/components/scanner/CameraScanner";
 import { ScanLine } from "lucide-react";
+import { PrintReceiptButton } from "@/components/printer/PrintReceiptButton";
 import "@/lib/i18n/dict-scanner";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -89,6 +90,28 @@ interface RentalSession {
   promoPackagePrice: number | null;
   /** Menit Saldo waktu member yang dipakai sesi ini (tidak ditagih) — dari GET /api/rental-sessions. */
   timeCreditMinutes?: number;
+}
+
+interface UnpaidRentalOrder {
+  id: string;
+  outletId: string;
+  total: number;
+  status: string;
+  rentalSessionId: string | null;
+  rentalEndedAt?: string | null;
+  rentalUnitName?: string | null;
+}
+
+/** true (dan catat waktunya) bila sudah lewat `ms` sejak panggilan terakhir yang lolos. */
+function throttleElapsed(ref: { current: number }, ms: number): boolean {
+  const now = Date.now();
+  if (now - ref.current < ms) return false;
+  ref.current = now;
+  return true;
+}
+
+function endedWithinHours(iso: string, hours: number): boolean {
+  return Date.parse(iso) >= Date.now() - hours * 3600_000;
 }
 
 const DISMISSED_BILLS_KEY = "rental_dismissed_bills_v1";
@@ -480,6 +503,10 @@ function OnlineRentalPage() {
   // Additive control-center widgets (recent transactions + hourly activity chart) — read-only,
   // don't touch the session/checkout logic above at all.
   const [recentOrders, setRecentOrders] = useState<any[]>([]);
+  // Order rental yang sesinya sudah selesai tapi belum lunas — cadangan bila kartu "Sesi Selesai"
+  // tidak muncul (mis. sesi diakhiri otomatis saat halaman ini ditutup).
+  const [unpaidFinished, setUnpaidFinished] = useState<(UnpaidRentalOrder & { rentalSessionId: string })[]>([]);
+  const [recentDetail, setRecentDetail] = useState<{ bill: BillBreakdown; title: string } | null>(null);
   const [busyHours, setBusyHours] = useState<{ hour: number; count: number }[]>([]);
 
   // In-flight guards: this page polls every few seconds while responses can themselves take
@@ -540,11 +567,20 @@ function OnlineRentalPage() {
     if (widgetsInFlightRef.current) return;
     widgetsInFlightRef.current = true;
     try {
-      const [orderRows, data] = await Promise.all([
+      const [orderRows, data, openRows, partialRows, awaitingRows] = await Promise.all([
         fetchJsonArray("/api/orders?status=paid"),
         fetchJsonObject<{ busyHours: { hour: number; count: number }[] }>(`/api/dashboard/owner?outletId=${oid}`),
+        fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=open"),
+        fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=partial"),
+        fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=awaiting_payment"),
       ]);
       setRecentOrders(orderRows.filter((o: any) => o.outletId === oid).slice(0, 7));
+      setUnpaidFinished(
+        [...openRows, ...partialRows, ...awaitingRows]
+          .filter((o): o is UnpaidRentalOrder & { rentalSessionId: string } => o.outletId === oid && !!o.rentalSessionId && !!o.rentalEndedAt)
+          .sort((a, b) => String(b.rentalEndedAt).localeCompare(String(a.rentalEndedAt)))
+          .slice(0, 10)
+      );
       if (data) setBusyHours(data.busyHours);
     } finally {
       widgetsInFlightRef.current = false;
@@ -681,13 +717,11 @@ function OnlineRentalPage() {
   const lastRestoreRef = useRef(0);
   const restoreFinishedBills = async () => {
     // Cukup tiap ±20 dtk (load() berjalan tiap 8 dtk).
-    if (Date.now() - lastRestoreRef.current < 20_000) return;
-    lastRestoreRef.current = Date.now();
-    const open = await fetchJsonArray<{ id: string; rentalSessionId: string | null; rentalEndedAt?: string | null; rentalUnitName?: string | null }>("/api/orders?status=open");
+    if (!throttleElapsed(lastRestoreRef, 20_000)) return;
+    const open = await fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=open");
     const dismissed = readDismissedBills();
-    const cutoff = Date.now() - 12 * 3600_000;
     for (const o of open) {
-      if (!o.rentalSessionId || !o.rentalEndedAt || Date.parse(o.rentalEndedAt) < cutoff) continue;
+      if (!o.rentalSessionId || !o.rentalEndedAt || !endedWithinHours(o.rentalEndedAt, 12)) continue;
       if (dismissed.has(o.id) || restoringBillsRef.current.has(o.id)) continue;
       restoringBillsRef.current.add(o.id);
       const bill = await fetchJsonObject<BillBreakdown>(`/api/orders/${o.id}/bill`);
@@ -695,6 +729,24 @@ function OnlineRentalPage() {
       stoppedHereRef.current.add(o.rentalSessionId);
       addFinishedBill(bill, o.rentalUnitName ?? "Unit", o.rentalSessionId);
     }
+  };
+
+  /** Dari "Belum dibayar" di Riwayat Transaksi: buka kartu pembayaran untuk bill itu. */
+  const openUnpaidBill = async (o: { id: string; rentalSessionId: string; rentalUnitName?: string | null }) => {
+    const bill = await fetchJsonObject<BillBreakdown>(`/api/orders/${o.id}/bill`);
+    if (!bill) return showAlert(t("rental.recent.billNotFound", "Bill tidak ditemukan atau sudah lunas."));
+    stoppedHereRef.current.add(o.rentalSessionId);
+    addFinishedBill(bill, o.rentalUnitName ?? "Unit", o.rentalSessionId);
+    setExpandedFinishedOrderId(bill.order.id);
+    setPayAmount(bill.balanceDue);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  /** Rincian transaksi yang sudah lunas (item, pembayaran) tanpa meninggalkan halaman Rental. */
+  const openRecentDetail = async (o: { id: string; rentalSessionId?: string | null; createdAt: string }) => {
+    const bill = await fetchJsonObject<BillBreakdown>(`/api/orders/${o.id}/bill`);
+    if (!bill) return showAlert(t("rental.recent.billNotFound", "Bill tidak ditemukan atau sudah lunas."));
+    setRecentDetail({ bill, title: `${o.rentalSessionId ? t("rental.rentalLabel", "Rental") : t("rental.posLabel", "POS")} · #${o.id.slice(0, 8)}` });
   };
 
   /** Bill sesi yang diakhiri di tempat lain (scheduler server / auto-stop yang kalah cepat). */
@@ -2285,21 +2337,88 @@ function OnlineRentalPage() {
 
           <Card className="space-y-2">
             <h2 className="gm-heading font-semibold flex items-center gap-2 text-sm"><History size={14} className="text-purple-300" /> {t("rental.recentTransactionsHeading", "Riwayat Transaksi Terakhir")}</h2>
+            {unpaidFinished.length > 0 && (
+              <div className="space-y-1.5 rounded-lg border border-amber-400/25 bg-amber-500/5 p-2">
+                <div className="text-[11px] font-medium text-amber-200">{t("rental.recent.unpaidHeading", "Sesi selesai, belum dibayar")}</div>
+                {unpaidFinished.map((o) => (
+                  <div key={o.id} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <div className="truncate text-neutral-200">{o.rentalUnitName ?? t("rental.rentalLabel", "Rental")}</div>
+                      <div className="text-[10px] text-neutral-500">
+                        {o.rentalEndedAt ? new Date(o.rentalEndedAt).toLocaleString(DATE_LOCALE[lang], { dateStyle: "short", timeStyle: "short" }) : ""} · {rupiah(o.total)}
+                      </div>
+                    </div>
+                    <Button className="shrink-0 px-2 py-1 text-[11px]" onClick={() => void openUnpaidBill(o)}>{t("rental.pay", "Bayar")}</Button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="space-y-1.5">
               {recentOrders.map((o) => (
-                <div key={o.id} className="flex items-center justify-between text-xs border-b border-white/5 pb-1.5 last:border-0 last:pb-0">
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => void openRecentDetail(o)}
+                  className="flex w-full items-center justify-between text-left text-xs border-b border-white/5 pb-1.5 last:border-0 last:pb-0 hover:bg-white/[0.03]"
+                  title={t("rental.recent.viewDetail", "Lihat rincian")}
+                >
                   <div className="min-w-0">
                     <div className="text-neutral-300">{new Date(o.createdAt).toLocaleString(DATE_LOCALE[lang], { dateStyle: "short", timeStyle: "short" })}</div>
-                    <div className="text-[10px] text-neutral-500">{o.rentalSessionId ? t("rental.rentalLabel", "Rental") : t("rental.posLabel", "POS")}</div>
+                    <div className="text-[10px] text-neutral-500">{o.rentalSessionId ? t("rental.rentalLabel", "Rental") : t("rental.posLabel", "POS")} · {t("rental.recent.viewDetail", "Lihat rincian")}</div>
                   </div>
                   <span className="font-medium text-cyan-300">{rupiah(o.total)}</span>
-                </div>
+                </button>
               ))}
               {recentOrders.length === 0 && <div className="text-xs text-neutral-600 text-center py-2">{t("rental.noTransactionsYet", "Belum ada transaksi.")}</div>}
             </div>
           </Card>
         </div>
       </div>
+
+      {recentDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true" onClick={() => setRecentDetail(null)}>
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-white/10 bg-[#0f1426] p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="gm-heading font-semibold">{recentDetail.title}</h3>
+              <button type="button" className="text-neutral-400 hover:text-neutral-100" onClick={() => setRecentDetail(null)} aria-label={t("rental.recent.close", "Tutup")}>✕</button>
+            </div>
+            <div className="space-y-1 text-xs">
+              {recentDetail.bill.items.filter((i) => i.kitchenStatus !== "cancelled").map((i) => (
+                <div key={i.id} className="flex justify-between gap-3">
+                  <span className="text-neutral-300">{i.qty}× {i.description}</span>
+                  <span className="shrink-0">{rupiah(i.lineTotal)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-1 border-t border-white/10 pt-2 text-xs">
+              {recentDetail.bill.order.discount > 0 && (
+                <div className="flex justify-between text-neutral-400"><span>{t("rental.recent.discount", "Diskon")}</span><span>−{rupiah(recentDetail.bill.order.discount)}</span></div>
+              )}
+              {recentDetail.bill.order.tax > 0 && (
+                <div className="flex justify-between text-neutral-400"><span>{t("rental.taxLabel", "Pajak")}</span><span>{rupiah(recentDetail.bill.order.tax)}</span></div>
+              )}
+              <div className="flex justify-between font-semibold"><span>{t("rental.grandTotal", "Grand Total")}</span><span className="text-cyan-300">{rupiah(recentDetail.bill.order.total)}</span></div>
+            </div>
+            {recentDetail.bill.payments.length > 0 && (
+              <div className="space-y-1 border-t border-white/10 pt-2 text-xs">
+                <div className="text-neutral-500">{t("rental.recent.payments", "Pembayaran")}</div>
+                {recentDetail.bill.payments.map((p) => (
+                  <div key={p.id} className="flex justify-between">
+                    <span>{methodLabel(p.method)}{p.status !== "success" ? ` (${p.status})` : ""}</span>
+                    <span>{rupiah(p.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
+              <PrintReceiptButton orderId={recentDetail.bill.order.id} label={t("rental.recent.printReceipt", "Cetak Struk")} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-neutral-200 hover:bg-white/5 disabled:opacity-50" />
+              <a href={`/dashboard/transactions?orderId=${recentDetail.bill.order.id}`} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-cyan-300 hover:bg-white/5">
+                {t("rental.recent.openInTransactions", "Buka di Pusat Transaksi")}
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Card className="space-y-3">
         <h2 className="gm-heading font-semibold flex items-center gap-2 text-sm"><Activity size={14} className="text-cyan-300" /> {t("rental.activityDashboardHeading", "Dashboard Aktivitas — Transaksi per Jam (30 Hari Terakhir)")}</h2>
