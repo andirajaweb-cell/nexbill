@@ -39,7 +39,7 @@ import "@/lib/i18n/dict-devices-cozylife";
  * berversi lengkap (NexbillAgent-1.7.1.zip) supaya browser/CDN tidak menyajikan zip versi lama.
  */
 const AGENT_LATEST_JSON = "/downloads/nexbill-agent/latest-download.json";
-const AGENT_DOWNLOAD_FALLBACK = { version: "1.7.2", url: "/downloads/nexbill-agent/NexbillAgent-1.7.2.zip" };
+const AGENT_DOWNLOAD_FALLBACK = { version: "1.7.3", url: "/downloads/nexbill-agent/NexbillAgent-1.7.3.zip" };
 
 /**
  * Panduan lengkap untuk outlet (PC kasir, TV Android, masalah P01–P28, risiko). Satu file HTML

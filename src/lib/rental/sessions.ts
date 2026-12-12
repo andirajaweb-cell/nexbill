@@ -601,11 +601,9 @@ export async function stopRentalSession(sessionId: string, opts: { endedAt?: str
     // transferRentalSession below: if the session was transferred mid-play, the whole elapsed
     // duration is attributed to whichever unit it finishes on, not split across units.
     await db.update(rentalUnits).set({ status: "available", totalUsageMinutes: unit.totalUsageMinutes + elapsedMinutesRaw }).where(eq(rentalUnits.id, unit.id));
-    if (unit.deviceId && !opts.skipDevices) {
-      // Failover kontrol bertingkat: lihat unitDevicesOff di atas.
-      const chain = await loadControlChain(unit.deviceId);
-      deviceWarning = chain ? await unitDevicesOff(unit, chain) : missingDeviceWarning(unit.name);
-    }
+    // Perangkat dimatikan SETELAH bill selesai ditulis (lihat akhir fungsi). Dulu di sini: TV Samsung/LG
+    // yang lambat menjawab (sampai belasan detik) membuat request /stop terlalu lama, sehingga kasir tidak
+    // pernah menerima bill padahal sesi sudah "finished".
     // Deliberately no warning when unit.deviceId is unset — plenty of outlets run units with no
     // smart plug at all (manual on/off by staff), so that's an expected, silent no-op here, unlike
     // startRentalSession's warning which exists specifically to catch a unit that WAS meant to be
@@ -668,6 +666,12 @@ export async function stopRentalSession(sessionId: string, opts: { endedAt?: str
   await settleOrderAfterPayment(bill.id, "");
   const [settledOrder] = await db.select().from(orders).where(eq(orders.id, bill.id)).limit(1);
   order = settledOrder ?? order;
+
+  if (unit?.deviceId && !opts.skipDevices) {
+    // Failover kontrol bertingkat: lihat unitDevicesOff di atas.
+    const chain = await loadControlChain(unit.deviceId);
+    deviceWarning = chain ? await unitDevicesOff(unit, chain) : missingDeviceWarning(unit.name);
+  }
 
   await pokeTvUnits([session.rentalUnitId]);
   return { session: updatedSession, order, elapsedMinutesRaw, billingNote, deviceWarning };

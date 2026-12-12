@@ -1,7 +1,7 @@
 {
-  "version": "1.7.2",
-  "url": "/downloads/nexbill-agent/NexbillAgent-1.7.2.zip",
-  "size": 37194451,
-  "sha256": "60070046963d4e8220400bf76e166532e2be45a3769922214afa14f51f2ec110",
-  "builtAt": "2026-12-08T10:19:12.548Z"
+  "version": "1.7.3",
+  "url": "/downloads/nexbill-agent/NexbillAgent-1.7.3.zip",
+  "size": 37194505,
+  "sha256": "365bf7c906ccd11520f0e3dece2711db2dc1e7cccf0343db1f6ce86a57f909a3",
+  "builtAt": "2026-12-12T06:52:31.435Z"
 }

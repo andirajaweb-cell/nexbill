@@ -435,6 +435,17 @@ function OnlineRentalPage() {
   // on the next tick before the first call finishes). Cleared on failure so a transient network
   // error gets retried on the next poll instead of leaving the session stuck forever.
   const autoStoppingSessionsRef = useState(() => new Set<string>())[0];
+  // Sesi aktif terakhir yang terlihat di halaman ini (id → unit & durasi) dan sesi yang diakhiri DARI
+  // halaman ini. Dipakai untuk menampilkan bill sesi yang diakhiri otomatis oleh server (scheduler di
+  // VPS berjalan tiap ±15 dtk) — dulu bill itu tidak pernah muncul di kasir.
+  const knownActiveRef = useRef(new Map<string, { rentalUnitId: string; timed: boolean }>());
+  const stoppedHereRef = useRef(new Set<string>());
+  // Sesi yang permintaan /stop-nya gagal/terputus — bila kemudian hilang dari daftar aktif, berarti
+  // server tetap mengakhirinya: tampilkan bill-nya (berlaku juga untuk sesi tanpa batas waktu).
+  const stopAttemptedRef = useRef(new Set<string>());
+  // Split payment eksplisit: beberapa metode sekaligus (mis. tunai sebagian + QRIS sisanya).
+  const [splitMode, setSplitMode] = useState(false);
+  const [splitRows, setSplitRows] = useState<{ method: string; amount: number }[]>([]);
   // Guards the manual "End Session & Bayar" button — real React state (not a ref like the
   // auto-stop guard above) so the button visibly disables the instant it's clicked. Without this,
   // a slightly slow /stop round-trip (e.g. a smart-plug/TV that's briefly unreachable) invited a
@@ -470,6 +481,16 @@ function OnlineRentalPage() {
       setUnits(unitsRows);
       const active = sessionRows.filter((s: RentalSession) => s.status === "running" || s.status === "paused");
       setSessions(active);
+      // Sesi berbatas waktu yang hilang dari daftar tanpa diakhiri dari halaman ini = diakhiri otomatis
+      // oleh server → tampilkan bill-nya supaya kasir langsung bisa memilih metode bayar.
+      const stillActive = new Set(active.map((s: RentalSession) => s.id));
+      for (const [id, info] of knownActiveRef.current) {
+        if (!stillActive.has(id) && (info.timed || stopAttemptedRef.current.has(id)) && !stoppedHereRef.current.has(id)) {
+          stoppedHereRef.current.add(id);
+          void showBillForStoppedSession(id, info.rentalUnitId, unitsRows as RentalUnit[]);
+        }
+      }
+      knownActiveRef.current = new Map(active.map((s: RentalSession) => [s.id, { rentalUnitId: s.rentalUnitId, timed: !!s.plannedMinutes || !!s.promoId }]));
       await Promise.all(
         active
           .filter((s: RentalSession) => !sessionFetchInFlightRef.current.has(s.id))
@@ -611,25 +632,60 @@ function OnlineRentalPage() {
    * with the unit/TV name so the cashier can tell which station each finished card belongs to.
    * The very first bill with nothing else open auto-expands into the payment form; later arrivals
    * stay collapsed in the list until clicked, so they don't interrupt an in-progress payment. */
+  /** Menambahkan bill sesi yang sudah selesai ke daftar pembayaran (tidak menimpa yang sudah ada). */
+  const addFinishedBill = (bill: BillBreakdown, unitName: string, sessionId: string) => {
+    setFinishedBills((prev) => (prev.some((f) => f.bill.order.id === bill.order.id) ? prev : [...prev, { bill, unitName, sessionId }]));
+    setExpandedFinishedOrderId((cur) => {
+      if (cur) return cur;
+      setPayAmount(bill.balanceDue);
+      setCheckoutDiscount(0);
+      setCheckoutTax(false);
+      setCheckoutVoucherCode("");
+      setVoucherMsg("");
+      setPayMethod("cash");
+      setSplitMode(false);
+      setSplitRows([]);
+      return bill.order.id;
+    });
+  };
+
+  /** Bill sesi yang diakhiri di tempat lain (scheduler server / auto-stop yang kalah cepat). */
+  const showBillForStoppedSession = async (sessionId: string, rentalUnitId: string, unitRows: RentalUnit[] = units) => {
+    const bill = await fetchJsonObject<BillBreakdown>(`/api/rental-sessions/${sessionId}/bill`);
+    if (!bill || bill.balanceDue <= 0.5) return;
+    addFinishedBill(bill, unitRows.find((u) => u.id === rentalUnitId)?.name ?? "Unit", sessionId);
+  };
+
   const finalizeSession = async (sessionId: string) => {
-    const res = await fetch(`/api/rental-sessions/${sessionId}/stop`, { method: "POST" });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error ?? "stop failed");
+    stoppedHereRef.current.add(sessionId);
+    const session = sessions.find((s) => s.id === sessionId);
+    let res: Response;
+    try {
+      res = await fetch(`/api/rental-sessions/${sessionId}/stop`, { method: "POST" });
+    } catch (err) {
+      // Koneksi terputus saat menunggu (mis. TV lambat dimatikan): biarkan polling memastikan statusnya.
+      stoppedHereRef.current.delete(sessionId);
+      stopAttemptedRef.current.add(sessionId);
+      load();
+      throw err;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      // Sesi sudah diakhiri lebih dulu (scheduler server menang balapan) — bill-nya tetap harus muncul.
+      if (typeof data.error === "string" && data.error.startsWith("Sesi sudah selesai")) {
+        await showBillForStoppedSession(sessionId, session?.rentalUnitId ?? "");
+        load();
+        return;
+      }
+      stoppedHereRef.current.delete(sessionId);
+      stopAttemptedRef.current.add(sessionId);
+      load();
+      throw new Error(data.error ?? "stop failed");
+    }
     const bill = await fetchJsonObject<BillBreakdown>(`/api/orders/${data.order.id}/bill`);
     if (bill) {
-      const session = sessions.find((s) => s.id === sessionId);
       const unitName = session ? units.find((u) => u.id === session.rentalUnitId)?.name ?? "Unit" : "Unit";
-      setFinishedBills((prev) => (prev.some((f) => f.bill.order.id === bill.order.id) ? prev : [...prev, { bill, unitName, sessionId }]));
-      setExpandedFinishedOrderId((cur) => {
-        if (cur) return cur;
-        setPayAmount(bill.balanceDue);
-        setCheckoutDiscount(0);
-        setCheckoutTax(false);
-        setCheckoutVoucherCode("");
-        setVoucherMsg("");
-        setPayMethod("cash");
-        return bill.order.id;
-      });
+      addFinishedBill(bill, unitName, sessionId);
     }
     // Session/bill finalize fine either way — this only flags that the TV/console itself may not
     // have powered off (unit not linked to a device, or the off-command failed). Fires from both
@@ -643,6 +699,8 @@ function OnlineRentalPage() {
    * payment-form fields (discount/tax/voucher/amount/method) to match the one just opened. */
   const openFinishedBillPayment = (entry: { bill: BillBreakdown; unitName: string; sessionId: string }) => {
     setExpandedFinishedOrderId(entry.bill.order.id);
+    setSplitMode(false);
+    setSplitRows([]);
     setPayAmount(entry.bill.balanceDue);
     setCheckoutDiscount(0);
     setCheckoutTax(false);
@@ -1085,6 +1143,60 @@ function OnlineRentalPage() {
     if (refreshed) { updateFinishedBillEntry(orderId, refreshed); setPayAmount(refreshed.balanceDue); }
   };
 
+  /** Satu kali bayar (satu metode). Tunai langsung dikonfirmasi; metode lain menunggu "Tandai Diterima". */
+  const payOneLeg = async (orderId: string, method: string, amount: number): Promise<boolean> => {
+    const res = await fetch(`/api/orders/${orderId}/pay`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ method, amount }),
+    });
+    const payment = await res.json();
+    if (!res.ok) {
+      await showAlert(payment.error);
+      return false;
+    }
+    if (method === "cash" && !ASYNC_GATEWAY_METHODS.has(method)) {
+      await fetch(`/api/payments/${payment.id}/confirm-cash`, { method: "POST" });
+    }
+    return true;
+  };
+
+  /** Split eksplisit: semua baris dibayar berurutan, lalu bill disegarkan sekali. */
+  const paySplitOrder = async () => {
+    if (!activeFinishedBill || payBusy) return;
+    const rows = splitRows.filter((r) => r.amount > 0);
+    const allocated = rows.reduce((sum, r) => sum + r.amount, 0);
+    if (rows.length === 0 || allocated > activeFinishedBill.balanceDue + 0.5) {
+      return showAlert(t("rental.split.mismatch", "Jumlah pembagian tidak boleh melebihi sisa tagihan."));
+    }
+    setPayBusy(true);
+    try {
+      const orderId = activeFinishedBill.order.id;
+      if (activeFinishedBill.paidTotal === 0 && (checkoutDiscount > 0 || checkoutTax)) {
+        await fetch(`/api/orders/${orderId}/checkout-options`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ discount: checkoutDiscount, applyTax: checkoutTax }),
+        });
+      }
+      for (const r of rows) {
+        if (!(await payOneLeg(orderId, r.method, r.amount))) break;
+      }
+      const refreshed = await fetchJsonObject<BillBreakdown>(`/api/orders/${orderId}/bill`);
+      setSplitMode(false);
+      setSplitRows([]);
+      if (!refreshed || (refreshed.balanceDue <= 0.5 && refreshed.payments.every((p) => p.status !== "pending"))) {
+        updateFinishedBillEntry(orderId, null);
+        load();
+      } else {
+        updateFinishedBillEntry(orderId, refreshed);
+        setPayAmount(refreshed.balanceDue);
+      }
+    } finally {
+      setPayBusy(false);
+    }
+  };
+
   const payFinishedOrder = async () => {
     if (!activeFinishedBill || payBusy) return; // guards against a double/triple-tap firing this
     // more than once before the first click's request even lands — the backend now also closes
@@ -1453,6 +1565,68 @@ function OnlineRentalPage() {
               </div>
             )}
 
+            {splitMode ? (
+              <div className="space-y-2 rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-3">
+                <div className="text-xs font-medium text-cyan-200">{t("rental.split.title", "Bagi pembayaran ke beberapa metode")}</div>
+                {splitRows.map((r, i) => (
+                  <div key={i} className="flex flex-wrap gap-2 items-center">
+                    <input
+                      type="number"
+                      className="w-32 rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                      placeholder={t("rental.payAmountPlaceholder", "Jumlah bayar")}
+                      value={r.amount || ""}
+                      onChange={(e) => setSplitRows((rows) => rows.map((x, j) => (j === i ? { ...x, amount: Math.max(0, Number(e.target.value)) } : x)))}
+                    />
+                    <select
+                      className="rounded-lg bg-white/5 border border-white/10 px-3 py-2 text-sm"
+                      value={r.method}
+                      onChange={(e) => setSplitRows((rows) => rows.map((x, j) => (j === i ? { ...x, method: e.target.value } : x)))}
+                    >
+                      {methods.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+                    </select>
+                    {splitRows.length > 1 && (
+                      <button type="button" className="text-xs text-rose-300 hover:underline" onClick={() => setSplitRows((rows) => rows.filter((_, j) => j !== i))}>
+                        {t("rental.split.remove", "Hapus")}
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {(() => {
+                  const allocated = splitRows.reduce((sum, r) => sum + (r.amount || 0), 0);
+                  const rest = bill.balanceDue - allocated;
+                  return (
+                    <>
+                      <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <button
+                          type="button"
+                          className="text-cyan-300 hover:underline"
+                          onClick={() => setSplitRows((rows) => [...rows, { method: methods.find((m) => !rows.some((x) => x.method === m.value))?.value ?? "cash", amount: Math.max(0, rest) }])}
+                        >
+                          {t("rental.split.add", "+ Tambah metode")}
+                        </button>
+                        <span className={rest < -0.5 ? "text-rose-300" : rest > 0.5 ? "text-amber-300" : "text-emerald-300"}>
+                          {t("rental.split.summary", "Dibagi {allocated} dari {total} · sisa {rest}")
+                            .replace("{allocated}", rupiah(allocated))
+                            .replace("{total}", rupiah(bill.balanceDue))
+                            .replace("{rest}", rupiah(Math.max(0, rest)))}
+                        </span>
+                      </div>
+                      {splitRows.filter((r) => r.method !== "cash" && r.amount > 0).map((r, i) => (
+                        <PaymentInstructions key={`${r.method}-${i}`} method={findMethod(r.method)} amount={r.amount} compact />
+                      ))}
+                      <div className="flex flex-wrap gap-2 items-center">
+                        <Button onClick={paySplitOrder} disabled={payBusy || allocated <= 0 || rest < -0.5}>
+                          {payBusy ? t("rental.payButtonBusy", "Memproses...") : t("rental.split.payAll", "Bayar semua ({amount})").replace("{amount}", rupiah(allocated))}
+                        </Button>
+                        <Button variant="ghost" onClick={() => { setSplitMode(false); setSplitRows([]); }}>{t("rental.split.single", "Satu metode saja")}</Button>
+                      </div>
+                      <div className="text-[11px] text-neutral-500">{t("rental.split.hint", "Tunai langsung tercatat lunas; QRIS/transfer menunggu \"Tandai Diterima\" setelah pelanggan membayar.")}</div>
+                    </>
+                  );
+                })()}
+              </div>
+            ) : (
+              <>
             <div className="flex flex-wrap gap-2 items-center">
               <input
                 type="number"
@@ -1475,6 +1649,20 @@ function OnlineRentalPage() {
               <div className="text-[11px] text-amber-400 mt-1">
                 {t("rental.splitPaymentNote", "Split payment: sisa {amount} bisa dibayar dengan metode lain setelah ini.").replace("{amount}", rupiah(bill.balanceDue - payAmount))}
               </div>
+            )}
+            <button
+              type="button"
+              className="mt-2 text-xs text-cyan-300 hover:underline"
+              onClick={() => {
+                const firstNonCash = methods.find((m) => m.value !== "cash")?.value ?? "cash";
+                const half = Math.round(bill.balanceDue / 2);
+                setSplitRows([{ method: "cash", amount: half }, { method: firstNonCash, amount: bill.balanceDue - half }]);
+                setSplitMode(true);
+              }}
+            >
+              {t("rental.split.toggle", "Bagi ke beberapa metode (mis. tunai + QRIS)")}
+            </button>
+              </>
             )}
           </Card>
         );

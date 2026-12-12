@@ -140,7 +140,16 @@ export async function sendRelayCommand(device: DeviceRecord, action: RelayAction
       // menyala, jadi batasnya 14 dtk — tetap di bawah batas tunggu hub (RELAY_COMMAND_TIMEOUT_MS 15 dtk).
       signal: AbortSignal.timeout(platform === "android" ? 8000 : 14000),
     });
-  } catch {
+  } catch (err) {
+    // Batas waktu habis ≠ hub mati: hub terjangkau, tapi agent/TV belum menjawab (mis. TV Samsung yang
+    // lambat). Dulu keduanya dilaporkan "Tidak bisa menghubungi Relay Hub", yang menyesatkan.
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      return {
+        ok: false,
+        code: "TIMEOUT",
+        error: `NexbillAgent atau TV "${device.name}" tidak menjawab dalam ${platform === "android" ? 8 : 14} detik. Pastikan TV menyala/terhubung ke WiFi yang sama dengan PC agent, lalu coba tombol Matikan di Kontrol Perangkat.`,
+      };
+    }
     return {
       ok: false,
       code: "HUB_UNREACHABLE",

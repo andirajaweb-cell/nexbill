@@ -54,7 +54,7 @@ const { execFile, execFileSync, spawn } = require('child_process');
 const http = require('http');
 const os = require('os');
 
-const AGENT_VERSION = '1.7.2';
+const AGENT_VERSION = '1.7.3';
 
 // .exe Windows: dulu dibangun dengan `pkg` (process.pkg), sejak v1.4 sebagai Node Single Executable
 // Application (node:sea). Keduanya diperlakukan sama: folder kerja = folder .exe, autostart & update aktif.
@@ -1181,15 +1181,17 @@ function httpsGetText(url, timeoutMs) {
 
 async function samsungInfo(ip, timeoutMs) {
   const ms = timeoutMs || SMART_TV_TIMEOUT_MS;
+  // v1.7.2: sebagian firmware Samsung hanya membuka info perangkat di port aman 8002. v1.7.3: kedua port
+  // ditanya BERSAMAAN — berurutan bisa memakan 2× batas waktu, dan server NEXBILL menyerah di 14 detik.
+  const ask = (get, url) => get(url, ms).then((body) => {
+    const info = parseSamsungInfo(body);
+    if (!info) throw new Error('bukan info Samsung');
+    return info;
+  });
   try {
-    return parseSamsungInfo(await httpGetText(`http://${ip}:8001/api/v2/`, ms));
+    return await Promise.any([ask(httpGetText, `http://${ip}:8001/api/v2/`), ask(httpsGetText, `https://${ip}:8002/api/v2/`)]);
   } catch (err) {
-    // v1.7.2: sebagian firmware Samsung hanya membuka info perangkat di port aman 8002.
-    try {
-      return parseSamsungInfo(await httpsGetText(`https://${ip}:8002/api/v2/`, ms));
-    } catch (err2) {
-      return null;
-    }
+    return null;
   }
 }
 
@@ -1257,10 +1259,11 @@ async function samsungEnsureOn(config, ip, info, mac) {
 
 /** Menunggu TV Samsung benar-benar standby (REST melaporkan standby, atau berhenti menjawab). */
 async function waitSamsungOff(ip) {
-  const until = Date.now() + SMART_TV_WAKE_WAIT_MS;
+  // v1.7.3: maks. ±6 dtk supaya seluruh perintah tetap di bawah batas tunggu server (14 dtk).
+  const until = Date.now() + 6000;
   while (Date.now() < until) {
-    await sleep(1500);
-    const info = await samsungInfo(ip);
+    await sleep(1000);
+    const info = await samsungInfo(ip, 1500);
     if (!info || info.power === 'off') return true;
   }
   return false;
@@ -1270,8 +1273,8 @@ async function samsungCommand(config, ip, action, p) {
   let info = await samsungInfo(ip);
   // v1.7.1: REST kadang telat menjawab (>4 dtk) padahal TV menyala — coba sekali lagi sebelum menyerah.
   if (!info && action !== 'getState') {
-    await sleep(1000);
-    info = await samsungInfo(ip, 8000);
+    await sleep(500);
+    info = await samsungInfo(ip, 3000);
   }
   const entry = rememberSmartTv(config, ip, 'samsung', { mac: (info && info.mac) || p.mac });
   if (action === 'getState') return { state: info ? info.power || 'on' : 'unknown' };
