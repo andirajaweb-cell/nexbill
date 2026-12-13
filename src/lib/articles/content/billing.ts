@@ -5,7 +5,7 @@ export const BILLING_ARTICLES: StaticArticle[] = [
     slug: "billing-ps",
     topic: "billing",
     title: "Billing PS: Pengertian, Cara Kerja, dan Jenis Billing PlayStation untuk Rental",
-    metaTitle: "Billing PS: Cara Kerja & Jenis Billing PlayStation untuk Rental",
+    metaTitle: "Billing PS: Cara Kerja & Jenis Billing untuk Rental",
     description: "Apa itu billing PS, bagaimana cara kerjanya di rental PlayStation, jenis billing manual sampai otomatis, contoh hitungan tarif, dan cara memilih yang tepat.",
     keywords: ["billing PS", "billing PlayStation", "billing rental PS", "sistem billing PS"],
     publishedAt: "2026-12-13",

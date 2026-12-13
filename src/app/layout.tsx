@@ -8,6 +8,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { GOOGLE_TAG_ENABLED, GTM_ID, googleTagBootstrapScript } from "@/lib/analytics/google-tag";
 import { GoogleAdsTag } from "@/components/analytics/GoogleAdsTag";
+import { ClarityTag } from "@/components/analytics/ClarityTag";
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
 const orbitron = Orbitron({ subsets: ["latin"], weight: ["500", "600", "700", "800", "900"], variable: "--font-display" });
@@ -24,6 +25,7 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-body" });
 // existing `from "@/app/layout"` importer — sitemap.ts, robots.ts, ~20 metadata-exporting pages —
 // keeps working unchanged) here.
 import { SITE_URL } from "@/lib/site-config";
+import { buildOrganizationJsonLd } from "@/lib/seo/organization-jsonld";
 export { SITE_URL };
 
 export const metadata: Metadata = {
@@ -32,7 +34,8 @@ export const metadata: Metadata = {
     default: "NEXBILL — Aplikasi Billing Rental PS & Kasir PlayStation",
     template: "%s | NEXBILL"
   },
-  description: "Aplikasi billing rental PS all-in-one: timer & tagihan otomatis sampai detik, TV mati-nyala sendiri, kasir dari HP, booking online, member, dan laporan keuangan. Mulai Rp6.000/unit/bulan — coba gratis 30 hari.",
+  // ≤ 160 karakter (Bing: "Meta Description too long", Google memotong ±160). Dijaga test seo/meta-description.test.ts.
+  description: "Aplikasi billing rental PS: timer & tagihan otomatis, TV mati-nyala sendiri, kasir dari HP, booking online & laporan. Mulai Rp6.000/unit. Gratis 30 hari.",
   keywords: [
     // 🇮🇩 Indonesia
     "billing PS", "billing rental PS", "aplikasi billing rental PS", "aplikasi rental PS", "software billing rental PS", "timer rental PS", "software rental PlayStation", "aplikasi kasir rental PS", 
@@ -53,6 +56,8 @@ export const metadata: Metadata = {
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
   },
   appleWebApp: { capable: true, title: "NEXBILL", statusBarStyle: "black-translucent" },
+  // Verifikasi Bing Webmaster Tools (meta msvalidate.01) — cadangan dari public/BingSiteAuth.xml.
+  verification: { other: { "msvalidate.01": "14ED04CFDD577DFEBDC0595CF5D18A26" } },
   authors: [{ name: "NEXBILL Team" }],
   creator: "NEXBILL",
   publisher: "NEXBILL",
@@ -131,6 +136,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     "operatingSystem": "Web, Windows, macOS",
     "description": "All-in-One Billing System for PlayStation rentals featuring POS, automatic TV control, and online booking.",
     "url": SITE_URL,
+    // Dihubungkan ke node Organization di bawah lewat @id (penerbit/pengembang aplikasi).
+    "publisher": { "@id": `${SITE_URL}/#organization` },
     "availableLanguage": ["Indonesian", "English", "Malay", "Thai", "Tagalog", "Vietnamese"], // SEO Power untuk AI Scraping
     // Geo-targeting eksplisit: Indonesia + negara Asia Tenggara utama yang sudah punya
     // terjemahan (lihat alternates.languages di atas) — membantu Google memahami cakupan
@@ -160,23 +167,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // Organization node — separate from the SoftwareApplication above so Google can attribute the
   // product to a real publisher/developer entity (Knowledge Graph eligibility) rather than just an
   // app listing. "sameAs" is the standard schema.org way to link out to associated properties.
-  const orgJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "NEXBILL",
-    "url": SITE_URL,
-    "logo": `${SITE_URL}/brand/nexbill-logo-square.png`,
-    "areaServed": ["Indonesia", "Southeast Asia"],
-    "sameAs": [
-      "https://digitrajasa.web.id",
-    ],
-    // NEXBILL adalah produk Digitrajasa — dihubungkan di structured data juga, bukan hanya link footer.
-    "parentOrganization": {
-      "@type": "Organization",
-      "name": "Digitrajasa",
-      "url": "https://www.digitrajasa.web.id",
-    },
-  };
+  const orgJsonLd = buildOrganizationJsonLd();
 
   return (
     <html
@@ -210,6 +201,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PsCursorSystem />
         {/* Google Ads: konversi kunjungan — hanya halaman pemasaran nexbill.id (lib/analytics/google-ads.ts). */}
         <GoogleAdsTag />
+        <ClarityTag />
       </body>
     </html>
   );

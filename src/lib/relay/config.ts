@@ -112,6 +112,11 @@ export const RELAY_COMMAND_TIMEOUT_MS = 15_000;
 export const RELAY_HEARTBEAT_INTERVAL_MS = 20_000;
 export const RELAY_HEARTBEAT_TIMEOUT_MS = 45_000;
 
+// Relay Reliability v2 (2026-12-13): seberapa sering hub MEMERIKSA batas di atas. Batasnya tetap
+// 45 detik (tidak ada putus palsu baru); dulu pemeriksaan juga tiap 45 detik sehingga agent yang
+// mati baru ketahuan 45–90 detik kemudian. Kini 45–50 detik.
+export const RELAY_SWEEP_INTERVAL_MS = 5_000;
+
 // Daftar perintah + kemampuan agent dipindah ke lib/relay/capabilities.ts (modul murni yang juga
 // dipakai adapter dan, nanti, agent v1.2). Diekspor ulang di sini supaya setiap import lama
 // `RelayAction` dari file ini tetap jalan tanpa diubah. (import-nya ada di bagian atas file.)
@@ -242,6 +247,9 @@ export type RelayDispatchErrorCode =
   | "UNSUPPORTED_ACTION"
   | "INVALID_PARAMS"
   | "AGENT_OFFLINE"
+  // v2: agent terputus SAAT perintah menunggu jawaban — perintah belum tentu sampai ke agent.
+  // Dulu pemanggil menunggu penuh RELAY_COMMAND_TIMEOUT_MS lalu mendapat TIMEOUT.
+  | "AGENT_DISCONNECTED"
   | "TIMEOUT"
   // Dua kode di bawah dibuat oleh APP (adapters/android-tv-relay.ts), bukan hub — hub-nya sendiri
   // tidak bisa dijangkau, atau menolak kunci rahasia dispatch.

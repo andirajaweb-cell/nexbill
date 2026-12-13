@@ -90,7 +90,7 @@ export interface LandingCopy {
     compatNeedLabel: string; compatNeedText: string; compatSkipLabel: string; compatSkipText: string;
   };
   faq: { kicker: string; headline: string; sub: string; items: Faq[] };
-  footer: { alamatLabel: string; teleponLabel: string; emailLabel: string; copyright: string; refundLabel: string; termsLabel: string; privacyLabel: string };
+  footer: { alamatLabel: string; teleponLabel: string; emailLabel: string; copyright: string; refundLabel: string; termsLabel: string; privacyLabel: string; followUs: string };
   // Kontak WhatsApp admin untuk berlangganan (whatsapp-contact.tsx, nomor di lib/site-config.ts).
   contact: { waLabel: string; ctaTitle: string; ctaSub: string; ctaButton: string; fab: string; message: string };
   cookieBanner: { message: string; accept: string; decline: string; policyLinkLabel: string };
@@ -308,7 +308,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
         { q: "Kalau ada kendala di malam hari atau hari libur, bagaimana?", a: "Ada support 24 jam lewat Telegram dan WhatsApp, juga di menu Customer Service di dashboard. Pertanyaan umum langsung dijawab dari panduan NEXBILL; yang perlu dicek tim otomatis jadi tiket, dan balasan tim masuk ke chat yang sama. Balasan manusia diberikan di jam kerja." },
       ],
     },
-    footer: { alamatLabel: "Alamat:", teleponLabel: "Telepon:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. Semua hak dilindungi.", refundLabel: "Kebijakan Refund", termsLabel: "Syarat & Ketentuan", privacyLabel: "Kebijakan Privasi" },
+    footer: { alamatLabel: "Alamat:", teleponLabel: "Telepon:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. Semua hak dilindungi.", refundLabel: "Kebijakan Refund", termsLabel: "Syarat & Ketentuan", privacyLabel: "Kebijakan Privasi", followUs: "Ikuti NEXBILL" },
     contact: { waLabel: "WhatsApp:", ctaTitle: "Mau berlangganan atau tanya paket?", ctaSub: "Chat admin NEXBILL di WhatsApp", ctaButton: "Chat Admin via WhatsApp", fab: "Tanya Admin", message: "Halo Admin NEXBILL, saya ingin berlangganan NEXBILL untuk rental PS saya. Nama outlet: " },
     cookieBanner: {
       message: "Kami menggunakan cookie untuk meningkatkan pengalaman Anda di situs ini dan menganalisis traffic. Dengan melanjutkan, Anda menyetujui penggunaan cookie sesuai Kebijakan Cookie kami.",
@@ -546,7 +546,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
         { q: "What if something goes wrong at night or on a holiday?", a: "There's 24-hour support on Telegram and WhatsApp, plus the Customer Service menu in the dashboard. Common questions are answered right away from the NEXBILL guides; anything the team needs to check becomes a ticket automatically, and the team's reply arrives in the same chat. Human replies are given during working hours." },
       ],
     },
-    footer: { alamatLabel: "Address:", teleponLabel: "Phone:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. All rights reserved.", refundLabel: "Refund Policy", termsLabel: "Terms & Conditions", privacyLabel: "Privacy Policy" },
+    footer: { alamatLabel: "Address:", teleponLabel: "Phone:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. All rights reserved.", refundLabel: "Refund Policy", termsLabel: "Terms & Conditions", privacyLabel: "Privacy Policy", followUs: "Follow NEXBILL" },
     contact: { waLabel: "WhatsApp:", ctaTitle: "Want to subscribe or ask about plans?", ctaSub: "Chat with the NEXBILL admin on WhatsApp", ctaButton: "Chat Admin on WhatsApp", fab: "Ask Admin", message: "Hello NEXBILL Admin, I would like to subscribe to NEXBILL for my PlayStation rental. Outlet name: " },
     cookieBanner: {
       message: "We use cookies to improve your experience on this site and analyze traffic. By continuing, you agree to our use of cookies per our Cookie Policy.",
@@ -784,7 +784,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
         { q: "Bagaimana jika ada masalah pada waktu malam atau hari cuti?", a: "Ada sokongan 24 jam melalui Telegram dan WhatsApp, serta menu Khidmat Pelanggan dalam dashboard. Soalan biasa dijawab serta-merta daripada panduan NEXBILL; yang perlu disemak pasukan menjadi tiket secara automatik, dan balasan pasukan masuk ke chat yang sama. Balasan manusia diberikan pada waktu bekerja." },
       ],
     },
-    footer: { alamatLabel: "Alamat:", teleponLabel: "Telefon:", emailLabel: "E-mel:", copyright: "© 2026 NEXBILL Billing System. Hak cipta terpelihara.", refundLabel: "Dasar Bayaran Balik", termsLabel: "Terma & Syarat", privacyLabel: "Dasar Privasi" },
+    footer: { alamatLabel: "Alamat:", teleponLabel: "Telefon:", emailLabel: "E-mel:", copyright: "© 2026 NEXBILL Billing System. Hak cipta terpelihara.", refundLabel: "Dasar Bayaran Balik", termsLabel: "Terma & Syarat", privacyLabel: "Dasar Privasi", followUs: "Ikuti NEXBILL" },
     contact: { waLabel: "WhatsApp:", ctaTitle: "Mahu melanggan atau bertanya tentang pakej?", ctaSub: "Sembang dengan admin NEXBILL di WhatsApp", ctaButton: "Sembang Admin di WhatsApp", fab: "Tanya Admin", message: "Helo Admin NEXBILL, saya ingin melanggan NEXBILL untuk rental PS saya. Nama outlet: " },
     cookieBanner: {
       message: "Kami menggunakan kuki untuk meningkatkan pengalaman anda di laman ini dan menganalisis trafik. Dengan meneruskan, anda bersetuju dengan penggunaan kuki mengikut Dasar Kuki kami.",
@@ -1025,7 +1025,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
         { q: "ถ้ามีปัญหาตอนกลางคืนหรือวันหยุดล่ะ?", a: "มีซัพพอร์ต 24 ชั่วโมงทาง Telegram และ WhatsApp รวมถึงเมนูบริการลูกค้าในแดชบอร์ด คำถามทั่วไปตอบได้ทันทีจากคู่มือ NEXBILL เรื่องที่ทีมต้องตรวจจะกลายเป็นทิกเก็ตอัตโนมัติ และคำตอบจากทีมจะเข้ามาในแชตเดียวกัน ทีมงานตอบกลับในเวลาทำการ" },
       ],
     },
-    footer: { alamatLabel: "ที่อยู่:", teleponLabel: "โทรศัพท์:", emailLabel: "อีเมล:", copyright: "© 2026 NEXBILL Billing System สงวนลิขสิทธิ์", refundLabel: "นโยบายการคืนเงิน", termsLabel: "ข้อกำหนดและเงื่อนไข", privacyLabel: "นโยบายความเป็นส่วนตัว" },
+    footer: { alamatLabel: "ที่อยู่:", teleponLabel: "โทรศัพท์:", emailLabel: "อีเมล:", copyright: "© 2026 NEXBILL Billing System สงวนลิขสิทธิ์", refundLabel: "นโยบายการคืนเงิน", termsLabel: "ข้อกำหนดและเงื่อนไข", privacyLabel: "นโยบายความเป็นส่วนตัว", followUs: "ติดตาม NEXBILL" },
     contact: { waLabel: "WhatsApp:", ctaTitle: "ต้องการสมัครใช้งานหรือสอบถามแพ็กเกจ?", ctaSub: "แชตกับแอดมิน NEXBILL ทาง WhatsApp", ctaButton: "แชตกับแอดมินทาง WhatsApp", fab: "ถามแอดมิน", message: "สวัสดีแอดมิน NEXBILL ฉันต้องการสมัครใช้ NEXBILL สำหรับร้านเช่า PS ของฉัน ชื่อร้าน: " },
     cookieBanner: {
       message: "เราใช้คุกกี้เพื่อปรับปรุงประสบการณ์ของคุณบนเว็บไซต์นี้และวิเคราะห์การเข้าชม การใช้งานต่อถือว่าคุณยอมรับการใช้คุกกี้ตามนโยบายคุกกี้ของเรา",
@@ -1266,7 +1266,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
         { q: "Nếu gặp sự cố vào ban đêm hoặc ngày lễ thì sao?", a: "Có hỗ trợ 24 giờ qua Telegram và WhatsApp, cùng menu Chăm sóc khách hàng trong dashboard. Câu hỏi thường gặp được trả lời ngay từ hướng dẫn NEXBILL; việc cần đội ngũ kiểm tra tự động thành phiếu hỗ trợ, và phản hồi của đội ngũ gửi về cùng cuộc trò chuyện. Nhân viên trả lời trong giờ làm việc." },
       ],
     },
-    footer: { alamatLabel: "Địa chỉ:", teleponLabel: "Điện thoại:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. Bảo lưu mọi quyền.", refundLabel: "Chính sách hoàn tiền", termsLabel: "Điều khoản & Điều kiện", privacyLabel: "Chính sách quyền riêng tư" },
+    footer: { alamatLabel: "Địa chỉ:", teleponLabel: "Điện thoại:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. Bảo lưu mọi quyền.", refundLabel: "Chính sách hoàn tiền", termsLabel: "Điều khoản & Điều kiện", privacyLabel: "Chính sách quyền riêng tư", followUs: "Theo dõi NEXBILL" },
     contact: { waLabel: "WhatsApp:", ctaTitle: "Muốn đăng ký hoặc hỏi về gói?", ctaSub: "Nhắn tin với quản trị viên NEXBILL qua WhatsApp", ctaButton: "Nhắn Admin qua WhatsApp", fab: "Hỏi Admin", message: "Xin chào Admin NEXBILL, tôi muốn đăng ký NEXBILL cho tiệm cho thuê PS của tôi. Tên cửa hàng: " },
     cookieBanner: {
       message: "Chúng tôi sử dụng cookie để cải thiện trải nghiệm của bạn trên trang web này và phân tích lưu lượng truy cập. Tiếp tục sử dụng nghĩa là bạn đồng ý với việc sử dụng cookie theo Chính sách Cookie của chúng tôi.",
@@ -1507,7 +1507,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
         { q: "Paano kung may problema sa gabi o sa holiday?", a: "May 24-oras na support sa Telegram at WhatsApp, pati sa Customer Service menu sa dashboard. Agad sinasagot ang karaniwang tanong mula sa mga gabay ng NEXBILL; ang kailangang suriin ng team ay awtomatikong nagiging ticket, at darating sa parehong chat ang sagot ng team. Sumasagot ang tao sa oras ng trabaho." },
       ],
     },
-    footer: { alamatLabel: "Address:", teleponLabel: "Telepono:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. Nakalaan ang lahat ng karapatan.", refundLabel: "Patakaran sa Refund", termsLabel: "Mga Tuntunin at Kundisyon", privacyLabel: "Patakaran sa Privacy" },
+    footer: { alamatLabel: "Address:", teleponLabel: "Telepono:", emailLabel: "Email:", copyright: "© 2026 NEXBILL Billing System. Nakalaan ang lahat ng karapatan.", refundLabel: "Patakaran sa Refund", termsLabel: "Mga Tuntunin at Kundisyon", privacyLabel: "Patakaran sa Privacy", followUs: "I-follow ang NEXBILL" },
     contact: { waLabel: "WhatsApp:", ctaTitle: "Gusto mong mag-subscribe o magtanong tungkol sa plano?", ctaSub: "Mag-chat sa admin ng NEXBILL sa WhatsApp", ctaButton: "I-chat ang Admin sa WhatsApp", fab: "Tanong sa Admin", message: "Hello NEXBILL Admin, gusto kong mag-subscribe sa NEXBILL para sa aking PS rental. Pangalan ng outlet: " },
     cookieBanner: {
       message: "Gumagamit kami ng cookies para mapahusay ang karanasan mo sa site na ito at suriin ang traffic. Sa pagpapatuloy, sumasang-ayon ka sa paggamit namin ng cookies ayon sa aming Patakaran sa Cookie.",

@@ -69,7 +69,7 @@ function formatDate(iso: string, lang: BlogLang) {
 export function blogArticleMetadata(articleKey: string, lang: BlogLang): Metadata {
   const a = articleByKey(articleKey);
   return {
-    title: a.title[lang],
+    title: (a.metaTitle ?? a.title)[lang],
     description: a.dek[lang],
     alternates: blogAlternates(pairOf((l) => articlePath(articleKey, l)), lang),
   };

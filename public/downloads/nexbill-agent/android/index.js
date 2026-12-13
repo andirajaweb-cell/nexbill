@@ -54,7 +54,7 @@ const { execFile, execFileSync, spawn } = require('child_process');
 const http = require('http');
 const os = require('os');
 
-const AGENT_VERSION = '1.7.3';
+const AGENT_VERSION = '1.7.4';
 
 // .exe Windows: dulu dibangun dengan `pkg` (process.pkg), sejak v1.4 sebagai Node Single Executable
 // Application (node:sea). Keduanya diperlakukan sama: folder kerja = folder .exe, autostart & update aktif.
@@ -112,6 +112,41 @@ const ROLLBACK_AUTH_TIMEOUT_MS = 5 * 60 * 1000;
 
 const HEARTBEAT_INTERVAL_MS = 20000; // sama dengan RELAY_HEARTBEAT_INTERVAL_MS di hub
 const MAX_RECONNECT_DELAY_MS = 30000;
+
+// ---- v1.7.4 Relay Reliability v2 ----
+// Dulu agent mengirim ping tiap 20 detik tetapi TIDAK PERNAH memeriksa apakah pong datang. Bila
+// koneksi mati diam-diam (WiFi berpindah, NAT kedaluwarsa, tunnel putus tanpa salam penutup), hub
+// memutus agent dalam 45 detik sementara agent tetap merasa tersambung sampai TCP menyerah —
+// bisa belasan menit — dan TIDAK menyambung ulang. Sekarang koneksi tanpa pesan dari hub selama
+// PONG_TIMEOUT_MS diputus paksa dan disambung ulang.
+const PONG_TIMEOUT_MS = 50000; // sedikit di atas batas 45 detik hub: hub yang memutus duluan
+const WATCHDOG_INTERVAL_MS = 5000;
+const HANDSHAKE_TIMEOUT_MS = 15000; // TCP/TLS/WebSocket ke hub tidak boleh menggantung tanpa batas
+const AUTH_TIMEOUT_MS = 15000; // terbuka tapi auth_ok tidak datang → putus & ulang
+const STABLE_CONNECTION_MS = 60000; // jeda sambung ulang kembali ke 2 detik hanya setelah koneksi stabil
+
+/** Jeda ±30% supaya semua outlet tidak menyerbu hub bersamaan setelah hub restart. rand ∈ [0,1). */
+function jitteredDelay(baseMs, rand) {
+  const r = Number.isFinite(rand) ? Math.min(Math.max(rand, 0), 1) : 0.5;
+  return Math.round(baseMs * (0.7 + 0.6 * r));
+}
+
+/** Koneksi yang sempat stabil ≥ 60 detik → mulai lagi dari 2 detik; yang putus-sambung cepat tetap melambat. */
+function reconnectBaseAfterClose(currentMs, connectedForMs) {
+  return connectedForMs >= STABLE_CONNECTION_MS ? 2000 : currentMs;
+}
+
+function pongOverdue(lastPongAt, now) {
+  return now - lastPongAt > PONG_TIMEOUT_MS;
+}
+
+/** Satu baris log saat koneksi hub tertutup: kode, alasan, lama tersambung. */
+function describeHubClose(code, reason, connectedForMs) {
+  const labels = { 1000: 'normal', 1001: 'pergi/restart', 1005: 'tanpa kode', 1006: 'putus tidak normal', 1011: 'galat server', 1012: 'server restart', 1013: 'coba lagi nanti' };
+  const why = String(reason || '').replace(/\s+/g, ' ').trim().slice(0, 120) || '-';
+  const dur = connectedForMs > 0 ? `${Math.round(connectedForMs / 1000)} detik` : 'belum terotorisasi';
+  return `Koneksi hub tertutup: kode ${code || '-'} (${labels[code] || 'lain'}), alasan "${why}", tersambung ${dur}.`;
+}
 
 const SUPPORTED_ACTIONS = ['turnOn', 'turnOff', 'getState', 'openScreensaver', 'switchHdmi', 'getTvInfo'];
 const HDMI_KEYCODES = { 1: 243, 2: 244, 3: 245, 4: 246 }; // KEYCODE_TV_INPUT_HDMI_1..4
@@ -2361,8 +2396,12 @@ function connect(config) {
       : DEFAULT_HUB_URL;
   log('INFO', t('connecting', { url: hubUrl }));
 
-  const ws = new WebSocket(hubUrl);
+  const ws = new WebSocket(hubUrl, { handshakeTimeout: HANDSHAKE_TIMEOUT_MS });
   let heartbeat = null;
+  let watchdog = null;
+  let authTimer = null;
+  let lastPongAt = Date.now();
+  let authAt = 0;
   let localRefresh = null;
   const send = (msg) => {
     if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
@@ -2370,6 +2409,10 @@ function connect(config) {
 
   ws.on('open', () => {
     wsOpenedOnce = true;
+    authTimer = setTimeout(() => {
+      log('WARN', `Hub tidak membalas otorisasi dalam ${AUTH_TIMEOUT_MS / 1000} detik — sambung ulang.`);
+      ws.terminate();
+    }, AUTH_TIMEOUT_MS);
     send({
       type: 'auth',
       token: config.token,
@@ -2381,6 +2424,7 @@ function connect(config) {
   });
 
   ws.on('message', async (raw) => {
+    lastPongAt = Date.now(); // pesan apa pun dari hub = koneksi masih hidup
     let msg;
     try {
       msg = JSON.parse(raw.toString());
@@ -2400,12 +2444,20 @@ function connect(config) {
       }
       if (msg.updateChannel === 'beta' || msg.updateChannel === 'stable') updateChannel = msg.updateChannel;
       log('INFO', t('connected', { version: AGENT_VERSION }));
-      reconnectDelayMs = 2000;
+      if (authTimer) clearTimeout(authTimer);
+      authAt = Date.now();
+      lastPongAt = authAt;
       if (!authenticatedOnce) {
         authenticatedOnce = true;
         onFirstAuthentication(config);
       }
       heartbeat = setInterval(() => send({ type: 'ping' }), HEARTBEAT_INTERVAL_MS);
+      watchdog = setInterval(() => {
+        if (pongOverdue(lastPongAt, Date.now())) {
+          log('WARN', `Tidak ada balasan hub selama ${Math.round((Date.now() - lastPongAt) / 1000)} detik — koneksi dianggap mati, sambung ulang.`);
+          ws.terminate();
+        }
+      }, WATCHDOG_INTERVAL_MS);
       localRuntime.hubConnected = true;
       localRuntime.offlineNoticeShown = false;
       // Hub mengirim local_config sendiri sesaat setelah auth; setelah itu agent memintanya berkala
@@ -2416,6 +2468,7 @@ function connect(config) {
     if (msg.type === 'auth_error') {
       // Tidak mencoba lagi: token yang ditolak tidak akan diterima pada percobaan ke-100 juga, dan
       // mengulang terus hanya membanjiri log hub. Jendela dibiarkan terbuka supaya pesannya terbaca.
+      if (authTimer) clearTimeout(authTimer);
       tokenRejected = true;
       log('ERROR', t('tokenRejected', { message: msg.message || 'tidak dikenali' }));
       ws.close();
@@ -2430,7 +2483,9 @@ function connect(config) {
     if (msg.type === 'command') send(await handleCommand(msg, config));
   });
 
-  ws.on('close', () => {
+  ws.on('close', (code, reasonBuf) => {
+    if (authTimer) clearTimeout(authTimer);
+    if (watchdog) clearInterval(watchdog);
     if (heartbeat) clearInterval(heartbeat);
     if (localRefresh) clearInterval(localRefresh);
     localRuntime.hubConnected = false;
@@ -2440,13 +2495,18 @@ function connect(config) {
       log('WARN', t('localOfflineNow', { url: addrs.length ? localUrl(addrs[0]) : localUrl('127.0.0.1') }));
     }
     if (tokenRejected) return;
-    log('INFO', t('disconnected', { seconds: Math.round(reconnectDelayMs / 1000) }));
-    setTimeout(() => connect(config), reconnectDelayMs);
+    log('INFO', describeHubClose(code, reasonBuf && reasonBuf.toString(), authAt ? Date.now() - authAt : 0));
+    reconnectDelayMs = reconnectBaseAfterClose(reconnectDelayMs, authAt ? Date.now() - authAt : 0);
+    const delay = jitteredDelay(reconnectDelayMs, Math.random());
+    log('INFO', t('disconnected', { seconds: Math.round(delay / 1000) }));
+    setTimeout(() => connect(config), delay);
     reconnectDelayMs = Math.min(reconnectDelayMs * 1.5, MAX_RECONNECT_DELAY_MS);
   });
   ws.on('error', (err) => {
-    log('WARN', `Galat koneksi: ${err.message}`);
-    ws.close();
+    log('WARN', `Galat koneksi: ${err.code ? err.code + ' ' : ''}${err.message}`);
+    // terminate, bukan close: socket yang galat tidak bisa menyelesaikan salam penutup, dan close()
+    // bisa menunggu sampai 30 detik sebelum event 'close' (dan sambung ulang) terjadi.
+    ws.terminate();
   });
 }
 
@@ -2785,6 +2845,11 @@ if (require.main === module || isSingleExecutable()) {
 
 module.exports = {
   AGENT_VERSION,
+  jitteredDelay,
+  reconnectBaseAfterClose,
+  pongOverdue,
+  describeHubClose,
+  PONG_TIMEOUT_MS,
   validateTvPlatform,
   normalizeMac,
   wolPacket,

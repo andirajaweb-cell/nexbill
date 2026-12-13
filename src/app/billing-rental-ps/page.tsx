@@ -8,7 +8,7 @@ import { PillarPage, pillarFaqJsonLd } from "@/components/pillar/PillarPage";
 export const metadata: Metadata = {
   title: "Billing Rental PS Presisi Detik — NEXBILL",
   description:
-    "Sistem billing rental PS yang menghitung tagihan otomatis sampai ke detik — tarif per jam, paket hemat, dan harga member tanpa hitung manual. Coba gratis 30 hari.",
+    "Billing rental PS yang menghitung tagihan otomatis sampai detik — tarif per jam, paket hemat, dan harga member tanpa hitung manual. Gratis 30 hari.",
   alternates: {
     canonical: `${SITE_URL}/billing-rental-ps`,
     languages: {

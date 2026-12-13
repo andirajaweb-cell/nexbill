@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DASHBOARD_URL } from "@/lib/site-config";
 import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
 
@@ -23,9 +24,9 @@ export default function RefundPolicyPage() {
         <div>
           <Link href="/" className="mb-4 inline-block" aria-label="NEXBILL"><NexbillLogo height={22} /></Link>
           <Breadcrumb items={[{ label: "Beranda", href: "/" }, { label: "Kebijakan Refund & Pembatalan" }]} />
-          <Link href="/dashboard/billing" className="text-xs text-cyan-400 hover:underline mt-2 inline-block">
+          <a href={`${DASHBOARD_URL}/dashboard/billing`} rel="nofollow" className="text-xs text-cyan-400 hover:underline mt-2 inline-block">
             ← Kembali ke Halaman Langganan
-          </Link>
+          </a>
           <h1 className="gm-display text-2xl font-bold gm-gradient-title mt-2">Kebijakan Refund &amp; Pembatalan</h1>
           <p className="text-sm text-neutral-500 mt-1">Berlaku untuk semua outlet/merchant pengguna NEXBILL. Terakhir diperbarui: Agustus 2026.</p>
         </div>
@@ -158,9 +159,9 @@ export default function RefundPolicyPage() {
         </Section>
 
         <div className="pt-4 border-t border-white/10 flex flex-wrap gap-x-4 gap-y-1">
-          <Link href="/dashboard/billing" className="text-xs text-cyan-400 hover:underline">
+          <a href={`${DASHBOARD_URL}/dashboard/billing`} rel="nofollow" className="text-xs text-cyan-400 hover:underline">
             ← Kembali ke Halaman Langganan
-          </Link>
+          </a>
           <Link href="/kebijakan-privasi" className="text-xs text-cyan-400 hover:underline">
             Kebijakan Privasi →
           </Link>

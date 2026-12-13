@@ -8,7 +8,8 @@ import { logAudit } from "@/lib/audit/log";
 import { hasConflict } from "./bookings";
 import { queueBookingNotification, bookingMessages, outletName, BookingNotificationType } from "./notifications";
 import { runHomeRentalScheduler } from "@/lib/home-rental/scheduler";
-import { stopRentalSession } from "./sessions";
+import { stopRentalSession, syncUnitDeviceToSessions } from "./sessions";
+import { DeviceOffRetryQueue, isRetryableDeviceFailure } from "./device-retry";
 import { notifySessionsAutoStopped, runSessionEndingPush, runLowStockPush } from "@/lib/push/triggers";
 
 /**
@@ -237,6 +238,58 @@ export async function runSessionTimeWarning(outletId?: string) {
  * races (the client-side check or a cashier's manual click already beat this sweep to it) and are
  * swallowed silently; anything else is logged.
  */
+/**
+ * Relay Reliability v2: TV yang gagal dimatikan karena Relay Agent sedang offline/menyambung ulang
+ * dicoba lagi (lib/rental/device-retry.ts). Antrean hidup di memori proses scheduler
+ * (scripts/booking-scheduler.ts) — tanpa tabel baru; bila proses restart, antrean hilang dan
+ * perilakunya kembali seperti sebelum v2 (tidak lebih buruk).
+ */
+const deviceOffRetries = new DeviceOffRetryQueue();
+let deviceRetryRunning = false;
+
+export async function runDeviceOffRetries(): Promise<{ retried: number; succeeded: number }> {
+  if (deviceRetryRunning) return { retried: 0, succeeded: 0 };
+  deviceRetryRunning = true;
+  let retried = 0;
+  let succeeded = 0;
+  try {
+    for (const entry of deviceOffRetries.due(Date.now())) {
+      retried++;
+      try {
+        // Validasi ulang: unit yang sudah dipakai sesi BARU tidak boleh dimatikan oleh perintah lama.
+        const [active] = await db
+          .select({ id: rentalSessions.id })
+          .from(rentalSessions)
+          .where(and(eq(rentalSessions.rentalUnitId, entry.unitId), inArray(rentalSessions.status, ["running", "paused"] as const)))
+          .limit(1);
+        if (active) {
+          deviceOffRetries.settle(entry.unitId, "done", Date.now());
+          console.log(`[device-retry] Unit ${entry.unitId}: sudah ada sesi baru, perintah matikan untuk sesi ${entry.sessionId} dibatalkan.`);
+          continue;
+        }
+        const warning = await syncUnitDeviceToSessions(entry.unitId);
+        if (!warning) {
+          succeeded++;
+          deviceOffRetries.settle(entry.unitId, "done", Date.now());
+          console.log(`[device-retry] Unit ${entry.unitId}: TV berhasil dimatikan pada percobaan ulang ke-${entry.attempts + 1} (sesi ${entry.sessionId}).`);
+        } else if (isRetryableDeviceFailure(warning)) {
+          deviceOffRetries.settle(entry.unitId, "retry", Date.now());
+        } else {
+          // Gagal karena hal lain (atau jalur cadangan berhasil) — tidak diulang, cukup dicatat.
+          deviceOffRetries.settle(entry.unitId, "done", Date.now());
+          console.warn(`[device-retry] Unit ${entry.unitId}: berhenti mencoba — ${warning}`);
+        }
+      } catch (err) {
+        deviceOffRetries.settle(entry.unitId, "retry", Date.now());
+        console.error(`[device-retry] Unit ${entry.unitId}: percobaan ulang galat:`, err);
+      }
+    }
+  } finally {
+    deviceRetryRunning = false;
+  }
+  return { retried, succeeded };
+}
+
 export async function runSessionAutoStop(outletId?: string) {
   const stopped: { sessionId: string; rentalUnitId: string }[] = [];
   const outletRows = await listOutlets(outletId);
@@ -270,6 +323,8 @@ export async function runSessionAutoStop(outletId?: string) {
           // Nobody's watching this run in real time, so at least get it into the server logs —
           // same message a cashier stopping manually would see as a toast.
           console.warn(`[runSessionAutoStop] Sesi ${session.id} berhenti otomatis, tapi: ${result.deviceWarning}`);
+          // Agent offline / sedang menyambung ulang → coba matikan lagi nanti (lib/rental/device-retry.ts).
+          if (isRetryableDeviceFailure(result.deviceWarning)) deviceOffRetries.enqueue(session.rentalUnitId, session.id, Date.now());
         }
         stopped.push({ sessionId: session.id, rentalUnitId: session.rentalUnitId });
       } catch (err: any) {
@@ -354,6 +409,11 @@ export async function runBookingScheduler(outletId?: string) {
   const remindersQueued = await runReminders(outletId);
   const sessionWarningsQueued = await runSessionTimeWarning(outletId);
   const sessionsAutoStopped = await runSessionAutoStop(outletId);
+  // v2: TV yang tadi gagal dimatikan karena Relay Agent offline dicoba lagi (validasi ulang per unit).
+  const deviceRetries = await runDeviceOffRetries().catch((err) => {
+    console.error("[device-retry] gagal:", err);
+    return { retried: 0, succeeded: 0 };
+  });
   // Notifikasi push ke HP staf (lib/push/triggers.ts) — tidak pernah melempar.
   await notifySessionsAutoStopped(sessionsAutoStopped);
   const pushSessionWarnings = await runSessionEndingPush(outletId);
@@ -373,6 +433,7 @@ export async function runBookingScheduler(outletId?: string) {
     remindersQueued,
     sessionWarningsQueued,
     sessionsAutoStopped,
+    deviceRetries,
     tvTimeWarnings,
     pushSessionWarnings,
     pushLowStock,

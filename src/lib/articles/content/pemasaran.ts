@@ -246,7 +246,7 @@ NEXBILL menyediakan halaman booking online 24 jam yang bisa dipasang di profil G
     slug: "nama-rental-ps",
     topic: "pemasaran",
     title: "Inspirasi Nama Rental PS Keren dan Cara Memilih Nama yang Mudah Dicari",
-    metaTitle: "Inspirasi Nama Rental PS Keren & Cara Memilih yang Mudah Dicari",
+    metaTitle: "Inspirasi Nama Rental PS Keren & Mudah Dicari",
     description: "Inspirasi nama rental PS dari berbagai gaya, cara memilih nama yang mudah diingat dan dicari di Google, cara mengecek nama sudah dipakai, serta hal yang harus dihindari.",
     keywords: ["nama rental PS", "nama rental PS keren", "ide nama rental PS", "nama usaha game center"],
     publishedAt: "2026-12-11",

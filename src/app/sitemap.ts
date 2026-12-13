@@ -49,8 +49,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // not real content (see book/layout.tsx, which sets noindex on it). Real per-outlet booking
     // pages live at /book/[slug] and are merchant-specific, not NEXBILL marketing content, so
     // they don't belong in this sitemap either.
-    { path: "/daftar", priority: 0.9, changeFrequency: "monthly" },
-    { path: "/login", priority: 0.5, changeFrequency: "yearly" },
+    // /daftar dan /login TIDAK dicantumkan: di host landing keduanya dialihkan 308 ke
+    // dashboard.nexbill.id (middleware.ts, APP_PATH_PREFIXES) — URL yang redirect di sitemap
+    // dilaporkan Search Console sebagai "Halaman dengan pengalihan" dan membuang anggaran crawl.
     { path: "/syarat-ketentuan", priority: 0.3, changeFrequency: "yearly" },
     { path: "/kebijakan-cookie", priority: 0.3, changeFrequency: "yearly" },
     { path: "/kebijakan-refund", priority: 0.3, changeFrequency: "yearly" },

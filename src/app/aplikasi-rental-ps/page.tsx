@@ -7,7 +7,7 @@ import { PillarPage, pillarFaqJsonLd } from "@/components/pillar/PillarPage";
 export const metadata: Metadata = {
   title: "Aplikasi Rental PS All-in-One — NEXBILL",
   description:
-    "Aplikasi rental PS untuk kelola kasir, unit PS4/PS5, booking online, dan multi-cabang dari HP. Satu aplikasi, tanpa Excel atau catatan kertas. Coba gratis 30 hari.",
+    "Aplikasi rental PS untuk kasir, unit PS4/PS5, booking online, dan multi-cabang dari HP — tanpa Excel atau catatan kertas. Coba gratis 30 hari.",
   alternates: {
     canonical: `${SITE_URL}/aplikasi-rental-ps`,
     languages: {

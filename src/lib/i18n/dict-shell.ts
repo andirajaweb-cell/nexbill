@@ -214,6 +214,8 @@ registerDict({
   "announcement.fromNexbill": { id: "Pengumuman dari NEXBILL", en: "Announcement from NEXBILL", ms: "Pengumuman daripada NEXBILL", th: "ประกาศจาก NEXBILL", fil: "Anunsyo mula sa NEXBILL", vi: "Thông báo từ NEXBILL" },
   "announcement.moreQueued": { id: "{n} pengumuman lain menyusul", en: "{n} more announcements to follow", ms: "{n} pengumuman lain menyusul", th: "มีประกาศอื่นอีก {n} รายการ", fil: "{n} pang anunsyo ang susunod", vi: "Còn {n} thông báo khác" },
   "announcement.gotIt": { id: "Mengerti", en: "Got it", ms: "Faham", th: "เข้าใจแล้ว", fil: "Nakuha ko", vi: "Đã hiểu" },
+  "announcement.zoomHint": { id: "Ketuk gambar untuk memperbesar", en: "Tap the image to enlarge", ms: "Ketik gambar untuk membesarkan", th: "แตะรูปเพื่อขยาย", fil: "I-tap ang larawan para palakihin", vi: "Chạm vào ảnh để phóng to" },
+  "announcement.closeImage": { id: "Tutup gambar", en: "Close image", ms: "Tutup gambar", th: "ปิดรูปภาพ", fil: "Isara ang larawan", vi: "Đóng ảnh" },
 
   // --- GracePaymentReminderPopup (daily reminder shown during the grace/tenggang window) ---
   "gracePay.yourOutletFallback": { id: "outlet Anda", en: "your outlet", ms: "outlet anda", th: "สาขาของคุณ", fil: "ang outlet mo", vi: "chi nhánh của bạn" },

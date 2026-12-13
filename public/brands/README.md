@@ -19,3 +19,17 @@ Status (2026-10-07): sudah ada `tuya.svg`, `tasmota.svg`, `ipaymu.png`, `android
 `google-play-badge.svg`, `android-robot.svg` (robot saja, untuk lencana Android). Untuk menambah logo baru (mis. `android-tv.svg`, `qris.svg`), taruh berkasnya
 di sini lalu isi `file: "/brands/<nama>"` pada entri yang sesuai di `SUPPORTED_SYSTEMS`
 (src/app/landing-showcase.tsx). Badge Google Play menjadi tautan setelah `PLAY_STORE_URL` diisi.
+
+## Logo media sosial (footer — `src/components/brand/SocialLinks.tsx`)
+
+Tautan akun resmi ada di `SOCIAL_LINKS` (`src/lib/site-config.ts`). Taruh logo RESMI dengan nama berikut;
+selama berkas belum ada, footer menampilkan nama platform saja (tautan tetap jalan, tidak perlu ubah kode).
+
+| Berkas                    | Isi                          | Sumber resmi                                   |
+|---------------------------|------------------------------|------------------------------------------------|
+| `social-tiktok.svg`       | Ikon TikTok                  | Pedoman merek TikTok (TikTok Brand Guidelines) |
+| `social-instagram.svg`    | Glyph Instagram              | Meta Brand Resource Center — Instagram         |
+| `social-facebook.svg`     | Logo "f" Facebook            | Meta Brand Resource Center — Facebook          |
+| `social-youtube.svg`      | Ikon YouTube                 | YouTube Brand Resources                        |
+
+Tinggi tampil 22px di atas latar gelap — pakai varian putih/monokrom atau warna penuh sesuai pedoman masing-masing.

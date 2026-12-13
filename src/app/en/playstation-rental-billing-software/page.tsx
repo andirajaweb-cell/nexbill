@@ -8,7 +8,7 @@ import { PillarPage, pillarFaqJsonLd } from "@/components/pillar/PillarPage";
 export const metadata: Metadata = {
   title: "PlayStation Rental Billing Software — NEXBILL",
   description:
-    "Billing software for PlayStation rentals that calculates charges automatically down to the second — hourly, saver-package, and member rates, no manual math. Free 30-day trial.",
+    "PlayStation rental billing that charges automatically to the second — hourly, package, and member rates with no manual math. Free 30-day trial.",
   alternates: {
     canonical: `${SITE_URL}/en/playstation-rental-billing-software`,
     languages: {

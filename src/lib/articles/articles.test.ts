@@ -42,7 +42,7 @@ describe("artikel statis /artikel", () => {
 
   it("meta title ≤ 70 karakter, description 100–190 karakter (Google memotong ±160, sisanya tetap terbaca di kartu)", () => {
     for (const a of STATIC_ARTICLES) {
-      expect((a.metaTitle || a.title).length, a.slug).toBeLessThanOrEqual(70);
+      expect((a.metaTitle || a.title).length, a.slug).toBeLessThanOrEqual(60); // + " | NEXBILL" ≤ 70 (Bing)
       expect(a.description.length, a.slug).toBeGreaterThanOrEqual(100);
       expect(a.description.length, a.slug).toBeLessThanOrEqual(190);
     }

@@ -9,7 +9,7 @@ import { AdsCards, AdsCtaBand, AdsLanding, AdsSection, AdsSteps, waCta } from "@
 
 export const metadata: Metadata = {
   title: "TV Rental PS Mati & Nyala Otomatis | NEXBILL",
-  description: "TV dan konsol menyala saat sesi dimulai dan mati saat waktu habis. Android TV lewat aplikasi NEXBILL TV, TV Samsung/LG lewat WiFi, TV analog lewat smart plug — dengan jalur cadangan otomatis.",
+  description: "TV menyala saat sesi mulai, mati saat waktu habis: Android TV lewat aplikasi NEXBILL TV, Samsung/LG lewat WiFi, TV analog lewat smart plug, plus jalur cadangan.",
   alternates: { canonical: `${SITE_URL}/kontrol-tv-otomatis` },
   openGraph: { title: "TV rental PS mati-nyala otomatis — NEXBILL", description: "Android TV, Samsung/LG, sampai TV analog. Tidak perlu jalan ke tiap unit.", url: `${SITE_URL}/kontrol-tv-otomatis` },
 };

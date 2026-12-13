@@ -21,6 +21,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # AGENT_SRC: sumber lain, mis. agent Windows lengkap (../nexbill-agent-dist/index.js, punya layar Hubungkan TV).
 SRC="${AGENT_SRC:-$ROOT/public/downloads/nexbill-agent/android/index.js}"
+# Path relatif (mis. ../nexbill-agent-dist/index.js) dijadikan absolut — skrip berpindah ke folder kerja di bawah.
+SRC="$(cd "$(dirname "$SRC")" && pwd)/$(basename "$SRC")"
 NODE_VERSION="${1:-$(node -p 'process.versions.node')}"
 AGENT_VERSION="$(node -p "require('$SRC').AGENT_VERSION")"
 # Nama berversi lengkap: tiap rilis mendapat URL baru, jadi browser/CDN tidak pernah menyajikan zip lama.

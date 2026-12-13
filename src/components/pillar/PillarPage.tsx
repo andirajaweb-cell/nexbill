@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { DEFAULT_PRICING } from "@/lib/subscription/pricing";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
+import { SocialLinks } from "@/components/brand/SocialLinks";
 
 // Shared shell for NexBill's SEO pillar pages (docs/SEO-ARCHITECTURE.md §2-3). Deliberately NOT
 // built on the homepage's SiteNavbar/SiteFooter/LanguageProvider system: those default to "id" on
@@ -95,8 +96,8 @@ function pillarPlans(lang: "id" | "en") {
 }
 
 const NAV_LABELS = {
-  id: { home: "Beranda", articles: "Artikel", pricing: "Harga", faq: "FAQ", login: "Masuk", signup: "Daftar Gratis", backHome: "← Kembali ke NEXBILL.id" },
-  en: { home: "Home", articles: "Articles", pricing: "Pricing", faq: "FAQ", login: "Log In", signup: "Start Free", backHome: "← Back to NEXBILL.id" },
+  id: { home: "Beranda", articles: "Artikel", followUs: "Ikuti NEXBILL", pricing: "Harga", faq: "FAQ", login: "Masuk", signup: "Daftar Gratis", backHome: "← Kembali ke NEXBILL.id" },
+  en: { home: "Home", articles: "Articles", followUs: "Follow NEXBILL", pricing: "Pricing", faq: "FAQ", login: "Log In", signup: "Start Free", backHome: "← Back to NEXBILL.id" },
 } as const;
 
 export function PillarNav({ lang }: { lang: "id" | "en" }) {
@@ -125,6 +126,10 @@ export function PillarFooter({ lang }: { lang: "id" | "en" }) {
   const t = NAV_LABELS[lang];
   return (
     <footer className="border-t border-white/5 mt-20">
+      {/* Akun media sosial resmi — halaman pilar, blog, dan artikel (lib/site-config.ts SOCIAL_LINKS). */}
+      <div className="max-w-6xl mx-auto px-4 pt-10">
+        <SocialLinks heading={t.followUs} />
+      </div>
       <div className="max-w-6xl mx-auto px-4 py-10 text-sm text-neutral-500 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <Link href="/" className="hover:text-cyan-400 transition-colors">{t.backHome}</Link>
         <div className="flex items-center gap-4">

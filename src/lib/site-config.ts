@@ -11,6 +11,9 @@
 // code with no such entanglement. layout.tsx re-exports it from here so its ~20 existing
 // `import { SITE_URL } from "@/app/layout"` call sites keep working unchanged.
 export const SITE_URL = "https://www.nexbill.id";
+/** Host aplikasi (login/dashboard). Tautan dari halaman publik ke sini memakai rel="nofollow" karena
+ *  /dashboard diblokir robots.txt — Bing melaporkan tautan internal ke URL terblokir sebagai Error. */
+export const DASHBOARD_URL = "https://dashboard.nexbill.id";
 
 /**
  * WhatsApp resmi NEXBILL (2026-11-22, menggantikan +62 8557 3333 20) — satu-satunya nomor kontak:
@@ -23,3 +26,31 @@ export const SALES_WHATSAPP = { display: "+62 856 0332 2222", e164: "62856033222
 export function salesWhatsappLink(message?: string): string {
   return `https://wa.me/${SALES_WHATSAPP.e164}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
 }
+
+/**
+ * Identitas organisasi untuk JSON-LD Organization (app/layout.tsx) — satu sumber dengan footer &
+ * Kebijakan Privasi. ORG_SOCIAL_PROFILES = profil RESMI di SOCIAL_LINKS (di bawah). Play Store ditambahkan otomatis setelah aplikasi rilis produksi
+ * (lib/android-beta.ts, ANDROID_CLOSED_TESTING = false).
+ */
+export const ORG_CONTACT = {
+  email: "sales@nexbill.id",
+  street: "Komp. Bumi Adipura Jl. Tulip V No. 40 RT.02/RW 04, Kel. Rancabolang, Kec. Gedebage",
+  city: "Kota Bandung",
+  region: "Jawa Barat",
+  postalCode: "40295",
+  country: "ID",
+} as const;
+
+/**
+ * Akun media sosial resmi NEXBILL (2026-12-13) — tautan + logo di footer landing (SocialLinks) dan
+ * `sameAs` JSON-LD Organization. Logo = berkas RESMI di public/brands/ (lihat README di sana);
+ * selama berkas belum ada, footer menampilkan nama platform sebagai teks.
+ */
+export const SOCIAL_LINKS = [
+  { key: "tiktok", label: "TikTok", url: "https://www.tiktok.com/@nexbill.id", logo: "/brands/social-tiktok.svg" },
+  { key: "instagram", label: "Instagram", url: "https://www.instagram.com/nexbill.id/", logo: "/brands/social-instagram.svg" },
+  { key: "facebook", label: "Facebook", url: "https://www.facebook.com/nexbill.id/", logo: "/brands/social-facebook.svg" },
+  { key: "youtube", label: "YouTube", url: "https://www.youtube.com/@NexBillID", logo: "/brands/social-youtube.svg" },
+] as const;
+
+export const ORG_SOCIAL_PROFILES: string[] = SOCIAL_LINKS.map((s) => s.url);

@@ -7,7 +7,7 @@ import { PillarPage, pillarFaqJsonLd } from "@/components/pillar/PillarPage";
 export const metadata: Metadata = {
   title: "Sistem Rental PS Multi-Cabang — NEXBILL",
   description:
-    "Sistem rental PS dengan hak akses staf, jejak audit, dan laporan keuangan per cabang — kendali penuh untuk pemilik outlet PlayStation single maupun multi-cabang.",
+    "Sistem rental PS dengan hak akses staf, jejak audit, dan laporan keuangan per cabang — kendali penuh untuk outlet PlayStation satu atau banyak cabang.",
   alternates: {
     canonical: `${SITE_URL}/sistem-rental-ps`,
     languages: {

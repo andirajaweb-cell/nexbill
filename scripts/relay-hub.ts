@@ -56,6 +56,7 @@ import {
   RELAY_HUB_DISPATCH_SECRET,
   RELAY_COMMAND_TIMEOUT_MS,
   RELAY_HEARTBEAT_TIMEOUT_MS,
+  RELAY_SWEEP_INTERVAL_MS,
   RelayAgentToHubMessage,
   RelayHubToAgentMessage,
   RelayDispatchRequest,
@@ -64,6 +65,7 @@ import {
 import { parseLocalInfo } from "../src/lib/relay/local-control";
 import { mergeLocalInfoJson, sanitizeTvReport } from "../src/lib/relay/tv-discovery";
 import { buildLocalConfigForAgent } from "../src/lib/relay/local-config-service";
+import { describeClose, formatDuration, heartbeatExpired } from "../src/lib/relay/connection-diagnostics";
 
 interface ConnectedAgent {
   ws: WebSocket;
@@ -87,6 +89,10 @@ interface ConnectedAgent {
   name: string;
   /** Sudah diproses sebagai terputus (close + error + sweep tidak boleh memproses dua kali). */
   closed: boolean;
+  /** v2: kapan koneksi ini lolos auth — untuk mencatat lama koneksi saat putus. */
+  connectedAt: number;
+  /** v2: perintah /dispatch yang sedang menunggu jawaban agent ini — dibatalkan seketika bila agent putus. */
+  pendingIds: Set<string>;
 }
 
 /** Agent v1.4 meminta local_config tiap 30 detik; batas bawah ini melindungi database dari agent yang rusak. */
@@ -95,6 +101,8 @@ const LOCAL_CONFIG_MIN_INTERVAL_MS = 10_000;
 interface PendingCommand {
   resolve: (res: RelayDispatchResponse) => void;
   timer: NodeJS.Timeout;
+  /** Agent tujuan — supaya jawaban yang datang dari koneksi lain tidak tertukar. */
+  agent: ConnectedAgent;
 }
 
 const connectedByToken = new Map<string, ConnectedAgent>();
@@ -143,6 +151,7 @@ async function handleDisconnect(agent: ConnectedAgent, reason = "terputus") {
   if (agent.closed) return;
   agent.closed = true;
   if (connectedByToken.get(agent.token) === agent) connectedByToken.delete(agent.token);
+  failPendingCommands(agent, reason);
   const stillConnected = [...connectedByToken.values()].some((a) => a.relayAgentId === agent.relayAgentId && !a.closed);
   if (stillConnected) {
     console.log(`[relay-hub] Agent "${agent.name}" (outlet ${agent.outletId}): koneksi lama ditutup, koneksi baru tetap aktif (${reason}).`);
@@ -150,6 +159,22 @@ async function handleDisconnect(agent: ConnectedAgent, reason = "terputus") {
   }
   await markStatus(agent.relayAgentId, "offline");
   console.log(`[relay-hub] Agent "${agent.name}" (outlet ${agent.outletId}) ${reason}.`);
+}
+
+/**
+ * v2: perintah yang sedang menunggu jawaban agent ini langsung dibalas AGENT_DISCONNECTED. Dulu
+ * pemanggil (kasir, scheduler auto-stop) menunggu penuh 15 detik lalu mendapat TIMEOUT — lambat,
+ * dan menyesatkan: perintahnya belum tentu sampai ke agent.
+ */
+function failPendingCommands(agent: ConnectedAgent, reason: string) {
+  for (const id of agent.pendingIds) {
+    const pending = pendingByCommandId.get(id);
+    if (!pending) continue;
+    clearTimeout(pending.timer);
+    pendingByCommandId.delete(id);
+    pending.resolve({ ok: false, code: "AGENT_DISCONNECTED", error: `Relay agent terputus sebelum perintah selesai (${reason}). Agent akan menyambung ulang sendiri.` });
+  }
+  agent.pendingIds.clear();
 }
 
 /** Cari agent berdasarkan token — dicoba ulang singkat bila DNS/database tersendat (EAI_AGAIN). */
@@ -344,13 +369,19 @@ wss.on("connection", (ws) => {
         pendingTvReport: null,
         name: row.name,
         closed: false,
+        connectedAt: Date.now(),
+        pendingIds: new Set(),
       };
       // Agent yang sama menyambung ulang sementara koneksi lamanya masih terbuka → koneksi lama diganti.
       const previous = connectedByToken.get(msg.token);
       connectedByToken.set(msg.token, agent);
       if (previous && previous.ws !== ws) {
         previous.closed = true;
+        failPendingCommands(previous, "digantikan koneksi baru");
         previous.ws.terminate();
+        // v2: penggantian koneksi dicatat — agent yang sering "menyambung ulang di atas koneksi
+        // lama" menandakan koneksi lama mati diam-diam di sisi agent.
+        console.log(`[relay-hub] Agent "${row.name}" (outlet ${row.outletId}): koneksi lama digantikan koneksi baru (${describeClose({ code: null, reason: "replaced", connectedAt: previous.connectedAt, lastPingAt: previous.lastPingAt, now: Date.now() })}).`);
       }
       // Dibatasi 2 detik: auth_ok dulu dikirim seketika setelah token cocok. Kolom tambahannya
       // tidak boleh membuat agent menunggu lama — database yang tersendat (pernah terjadi: DNS
@@ -406,34 +437,40 @@ wss.on("connection", (ws) => {
 
     if (msg.type === "result") {
       const pending = pendingByCommandId.get(msg.id);
-      if (pending) {
+      if (pending && pending.agent === agent) {
         clearTimeout(pending.timer);
         pendingByCommandId.delete(msg.id);
+        agent.pendingIds.delete(msg.id);
         pending.resolve({ ok: msg.ok, state: msg.state, error: msg.error, info: msg.info });
       }
       return;
     }
   };
 
-  ws.on("close", () => {
-    if (agent) void handleDisconnect(agent);
+  // v2: kode + alasan close, lama koneksi, dan jeda sejak ping terakhir dicatat — supaya putus normal,
+  // jaringan putus (1006), restart, dan pemutusan heartbeat bisa dibedakan dari log pm2.
+  ws.on("close", (code, reasonBuf) => {
+    if (agent) void handleDisconnect(agent, `terputus — ${describeClose({ code, reason: reasonBuf?.toString(), connectedAt: agent.connectedAt, lastPingAt: agent.lastPingAt, now: Date.now() })}`);
   });
-  ws.on("error", (err) => {
-    if (agent) void handleDisconnect(agent, `error koneksi: ${err.message}`);
+  ws.on("error", (err: Error & { code?: string }) => {
+    if (agent) void handleDisconnect(agent, `error koneksi ${err.code ?? ""} ${err.message} — tersambung ${formatDuration(Date.now() - agent.connectedAt)}, ping terakhir ${formatDuration(Date.now() - agent.lastPingAt)} lalu`.replace(/\s+/g, " "));
   });
 });
 
 // Sweep for agents that stopped heartbeating without a clean close (e.g. PC
-// lost power / network dropped mid-session).
+// lost power / network dropped mid-session). v2: batasnya tetap RELAY_HEARTBEAT_TIMEOUT_MS (45 detik),
+// tapi diperiksa tiap RELAY_SWEEP_INTERVAL_MS (5 detik) — agent mati ketahuan dalam 45–50 detik,
+// bukan 45–90 detik. handleDisconnect dipanggil SEBELUM terminate supaya alasan yang tercatat adalah
+// heartbeat, bukan close 1006 yang menyusul.
 setInterval(() => {
   const now = Date.now();
-  for (const agent of connectedByToken.values()) {
-    if (now - agent.lastPingAt > RELAY_HEARTBEAT_TIMEOUT_MS) {
+  for (const agent of [...connectedByToken.values()]) {
+    if (heartbeatExpired(agent.lastPingAt, now, RELAY_HEARTBEAT_TIMEOUT_MS)) {
+      void handleDisconnect(agent, `terputus (tidak ada ping ${formatDuration(now - agent.lastPingAt)}, batas ${RELAY_HEARTBEAT_TIMEOUT_MS / 1000}d; tersambung ${formatDuration(now - agent.connectedAt)})`);
       agent.ws.terminate();
-      void handleDisconnect(agent, "terputus (tidak ada ping)");
     }
   }
-}, RELAY_HEARTBEAT_TIMEOUT_MS);
+}, RELAY_SWEEP_INTERVAL_MS);
 
 // ---- Internal HTTP server: Next.js app dispatches commands here ----
 const httpServer = createServer((req, res) => {
@@ -478,7 +515,9 @@ const httpServer = createServer((req, res) => {
     }
 
     const agent = connectedByToken.get(payload.relayAgentToken);
-    if (!agent) {
+    // v2: koneksi yang sedang menutup (readyState bukan OPEN) diperlakukan offline — dulu perintah
+    // dikirim ke socket yang tidak bisa menulis lalu menunggu 15 detik sampai TIMEOUT.
+    if (!agent || agent.closed || agent.ws.readyState !== WebSocket.OPEN) {
       reply({ ok: false, code: "AGENT_OFFLINE", error: "Relay agent tidak terhubung. Pastikan program agent berjalan di outlet." });
       return;
     }
@@ -569,9 +608,11 @@ const httpServer = createServer((req, res) => {
     const result = await new Promise<RelayDispatchResponse>((resolve) => {
       const timer = setTimeout(() => {
         pendingByCommandId.delete(commandId);
+        agent.pendingIds.delete(commandId);
         resolve({ ok: false, code: "TIMEOUT", error: "Agent tidak merespon dalam waktu yang ditentukan (timeout)." });
       }, RELAY_COMMAND_TIMEOUT_MS);
-      pendingByCommandId.set(commandId, { resolve, timer });
+      pendingByCommandId.set(commandId, { resolve, timer, agent });
+      agent.pendingIds.add(commandId);
       send(agent.ws, {
         type: "command",
         id: commandId,

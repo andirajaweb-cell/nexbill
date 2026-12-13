@@ -43,7 +43,9 @@ export function NexbillLogo({
   const img = (src: string, extra?: string, hidden?: boolean) => (
     <img
       src={src}
-      alt={hidden ? "" : alt}
+      // Salinan tema terang tetap diberi alt (aria-hidden sudah menyembunyikannya dari pembaca layar);
+      // alt kosong dilaporkan Bing "Alt attribute for images is missing".
+      alt={hidden ? alt || "NEXBILL" : alt}
       aria-hidden={hidden || undefined}
       width={width}
       height={height}

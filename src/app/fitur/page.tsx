@@ -7,7 +7,7 @@ import { AdsCards, AdsCtaBand, AdsLanding, AdsSection, CtaLink, waCta } from "@/
 
 export const metadata: Metadata = {
   title: "Fitur Aplikasi Billing Rental PS Lengkap | NEXBILL",
-  description: "Timer sewa presisi detik, kasir multi pembayaran, kontrol TV otomatis, booking online 24 jam, member, shift, pembukuan SAK EMKM, multi-cabang, dan mode offline — dalam satu aplikasi.",
+  description: "Timer presisi detik, kasir multi pembayaran, TV otomatis, booking 24 jam, member, shift, pembukuan SAK EMKM, multi-cabang & mode offline dalam satu aplikasi.",
   alternates: { canonical: `${SITE_URL}/fitur` },
   openGraph: { title: "Fitur lengkap NEXBILL untuk rental PS", description: "Billing, kasir, kontrol TV, booking, laporan — satu sistem.", url: `${SITE_URL}/fitur` },
 };

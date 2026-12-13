@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useLanguage } from "./landing-i18n";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
 import { FooterWhatsapp } from "./whatsapp-contact";
+import { SocialLinks } from "@/components/brand/SocialLinks";
 
 export function SiteFooter() {
   const { t, lang } = useLanguage();
@@ -24,6 +25,10 @@ export function SiteFooter() {
             {/* WhatsApp admin untuk berlangganan (nomor di lib/site-config.ts SALES_WHATSAPP). */}
             <FooterWhatsapp />
             <p><strong>{t.footer.emailLabel}</strong> sales@nexbill.id</p>
+          </div>
+          {/* Akun media sosial resmi (lib/site-config.ts SOCIAL_LINKS) — juga sameAs di JSON-LD. */}
+          <div style={{ marginTop: "20px" }}>
+            <SocialLinks heading={t.footer.followUs} />
           </div>
         </div>
         <div className="foot-links">

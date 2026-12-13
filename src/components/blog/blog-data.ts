@@ -75,6 +75,9 @@ export interface BlogArticleMeta {
   cluster: string;
   slug: Pair;
   title: Pair;
+  /** Judul untuk <title> bila `title` (H1) terlalu panjang: maks 60 karakter + " | NEXBILL" = 70
+   *  (Bing "Title too long" di atas 70; Google memotong ±60). Dicek di lib/seo/title-length.test.ts. */
+  metaTitle?: Pair;
   /** Judul pendek untuk tautan "artikel terkait". */
   shortTitle: Pair;
   /** Dek di halaman artikel (dan meta description). */
@@ -91,6 +94,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "billing",
     slug: { id: "cara-hitung-tarif-sewa-ps", en: "how-to-price-ps-rentals" },
     title: { id: "Cara Menghitung Tarif Sewa PS yang Tepat (Per Jam, Paket, dan Member)", en: "How to Price PS Rentals Properly (Hourly, Packages and Members)" },
+    metaTitle: { id: "Cara Menghitung Tarif Sewa PS: Per Jam, Paket & Member", en: "How to Price PS Rentals: Hourly, Packages & Members" },
     shortTitle: { id: "Cara Menghitung Tarif Sewa PS yang Tepat", en: "How to Price PS Rentals Properly" },
     dek: {
       id: "Tarif yang asal comot dari outlet sebelah bisa bikin Anda rugi tanpa sadar. Ini dua metode yang lebih aman untuk menentukan harga sewa PS Anda sendiri.",
@@ -108,6 +112,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "billing",
     slug: { id: "bep-rental-ps", en: "ps-rental-break-even-point" },
     title: { id: "BEP (Break Even Point) Rental PS: Cara Hitung dan Simulasinya", en: "PS Rental Break-Even Point: How to Calculate It, with a Worked Example" },
+    metaTitle: { id: "BEP Rental PS: Cara Hitung dan Simulasinya", en: "PS Rental Break-Even Point: How to Calculate It" },
     shortTitle: { id: "BEP (Break Even Point) Rental PS: Cara Hitung dan Simulasinya", en: "PS Rental Break-Even Point: How to Calculate It" },
     dek: {
       id: "Sebelum tanya \"kapan balik modal\", jawab dulu pertanyaan yang lebih mendasar: berapa jam sewa per bulan yang dibutuhkan supaya outlet Anda tidak rugi?",
@@ -142,6 +147,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "billing",
     slug: { id: "cara-tutup-shift-kasir-rental-ps", en: "how-to-close-a-ps-rental-cashier-shift" },
     title: { id: "Cara Tutup Shift Kasir Rental PS yang Rapi dan Anti Selisih", en: "How to Close a PS Rental Cashier Shift Cleanly, with No Discrepancies" },
+    metaTitle: { id: "Cara Tutup Shift Kasir Rental PS yang Rapi dan Anti Selisih", en: "How to Close a PS Rental Cashier Shift Without Gaps" },
     shortTitle: { id: "Cara Tutup Shift Kasir Rental PS yang Rapi dan Anti Selisih", en: "How to Close a Cashier Shift with No Discrepancies" },
     dek: {
       id: "Checklist tutup shift langkah demi langkah, supaya kas fisik dan catatan transaksi selalu cocok — dan kalau tidak cocok, cepat ketahuan di shift mana.",
@@ -193,6 +199,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "business",
     slug: { id: "modal-buka-usaha-rental-ps", en: "ps-rental-startup-costs" },
     title: { id: "Modal Buka Usaha Rental PS: Rincian Biaya PS3, PS4 & PS5 dan Cara Menghitungnya", en: "PS Rental Startup Costs: A PS3, PS4 & PS5 Cost Breakdown and How to Work It Out" },
+    metaTitle: { id: "Modal Buka Usaha Rental PS: Rincian Biaya PS3, PS4 & PS5", en: "PS Rental Startup Costs: PS3, PS4 & PS5 Breakdown" },
     shortTitle: { id: "Modal Buka Usaha Rental PS: Rincian Biaya", en: "PS Rental Startup Costs" },
     dek: {
       id: "\"Buka rental PS modal berapa?\" Jawabannya tergantung jumlah unit, generasi konsol, dan tempat. Ini daftar pos biaya lengkap dan cara menghitung modal Anda sendiri.",
@@ -210,6 +217,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "business",
     slug: { id: "cara-memulai-usaha-rental-ps", en: "how-to-start-a-ps-rental-business" },
     title: { id: "Cara Memulai Usaha Rental PS untuk Pemula: Checklist dari Persiapan sampai Hari Pertama", en: "How to Start a PS Rental Business: A Beginner's Checklist from Planning to Opening Day" },
+    metaTitle: { id: "Cara Memulai Usaha Rental PS: Checklist untuk Pemula", en: "How to Start a PS Rental Business: Beginner's Checklist" },
     shortTitle: { id: "Cara Memulai Usaha Rental PS untuk Pemula", en: "How to Start a PS Rental Business" },
     dek: {
       id: "Membuka rental PS bukan cuma beli konsol dan TV. Ini urutan langkah yang membuat outlet baru langsung rapi sejak hari pertama — dari riset lokasi sampai aturan kasir.",
@@ -227,6 +235,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "business",
     slug: { id: "usaha-rental-ps-di-rumah-dan-desa", en: "home-and-village-ps-rental" },
     title: { id: "Usaha Rental PS di Rumah atau di Desa: Masih Menguntungkan? Ini Cara Menilainya", en: "Running a PS Rental from Home or in a Village: Is It Still Worth It? How to Judge It" },
+    metaTitle: { id: "Usaha Rental PS di Rumah atau Desa: Masih Untung?", en: "PS Rental at Home or in a Village: Is It Worth It?" },
     shortTitle: { id: "Usaha Rental PS di Rumah atau di Desa", en: "PS Rental from Home or in a Village" },
     dek: {
       id: "Rental PS rumahan dan di desa punya biaya tetap rendah, tapi pasarnya terbatas. Cara menilai apakah lokasi Anda cukup ramai — dan cara mengelolanya supaya tidak menyita seluruh waktu Anda.",
@@ -244,6 +253,7 @@ export const BLOG_ARTICLES: BlogArticleMeta[] = [
     cluster: "business",
     slug: { id: "cara-pasang-billing-rental-ps", en: "how-to-set-up-ps-rental-billing" },
     title: { id: "Cara Pasang Billing Rental PS: Timer Otomatis dan TV Mati Sendiri", en: "How to Set Up PS Rental Billing: Automatic Timers and TVs That Switch Off by Themselves" },
+    metaTitle: { id: "Cara Pasang Billing Rental PS: Timer & TV Mati Otomatis", en: "How to Set Up PS Rental Billing: Timers & Auto TV Off" },
     shortTitle: { id: "Cara Pasang Billing Rental PS", en: "How to Set Up PS Rental Billing" },
     dek: {
       id: "Dari stopwatch manual sampai TV yang mati sendiri saat waktu habis: pilihan cara kerja billing rental PS, apa yang perlu dibeli untuk tiap jenis TV, dan urutan pemasangannya.",
@@ -319,7 +329,7 @@ export const BLOG_UI: Record<BlogLang, {
     articleCount: "{n} artikel →",
     indexTitle: "Blog NEXBILL",
     indexIntro: "Panduan praktis mengelola bisnis rental PlayStation, ditulis dari pengalaman langsung mengoperasikan outlet — bukan konten generik.",
-    indexMetaTitle: "Blog NEXBILL — Bisnis, Billing & Operasional Rental PlayStation",
+    indexMetaTitle: "Blog Bisnis, Billing & Operasional Rental PlayStation",
     indexMetaDescription: "Panduan praktis usaha rental PlayStation — modal buka rental PS, cara memulai, cara pasang billing, hitung tarif sewa, BEP, sampai operasional kasir harian, ditulis dari pengalaman langsung.",
     otherLanguage: "Read in English",
   },
@@ -332,7 +342,7 @@ export const BLOG_UI: Record<BlogLang, {
     articleCount: "{n} articles →",
     indexTitle: "NEXBILL Blog",
     indexIntro: "Practical guides to running a PlayStation rental business, written from first-hand experience operating an outlet — not generic content.",
-    indexMetaTitle: "NEXBILL Blog — PlayStation Rental Business, Billing & Operations",
+    indexMetaTitle: "PlayStation Rental Business, Billing & Operations Blog",
     indexMetaDescription: "Practical guides to the PlayStation rental business — startup costs, how to get started, setting up billing, rental pricing, break-even analysis and daily cashier operations, written from first-hand experience.",
     otherLanguage: "Baca dalam Bahasa Indonesia",
   },

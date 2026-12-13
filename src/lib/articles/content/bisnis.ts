@@ -229,7 +229,7 @@ NEXBILL menampilkan status setiap unit â€” kosong, berjalan, atau hampir habis â
     slug: "peluang-usaha-rental-ps",
     topic: "bisnis",
     title: "Peluang Usaha Rental PS: Masih Menguntungkan? Analisa Pasar dan Risikonya",
-    metaTitle: "Peluang Usaha Rental PS: Masih Menguntungkan? Analisa & Risiko",
+    metaTitle: "Peluang Usaha Rental PS: Masih Untung? Analisa & Risiko",
     description: "Analisa peluang usaha rental PS: siapa pelanggannya, kelebihan dan risiko, cara menilai lokasi, perbandingan model usaha, dan langkah berkembang dari satu outlet ke beberapa cabang.",
     keywords: ["peluang usaha rental PS", "usaha rental PS masih menguntungkan", "bisnis rental PS", "analisa usaha rental PS"],
     publishedAt: "2026-12-11",

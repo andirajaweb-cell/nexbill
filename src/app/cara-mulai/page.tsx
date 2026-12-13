@@ -7,7 +7,7 @@ import { AdsCards, AdsChecklist, AdsCtaBand, AdsLanding, AdsSection, AdsSteps, w
 
 export const metadata: Metadata = {
   title: "Cara Mulai Pakai Billing Rental PS NEXBILL",
-  description: "Daftar gratis, atur unit dan tarif, hubungkan TV (opsional), lalu jalankan sesi pertama hari itu juga. Setup dibantu tim lewat remote, cukup HP Android atau komputer.",
+  description: "Daftar gratis, atur unit & tarif, hubungkan TV, lalu jalankan sesi pertama hari itu juga. Setup dibantu lewat remote, cukup HP Android atau komputer.",
   alternates: { canonical: `${SITE_URL}/cara-mulai` },
   openGraph: { title: "Cara mulai pakai NEXBILL", description: "Dari daftar sampai sesi pertama, hari itu juga.", url: `${SITE_URL}/cara-mulai` },
 };

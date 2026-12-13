@@ -14,6 +14,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "./landing-i18n";
 import { updateGoogleConsent } from "@/lib/analytics/google-tag";
+import { updateClarityConsent } from "@/lib/analytics/clarity";
 
 const STORAGE_KEY = "nb_cookie_consent";
 const COOKIE_NAME = "nb_cookie_consent";
@@ -50,6 +51,8 @@ export function CookieConsentBanner() {
     remember(choice);
     // Google tag: cookie analitik/iklan hanya diizinkan setelah Terima (Consent Mode v2).
     updateGoogleConsent(choice);
+    // Microsoft Clarity ikut pilihan yang sama (ConsentV2).
+    updateClarityConsent(choice);
     setVisible(false);
   };
 

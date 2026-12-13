@@ -135,7 +135,7 @@ export function AppShowcase({ copy }: { copy: ShowcaseCopy }) {
                   hitam setinggi & sebentuk badge Google Play supaya sepasang lencana terlihat seragam. */}
               <span className="nbx-badge" aria-label="Android">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brands/android-robot.svg" alt="" style={{ height: "26px", width: "auto" }} />
+                <img src="/brands/android-robot.svg" alt="Android" style={{ height: "26px", width: "auto" }} />
                 <span>
                   <small>{copy.availableOn}</small>
                   <strong>Android</strong>
