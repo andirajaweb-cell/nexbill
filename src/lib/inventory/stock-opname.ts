@@ -29,6 +29,53 @@ export interface CreateStockOpnameInput {
 }
 
 
+type Reader = Pick<typeof db, "select">;
+
+/**
+ * Σ mutasi stok per produk yang secara fisik terjadi SESUDAH waktu hitung produk itu
+ * (belanja supplier memakai tanggal belanjanya — lihat opname-timing.ts). Dipakai saat menerapkan
+ * opname dan untuk pratinjau kolom Stok di Mode Hitung, supaya keduanya selalu sama.
+ */
+export async function movementsAfterCountedAt(exec: Reader, countedAt: Map<string, string>): Promise<Map<string, number>> {
+  const ids = [...countedAt.keys()];
+  const earliest = [...countedAt.values()].sort()[0];
+  if (!ids.length || !earliest) return new Map();
+  const laterMovements: { productId: string; qty: number; createdAt: string; refId: string | null }[] = [];
+  // Dipecah per 500 produk agar daftar IN (...) tetap wajar untuk katalog besar.
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    laterMovements.push(
+      ...(await exec
+        .select({ productId: stockMovements.productId, qty: stockMovements.qty, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId })
+        .from(stockMovements)
+        .where(and(inArray(stockMovements.productId, chunk), gt(stockMovements.createdAt, earliest))))
+    );
+  }
+  const invoiceRefIds = [...new Set(laterMovements.map((m) => m.refId).filter((x): x is string => !!x))];
+  const invoiceDate = new Map<string, string>();
+  for (let i = 0; i < invoiceRefIds.length; i += 500) {
+    const rows = await exec
+      .select({ id: purchaseInvoices.id, invoiceDate: purchaseInvoices.invoiceDate })
+      .from(purchaseInvoices)
+      .where(inArray(purchaseInvoices.id, invoiceRefIds.slice(i, i + 500)));
+    for (const r of rows) invoiceDate.set(r.id, r.invoiceDate);
+  }
+  return movementsAfterCount(
+    laterMovements.map((m) => ({ productId: m.productId, qty: m.qty, effectiveAt: effectiveMovementTime(m.createdAt, m.refId ? invoiceDate.get(m.refId) : null) })),
+    countedAt
+  );
+}
+
+/**
+ * Stok sistem tiap produk outlet pada waktu `atIso` = stok sekarang − mutasi sesudahnya. Angka ini
+ * sama persis dengan `systemQty` yang dipakai bila opname dengan waktu hitung itu diterapkan.
+ */
+export async function stockAtTime(outletId: string, atIso: string): Promise<Record<string, number>> {
+  const rows = await db.select({ id: products.id, stockQty: products.stockQty }).from(products).where(eq(products.outletId, outletId));
+  const after = await movementsAfterCountedAt(db, new Map(rows.map((r) => [r.id, atIso])));
+  return Object.fromEntries(rows.map((r) => [r.id, r.stockQty - (after.get(r.id) ?? 0)]));
+}
+
 /** Snapshot current system stock vs. counted actual stock — differences are applied when the opname is completed. */
 export async function createStockOpname(input: CreateStockOpnameInput) {
   if (!Array.isArray(input.items) || input.items.length === 0) throw Object.assign(new Error("Belum ada produk yang dihitung."), { status: 400 });
@@ -132,23 +179,7 @@ export async function completeStockOpname(stockOpnameId: string, opts: { counted
     // = hasil hitung + mutasi tercatat sesudah waktu hitung (lihat opname-timing.ts).
     const nowMs = Date.now();
     const countedAt = new Map(items.map((i) => [i.productId, itemCountedAt(opname.opnameDate, opts.countedAgoMs?.[i.productId], nowMs)]));
-    const earliest = [...countedAt.values()].sort()[0];
-    const laterMovements = ids.length && earliest
-      ? await tx
-          .select({ productId: stockMovements.productId, qty: stockMovements.qty, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId })
-          .from(stockMovements)
-          .where(and(inArray(stockMovements.productId, ids), gt(stockMovements.createdAt, earliest)))
-      : [];
-    const invoiceRefIds = [...new Set(laterMovements.map((m) => m.refId).filter((x): x is string => !!x))];
-    const invoiceDate = new Map(
-      invoiceRefIds.length
-        ? (await tx.select({ id: purchaseInvoices.id, invoiceDate: purchaseInvoices.invoiceDate }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, invoiceRefIds))).map((r) => [r.id, r.invoiceDate])
-        : []
-    );
-    const afterCount = movementsAfterCount(
-      laterMovements.map((m) => ({ productId: m.productId, qty: m.qty, effectiveAt: effectiveMovementTime(m.createdAt, m.refId ? invoiceDate.get(m.refId) : null) })),
-      countedAt
-    );
+    const afterCount = await movementsAfterCountedAt(tx, countedAt);
 
     const changed: { productId: string; differenceQty: number }[] = [];
     for (const item of items) {

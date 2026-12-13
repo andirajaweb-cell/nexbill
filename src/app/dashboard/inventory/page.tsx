@@ -257,6 +257,44 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
   const [countTime, setCountTime] = useState("");
   const [applying, setApplying] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  // Stok sistem pada tanggal/jam hitung (2026-12-14). Dulu kolom Stok & selisih di Mode Hitung selalu
+  // memakai stok SEKARANG, padahal saat diterapkan server membandingkan hitungan dengan stok pada
+  // waktu hitung — sehingga untuk tanggal lalu angka yang tampil (mis. "-5") berbeda dengan koreksi
+  // yang benar-benar dicatat. Sekarang kolom Stok mengikuti tanggal hitung (sumber sama: stockAtTime).
+  const stockAtActive = countMode && !(countDate === todayYmd && !countTime);
+  const [stockAt, setStockAt] = useState<{ key: string; at: string; endOfDay: boolean; stock: Record<string, number> } | null>(null);
+  const [stockAtError, setStockAtError] = useState("");
+  const stockAtKey = `${countDate}|${countTime}`;
+  useEffect(() => {
+    if (!stockAtActive) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const qs = new URLSearchParams({ date: countDate, ...(countTime ? { time: countTime } : {}) });
+        const res = await fetch(`/api/stock-opnames/stock-at?${qs}`, { signal: ctl.signal });
+        const data = await res.json().catch(() => ({}));
+        if (ctl.signal.aborted) return;
+        if (!res.ok || !data.stock) {
+          setStockAt(null);
+          setStockAtError(data.error ?? res.statusText);
+          return;
+        }
+        setStockAtError("");
+        setStockAt({ key: stockAtKey, at: data.at, endOfDay: !!data.endOfDay, stock: data.stock });
+      } catch {
+        /* dibatalkan karena tanggal/jam berubah */
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [stockAtActive, countDate, countTime, stockAtKey, products]);
+  /** Stok pembanding hitungan: stok pada waktu hitung (undefined = masih dimuat), atau stok sekarang. */
+  const countBase = (p: Product): number | undefined => {
+    if (!stockAtActive) return p.stockQty;
+    return stockAt && stockAt.key === stockAtKey ? (stockAt.stock[p.id] ?? p.stockQty) : undefined;
+  };
   const countOne = (p: Product) => {
     if (!isStockTracked(p)) return t("inventory.count.untrackedSkip", "{name}: stok tidak dilacak").replace("{name}", p.name);
     const next = (countsRef.current[p.id] ?? 0) + 1;
@@ -287,13 +325,16 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
     for (const [id, n] of Object.entries(counts)) {
       const p = products.find((x) => x.id === id);
       if (!p) continue;
-      const d = n - p.stockQty;
+      const base = countBase(p);
+      if (base === undefined) continue;
+      const d = n - base;
       if (d > 0) more++;
       else if (d < 0) less++;
       else same++;
     }
     return { total: Object.keys(counts).length, more, less, same };
-  }, [counts, products]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- countBase hanya bergantung pada nilai di bawah
+  }, [counts, products, stockAt, stockAtActive, stockAtKey]);
   const applyCount = async () => {
     if (applying) return;
     if (Object.keys(counts).length === 0) return showAlert(t("inventory.count.nothing", "Belum ada produk yang dihitung. Isi kolom Fisik atau scan barang."));
@@ -702,6 +743,15 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                 <span className="inline-block rounded-lg bg-neutral-800/60 border border-neutral-700 px-2 py-1 text-xs text-neutral-100">{user?.name ?? "-"}</span>
               </div>
             </div>
+            {stockAtActive && (
+              <p className={stockAtError ? "text-red-400" : stockAt?.endOfDay && stockAt.key === stockAtKey ? "text-amber-300" : "text-sky-300"}>
+                {stockAtError
+                  ? stockAtError
+                  : !stockAt || stockAt.key !== stockAtKey
+                    ? t("inventory.count.stockAtLoading", "Memuat stok sistem pada tanggal hitung...")
+                    : `${t("inventory.count.stockAtNote", "Kolom Stok & selisih = stok sistem pada {when}, bukan stok sekarang.").replace("{when}", `${countDate} ${countTime || "23:59"}`)}${stockAt.endOfDay ? ` ${t("inventory.count.stockAtEndOfDay", "Jam belum diisi — dipakai akhir hari; isi jam hitung agar tepat.")}` : ""}`}
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <span>{t("inventory.count.summary", "{n} produk dihitung").replace("{n}", String(countSummary.total))}</span>
               {countSummary.more > 0 && <span className="text-emerald-400">{t("inventory.opname.overCount", "{n} selisih lebih").replace("{n}", String(countSummary.more))}</span>}
@@ -718,7 +768,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
           </div>
         )}
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("inventory.product.table.name", "Produk")}</th><th>{t("inventory.product.table.category", "Kategori")}</th><th>{t("inventory.product.table.price", "Harga")}</th><th>{t("inventory.product.table.cost", "Modal")}<div className="text-[10px] font-normal text-sky-400">{isFifo ? "FIFO" : t("inventory.costMethod.averageShort", "rata-rata tertimbang")}</div></th><th>{t("inventory.product.table.stock", "Stok")}</th>{countMode && <th>{t("inventory.count.physical", "Fisik")}</th>}<th>{t("inventory.product.table.supplier", "Supplier Utama")}</th><th></th></tr></thead>
+          <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("inventory.product.table.name", "Produk")}</th><th>{t("inventory.product.table.category", "Kategori")}</th><th>{t("inventory.product.table.price", "Harga")}</th><th>{t("inventory.product.table.cost", "Modal")}<div className="text-[10px] font-normal text-sky-400">{isFifo ? "FIFO" : t("inventory.costMethod.averageShort", "rata-rata tertimbang")}</div></th><th>{t("inventory.product.table.stock", "Stok")}{stockAtActive && <div className="text-[10px] font-normal text-sky-400">{t("inventory.count.stockAtHeader", "pada tanggal hitung")}</div>}</th>{countMode && <th>{t("inventory.count.physical", "Fisik")}</th>}<th>{t("inventory.product.table.supplier", "Supplier Utama")}</th><th></th></tr></thead>
           <tbody>
             {filteredProducts.map((p) => (
               <Fragment key={p.id}>
@@ -752,12 +802,19 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                       </button>
                     )}
                   </td>
-                  {isStockTracked(p) ? (
-                    <td className={p.stockQty < 0 ? "text-red-400 font-medium" : p.stockQty <= p.lowStockThreshold ? "text-amber-400 font-medium" : ""}>
-                      {p.stockQty} {p.unit}
-                      <div className="text-[10px] text-neutral-600 font-normal">{t("inventory.product.minLabel", "min")} {p.lowStockThreshold}</div>
-                    </td>
-                  ) : (
+                  {isStockTracked(p) ? (() => {
+                    const base = countBase(p);
+                    const shown = base ?? p.stockQty;
+                    return (
+                      <td className={base === undefined ? "text-neutral-600" : shown < 0 ? "text-red-400 font-medium" : shown <= p.lowStockThreshold ? "text-amber-400 font-medium" : ""}>
+                        {base === undefined ? "…" : `${shown} ${p.unit}`}
+                        {stockAtActive && base !== undefined && base !== p.stockQty && (
+                          <div className="text-[10px] text-neutral-500 font-normal">{t("inventory.count.stockNow", "sekarang {n}").replace("{n}", String(p.stockQty))}</div>
+                        )}
+                        <div className="text-[10px] text-neutral-600 font-normal">{t("inventory.product.minLabel", "min")} {p.lowStockThreshold}</div>
+                      </td>
+                    );
+                  })() : (
                     <td>
                       <span className="text-[11px] rounded-md bg-neutral-800 px-1.5 py-0.5 text-neutral-400" title={t("inventory.track.untrackedHint", "Penjualan tidak memotong stok; HPP dicatat lewat Pengeluaran; tidak ikut stock opname.")}>
                         {t("inventory.track.untracked", "Tidak dilacak")}
@@ -781,11 +838,12 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                             // hitungan saat halaman digulir — lepas fokus dulu.
                             onWheel={(e) => e.currentTarget.blur()}
                           />
-                          {counts[p.id] !== undefined && counts[p.id] - p.stockQty !== 0 && (
-                            <span className={`text-[11px] ${counts[p.id] - p.stockQty > 0 ? "text-emerald-400" : "text-red-400"}`}>
-                              {counts[p.id] - p.stockQty > 0 ? `+${counts[p.id] - p.stockQty}` : counts[p.id] - p.stockQty}
-                            </span>
-                          )}
+                          {(() => {
+                            const base = countBase(p);
+                            if (counts[p.id] === undefined || base === undefined) return null;
+                            const d = counts[p.id] - base;
+                            return d === 0 ? null : <span className={`text-[11px] ${d > 0 ? "text-emerald-400" : "text-red-400"}`}>{d > 0 ? `+${d}` : d}</span>;
+                          })()}
                         </div>
                       ) : (
                         <span className="text-[11px] text-neutral-600">—</span>

@@ -28,3 +28,21 @@ export function opnameDateFromCountDate(countDate: string | null | undefined, no
   if (now.getTime() - iso.getTime() > 366 * 86_400_000) throw Object.assign(new Error("Tanggal hitung terlalu lama (maksimal 1 tahun ke belakang)."), { status: 400 });
   return iso.toISOString();
 }
+
+/**
+ * Waktu acuan kolom "Stok" di Mode Hitung (pratinjau sebelum Terapkan). MURNI (diuji).
+ *  - Jam diisi: tepat pada tanggal + jam itu (sama dengan yang dipakai saat diterapkan).
+ *  - Hari ini tanpa jam: `live` — stok sekarang, tidak perlu dihitung ulang.
+ *  - Tanggal lampau tanpa jam: akhir hari itu (23.59 WIB) sebagai perkiraan; Terapkan tetap meminta jam.
+ */
+export function previewCountAt(
+  countDate: string | null | undefined,
+  countTime: string | null | undefined,
+  now: Date = new Date()
+): { at: string; live: boolean; endOfDay: boolean } {
+  const today = outletDateYmd(now);
+  const day = countDate || today;
+  if (countTime) return { at: opnameDateFromCountDate(day, now, countTime), live: false, endOfDay: false };
+  if (day === today) return { at: now.toISOString(), live: true, endOfDay: false };
+  return { at: opnameDateFromCountDate(day, now, "23:59"), live: false, endOfDay: true };
+}
