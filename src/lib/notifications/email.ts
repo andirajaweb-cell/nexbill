@@ -142,6 +142,33 @@ export function verifyEmailEmail(name: string, verifyUrl: string) {
   };
 }
 
+/**
+ * Undangan uji tertutup aplikasi Android (lib/android-beta.ts) — dikirim ke setiap pendaftar
+ * trial. Google Play hanya membuka aplikasi untuk akun Google yang terdaftar sebagai penguji.
+ */
+export function androidBetaInviteEmail(name: string, signupEmail: string, guideUrl: string) {
+  const gmail = /@(gmail|googlemail)\.com$/i.test(signupEmail.trim());
+  return {
+    subject: "Pasang aplikasi Android NEXBILL (uji tertutup) — daftar penguji dulu",
+    html: wrapTemplate(
+      "Aplikasi Android NEXBILL",
+      `<p>Halo ${escapeHtml(name)},</p>
+       <p>Aplikasi Android NEXBILL saat ini dalam <strong>uji tertutup</strong> di Google Play. Google hanya menampilkan aplikasi untuk akun Google yang sudah terdaftar sebagai penguji.</p>
+       <ol>
+         <li>Daftar sebagai penguji dengan <strong>akun Google yang sama dengan Play Store di HP kamu</strong>${gmail ? ` (misalnya ${escapeHtml(signupEmail)})` : " — email pendaftaran kamu bukan Gmail, jadi pakai akun Google yang aktif di Play Store"}.</li>
+         <li>Buka halaman penguji Google Play dan klik "Jadi penguji".</li>
+         <li>Pasang aplikasi dari Play Store, lalu login dengan akun NEXBILL kamu.</li>
+       </ol>
+       <p><a href="${guideUrl}" style="background:#0891b2;color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;display:inline-block">Lihat Panduan &amp; Daftar Penguji</a></p>
+       <p style="font-size:12px;color:#888">Sambil menunggu, NEXBILL tetap bisa dipakai penuh dari browser HP di dashboard.nexbill.id.</p>`
+    ),
+  };
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] as string);
+}
+
 export function invoicePaidEmail(outletName: string, invoiceNumber: string, amount: number, manualUrl?: string) {
   return {
     subject: `Pembayaran diterima — ${invoiceNumber}`,

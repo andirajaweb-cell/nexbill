@@ -105,6 +105,11 @@ export interface DaftarCopy {
   recStaffValue: string;
   recStaffNote: string;
   successNote: string;
+  androidTitle: string;
+  androidBody: string;
+  androidEmail: string;
+  androidNotGmail: string;
+  androidButton: string;
   toBilling: string;
   toDashboard: string;
 }
@@ -197,6 +202,11 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     recStaffValue: "{n} akun",
     recStaffNote: "(kasir/dapur/lainnya), untuk {shifts} shift",
     successNote: "Kamu sudah otomatis masuk (login). Lanjutkan ke halaman Langganan untuk memilih paket (Starter/Pro) dan membeli smart plug, atau langsung ke Dashboard.",
+    androidTitle: "📱 Pakai aplikasi Android (uji tertutup)",
+    androidBody: "Aplikasi Android NEXBILL masih uji tertutup di Google Play: hanya akun Google yang terdaftar sebagai penguji yang bisa memasangnya. Daftar dulu sebagai penguji, lalu pasang dari Play Store.",
+    androidEmail: "Gunakan akun Google yang SAMA dengan Play Store di HP Anda. Email pendaftaran Anda: {email}",
+    androidNotGmail: "Email ini bukan Gmail — saat mendaftar sebagai penguji, pakai akun Google yang aktif di Play Store HP Anda.",
+    androidButton: "Daftar penguji & pasang aplikasi",
     toBilling: "Ke Halaman Langganan",
     toDashboard: "Ke Dashboard",
   },
@@ -287,6 +297,11 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     recStaffValue: "{n} accounts",
     recStaffNote: "(cashier/kitchen/other), for {shifts} shifts",
     successNote: "You're already signed in. Continue to the Subscription page to pick a plan (Starter/Pro) and buy smart plugs, or go straight to the Dashboard.",
+    androidTitle: "📱 Use the Android app (closed testing)",
+    androidBody: "The NEXBILL Android app is in closed testing on Google Play: only Google accounts registered as testers can install it. Register as a tester first, then install from the Play Store.",
+    androidEmail: "Use the SAME Google account as the Play Store on your phone. Your sign-up email: {email}",
+    androidNotGmail: "This isn't a Gmail address — when registering as a tester, use the Google account active in your phone's Play Store.",
+    androidButton: "Register as tester & install",
     toBilling: "Go to Subscription",
     toDashboard: "Go to Dashboard",
   },
@@ -377,6 +392,11 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     recStaffValue: "{n} akaun",
     recStaffNote: "(juruwang/dapur/lain-lain), untuk {shifts} syif",
     successNote: "Anda sudah log masuk secara automatik. Teruskan ke halaman Langganan untuk memilih pakej (Starter/Pro) dan membeli smart plug, atau terus ke Papan Pemuka.",
+    androidTitle: "📱 Guna aplikasi Android (ujian tertutup)",
+    androidBody: "Aplikasi Android NEXBILL masih dalam ujian tertutup di Google Play: hanya akaun Google yang didaftarkan sebagai penguji boleh memasangnya. Daftar sebagai penguji dahulu, kemudian pasang dari Play Store.",
+    androidEmail: "Gunakan akaun Google yang SAMA dengan Play Store di telefon anda. E-mel pendaftaran anda: {email}",
+    androidNotGmail: "E-mel ini bukan Gmail — semasa mendaftar sebagai penguji, gunakan akaun Google yang aktif di Play Store telefon anda.",
+    androidButton: "Daftar penguji & pasang aplikasi",
     toBilling: "Ke Halaman Langganan",
     toDashboard: "Ke Papan Pemuka",
   },
@@ -467,6 +487,11 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     recStaffValue: "{n} บัญชี",
     recStaffNote: "(แคชเชียร์/ครัว/อื่นๆ) สำหรับ {shifts} กะ",
     successNote: "คุณเข้าสู่ระบบแล้ว ไปที่หน้าการสมัครสมาชิกเพื่อเลือกแพ็กเกจ (Starter/Pro) และซื้อ smart plug หรือไปที่แดชบอร์ดเลย",
+    androidTitle: "📱 ใช้แอป Android (ทดสอบแบบปิด)",
+    androidBody: "แอป NEXBILL บน Android ยังอยู่ในการทดสอบแบบปิดบน Google Play: เฉพาะบัญชี Google ที่ลงทะเบียนเป็นผู้ทดสอบเท่านั้นที่ติดตั้งได้ ลงทะเบียนเป็นผู้ทดสอบก่อน แล้วติดตั้งจาก Play Store",
+    androidEmail: "ใช้บัญชี Google เดียวกับ Play Store บนมือถือ อีเมลที่ใช้สมัคร: {email}",
+    androidNotGmail: "อีเมลนี้ไม่ใช่ Gmail — ตอนลงทะเบียนเป็นผู้ทดสอบ ให้ใช้บัญชี Google ที่ใช้งานอยู่ใน Play Store บนมือถือ",
+    androidButton: "ลงทะเบียนผู้ทดสอบและติดตั้งแอป",
     toBilling: "ไปหน้าการสมัครสมาชิก",
     toDashboard: "ไปที่แดชบอร์ด",
   },
@@ -557,6 +582,11 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     recStaffValue: "{n} account",
     recStaffNote: "(cashier/kusina/iba pa), para sa {shifts} shift",
     successNote: "Naka-sign in ka na. Pumunta sa Subscription page para pumili ng plan (Starter/Pro) at bumili ng smart plug, o dumiretso sa Dashboard.",
+    androidTitle: "📱 Gamitin ang Android app (closed testing)",
+    androidBody: "Nasa closed testing pa sa Google Play ang NEXBILL Android app: ang mga Google account lang na naka-register bilang tester ang makakapag-install. Mag-register muna bilang tester, saka i-install mula sa Play Store.",
+    androidEmail: "Gamitin ang PAREHONG Google account na nasa Play Store ng phone mo. Ang sign-up email mo: {email}",
+    androidNotGmail: "Hindi Gmail ang email na ito — sa pag-register bilang tester, gamitin ang Google account na aktibo sa Play Store ng phone mo.",
+    androidButton: "Mag-register bilang tester at i-install",
     toBilling: "Pumunta sa Subscription",
     toDashboard: "Pumunta sa Dashboard",
   },
@@ -647,6 +677,11 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     recStaffValue: "{n} tài khoản",
     recStaffNote: "(thu ngân/bếp/khác), cho {shifts} ca",
     successNote: "Bạn đã được đăng nhập. Tiếp tục đến trang Gói dịch vụ để chọn gói (Starter/Pro) và mua smart plug, hoặc vào thẳng Dashboard.",
+    androidTitle: "📱 Dùng ứng dụng Android (thử nghiệm kín)",
+    androidBody: "Ứng dụng Android NEXBILL đang thử nghiệm kín trên Google Play: chỉ tài khoản Google đã đăng ký làm người thử nghiệm mới cài được. Hãy đăng ký làm người thử nghiệm trước, rồi cài từ Play Store.",
+    androidEmail: "Dùng CÙNG tài khoản Google với Play Store trên điện thoại. Email đăng ký của bạn: {email}",
+    androidNotGmail: "Email này không phải Gmail — khi đăng ký thử nghiệm, hãy dùng tài khoản Google đang hoạt động trên Play Store của điện thoại.",
+    androidButton: "Đăng ký thử nghiệm & cài ứng dụng",
     toBilling: "Đến trang Gói dịch vụ",
     toDashboard: "Đến Dashboard",
   },

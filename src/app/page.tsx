@@ -907,7 +907,9 @@ function LandingPageInner() {
             <canvas ref={heroCanvasRef} className="hero-scroll-video" aria-hidden="true" />
           </div>
 
-          <h1 className="hero-wordmark">N E X B I L L</h1>
+          {/* Wordmark dekoratif (bukan H1): hero disembunyikan di HP, dan teks berspasi tidak
+              memuat kata kunci. H1 halaman ada di intro (terlihat di semua perangkat). */}
+          <p className="hero-wordmark" aria-hidden="true">N E X B I L L</p>
 
           <div className="hero-corner-copy">
             <span className="eyebrow" style={{ backgroundColor: 'rgba(15, 23, 42, 0.6)', backdropFilter: 'blur(8px)' }}>{t.hero.eyebrow}</span>
@@ -959,6 +961,7 @@ function LandingPageInner() {
         <div className="wrap intro-inner">
           <div className="intro-grid">
             <div className="intro-copy">
+              <h1 className="intro-h1">{t.intro.h1}</h1>
               <h2 className="intro-headline" style={{ textShadow: '0 10px 30px rgba(0,0,0,0.8)' }}>{t.intro.headlinePre}<span className="glow-text">{t.intro.headlineHighlight}</span></h2>
               <p className="sub" style={{ textShadow: '0 4px 10px rgba(0,0,0,0.8)', color: '#fff' }}>{t.intro.sub}</p>
               <div className="hero-ctas">

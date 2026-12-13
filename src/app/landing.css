@@ -423,6 +423,12 @@
   content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
   background: linear-gradient(180deg, rgba(5,8,16,.28) 0%, rgba(5,8,16,.12) 45%, rgba(5,8,16,.3) 100%);
 }
+/* H1 halaman (SEO, 2026-12-13): kata kunci utama, kecil di atas headline intro. Terlihat di
+   semua perangkat — hero (termasuk wordmark) disembunyikan di HP. */
+.nb-landing .intro-h1 {
+  display: inline-block; margin: 0 0 14px; font-size: 13px; font-weight: 700; letter-spacing: .12em;
+  text-transform: uppercase; color: #67e8f9; text-shadow: 0 4px 14px rgba(0,0,0,.8);
+}
 .nb-landing .hero-wordmark {
   position: relative; z-index: 2; margin: 0; text-align: center; color: var(--text);
   font-family: var(--nb-font-poster, var(--nb-font-display, "Space Grotesk", sans-serif));

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { ANDROID_BETA_PATH, ANDROID_CLOSED_TESTING } from "@/lib/android-beta";
 
 /**
  * Landing — section "Aplikasi Android": dua mockup HP berisi screenshot ASLI NEXBILL
@@ -24,6 +25,8 @@ export interface ShowcaseCopy {
   androidTitle: string;
   androidSub: string;
   playSoon: string;
+  /** Tautan ke /android-beta selama aplikasi masih uji tertutup (lib/android-beta.ts). */
+  playBeta: string;
   worksWith: string;
   altDashboard: string;
   altRental: string;
@@ -139,7 +142,12 @@ export function AppShowcase({ copy }: { copy: ShowcaseCopy }) {
               ) : playImg)}
             </div>
             {!PLAY_STORE_URL && (
-              <div className="nbx-soon"><b>●</b> {copy.playSoon}</div>
+              <div className="nbx-soon">
+                <b>●</b> {copy.playSoon}
+                {ANDROID_CLOSED_TESTING && (
+                  <a href={ANDROID_BETA_PATH} style={{ color: "#67e8f9", fontWeight: 600, marginLeft: 6 }}>{copy.playBeta}</a>
+                )}
+              </div>
             )}
           </div>
 

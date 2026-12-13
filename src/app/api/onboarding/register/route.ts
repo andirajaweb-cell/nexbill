@@ -16,7 +16,9 @@ import { computePlanCharge, planTierOf } from "@/lib/subscription/pricing";
 import { attachReferralOnSignup } from "@/lib/referral/service";
 import { getGooglePending, GOOGLE_PENDING_COOKIE } from "@/lib/auth/google-pending";
 import { signEmailVerificationToken } from "@/lib/auth/email-verification";
-import { sendEmail, verifyEmailEmail } from "@/lib/notifications/email";
+import { androidBetaInviteEmail, sendEmail, verifyEmailEmail } from "@/lib/notifications/email";
+import { ANDROID_BETA_PATH, ANDROID_CLOSED_TESTING } from "@/lib/android-beta";
+import { SITE_URL } from "@/lib/site-config";
 import { claimSession } from "@/lib/auth/single-session";
 
 /**
@@ -231,6 +233,12 @@ export async function POST(req: NextRequest) {
       const verifyUrl = `${baseUrl}/verify-email?token=${encodeURIComponent(verifyToken)}`;
       const { subject, html } = verifyEmailEmail(owner.name, verifyUrl);
       void sendEmail({ to: owner.email, subject, html });
+    }
+    // Uji tertutup Google Play: setiap pendaftar trial mendapat panduan daftar penguji (tidak
+    // ditunggu — alasan sama dengan email verifikasi di atas).
+    if (ANDROID_CLOSED_TESTING) {
+      const invite = androidBetaInviteEmail(owner.name, owner.email, `${SITE_URL}${ANDROID_BETA_PATH}`);
+      void sendEmail({ to: owner.email, subject: invite.subject, html: invite.html });
     }
 
     const sid = await claimSession({ id: owner.id, outletId: owner.outletId, role: owner.role }, { userAgent: req.headers.get("user-agent"), ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null });

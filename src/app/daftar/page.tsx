@@ -9,6 +9,7 @@ import { createClient } from "@/lib/client";
 import { SEA_BANKS } from "@/lib/data/sea-banks";
 import { DAFTAR_COPY, DAFTAR_LANGS, DAFTAR_LANG_STORAGE_KEY, LANDING_LANG_STORAGE_KEY, type DaftarLang } from "./copy";
 import { IntegerInput } from "@/components/ui/IntegerInput";
+import { ANDROID_BETA_PATH, ANDROID_CLOSED_TESTING, isLikelyGoogleAccount } from "@/lib/android-beta";
 
 interface PlanInfo {
   starter: { name: string; pricePerUnit: number; minUnits: number } | null;
@@ -313,6 +314,25 @@ function DaftarPageInner() {
           </div>
 
           <p className="text-xs text-neutral-500">{t.successNote}</p>
+
+          {/* Uji tertutup Google Play (lib/android-beta.ts): pendaftar trial perlu terdaftar sebagai
+              penguji dengan akun Google yang sama dengan Play Store di HP-nya sebelum bisa memasang. */}
+          {ANDROID_CLOSED_TESTING && (
+            <div className="rounded-lg border border-cyan-500/30 bg-cyan-500/5 p-3 space-y-2">
+              <div className="text-sm font-semibold text-cyan-200">{t.androidTitle}</div>
+              <p className="text-xs text-neutral-300">{t.androidBody}</p>
+              {email && <p className="text-xs text-neutral-400">{rich(t.androidEmail, { email: <span className="font-mono text-neutral-100">{email}</span> })}</p>}
+              {email && !isLikelyGoogleAccount(email) && <p className="text-xs text-amber-300">{t.androidNotGmail}</p>}
+              <a
+                href={`${ANDROID_BETA_PATH}?lang=${lang}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center rounded-lg bg-cyan-500/20 px-3 text-sm font-semibold text-cyan-100 hover:bg-cyan-500/30"
+              >
+                {t.androidButton} →
+              </a>
+            </div>
+          )}
 
           <div className="flex gap-2">
             <Button

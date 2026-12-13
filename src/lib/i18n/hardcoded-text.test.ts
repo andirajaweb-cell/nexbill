@@ -45,7 +45,7 @@ const CLIENT_LIB = [
 /** File yang tidak diaudit di sini, dengan alasannya. */
 const EXCLUDED: { pattern: RegExp; reason: string }[] = [
   { pattern: /^components\/platform-admin\//, reason: "Panel internal tim NEXBILL (bukan dashboard merchant), sengaja Bahasa Indonesia." },
-  { pattern: /^components\/(pillar|blog)\//, reason: "Halaman pemasaran publik berbahasa Indonesia (SEO), bukan dashboard." },
+  { pattern: /^components\/(pillar|blog|articles)\//, reason: "Halaman pemasaran publik berbahasa Indonesia (SEO), bukan dashboard." },
   { pattern: /^components\/landing\//, reason: "Halaman tujuan iklan/sitelink Google Ads (nexbill.id, kampanye Indonesia), bukan dashboard." },
   { pattern: /^app\/dashboard\/accounting\/guides(\.[a-z]+)?\.ts$/, reason: "Buku panduan Accounting per bahasa; kelengkapannya diperiksa guides.test.ts." },
   { pattern: /\.test\.tsx?$/, reason: "Test." },

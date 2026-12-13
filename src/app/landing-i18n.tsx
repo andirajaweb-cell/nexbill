@@ -42,6 +42,8 @@ export interface LandingCopy {
   nav: { home: string; solusi: string; fitur: string; harga: string; faq: string; artikel: string; about: string; daftar: string; login: string; masuk: string; daftarAkun: string };
   hero: { eyebrow: string; lede: string; cta: string };
   intro: {
+    /** H1 halaman (SEO) — kata kunci utama, tampil kecil di atas headline intro. */
+    h1: string;
     headlinePre: string; headlineHighlight: string; sub: string;
     ctaPrimary: string; ctaGhost: string; note: string;
     trustStrong: string; trustSuffix: string; mediaBadge: string; stats: Stat[];
@@ -113,6 +115,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       cta: "Mulai Gratis",
     },
     intro: {
+      h1: "Aplikasi Billing Rental PS & Kasir PlayStation",
       headlinePre: "Rental PS makin ramai. ",
       headlineHighlight: "Jangan biarkan uang & unit lepas kendali.",
       sub: "NEXBILL adalah pusat kontrol bisnis rental PlayStation Anda. Kelola billing, unit, booking online, member, deposit, hingga laporan laba secara otomatis dalam satu dashboard.",
@@ -200,6 +203,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       androidTitle: "NEXBILL untuk Android",
       androidSub: "Pasang aplikasi NEXBILL di HP atau tablet Android: struk Bluetooth, scan barcode, dan notifikasi sesi & booking walau aplikasi ditutup.",
       playSoon: "Segera hadir di Google Play",
+      playBeta: "Ikut uji tertutup di Google Play →",
       worksWith: "Bekerja dengan",
       altDashboard: "Dashboard NEXBILL di HP: ringkasan pendapatan hari ini",
       altRental: "Billing rental PS di HP: timer sisa waktu dan tagihan berjalan",
@@ -349,6 +353,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       cta: "Start Free",
     },
     intro: {
+      h1: "PlayStation Rental Billing & POS Software",
       headlinePre: "Your PS rental business is busier than ever, but ",
       headlineHighlight: "where does the cash actually go?",
       sub: "NEXBILL is an all-in-one rental billing system for PS4, PS5, and PS6 — combining POS, automatic unit control, online booking, customer membership, and P&L reporting in one smart dashboard.",
@@ -436,6 +441,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       androidTitle: "NEXBILL for Android",
       androidSub: "Install the NEXBILL app on an Android phone or tablet: Bluetooth receipts, barcode scanning, and session & booking alerts even when the app is closed.",
       playSoon: "Coming soon to Google Play",
+      playBeta: "Join the closed test on Google Play →",
       worksWith: "Works with",
       altDashboard: "NEXBILL dashboard on a phone: today's revenue summary",
       altRental: "PS rental billing on a phone: time-left timer and running bill",
@@ -585,6 +591,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       cta: "Mula Percuma",
     },
     intro: {
+      h1: "Aplikasi Billing Sewa PS & Kaunter PlayStation",
       headlinePre: "Perniagaan sewa PS anda makin meriah, tapi ",
       headlineHighlight: "ke mana perginya duit tunai itu?",
       sub: "NEXBILL ialah sistem billing sewaan all-in-one untuk PS4, PS5, hingga PS6 — menggabungkan kaunter jualan, kawalan unit automatik, tempahan atas talian, keahlian pelanggan, sehingga laporan untung rugi dalam satu papan pemuka pintar.",
@@ -672,6 +679,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       androidTitle: "NEXBILL untuk Android",
       androidSub: "Pasang aplikasi NEXBILL pada telefon atau tablet Android: resit Bluetooth, imbas kod bar, dan notifikasi sesi & tempahan walaupun aplikasi ditutup.",
       playSoon: "Akan datang di Google Play",
+      playBeta: "Sertai ujian tertutup di Google Play →",
       worksWith: "Berfungsi dengan",
       altDashboard: "Papan pemuka NEXBILL pada telefon: ringkasan hasil hari ini",
       altRental: "Bil sewa PS pada telefon: pemasa baki masa dan bil semasa",
@@ -824,6 +832,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       cta: "เริ่มใช้งานฟรี",
     },
     intro: {
+      h1: "โปรแกรมคิดเงินร้านเช่า PS และแคชเชียร์ PlayStation",
       headlinePre: "ร้านเช่า PS ของคุณคึกคักขึ้นเรื่อยๆ แต่ ",
       headlineHighlight: "เงินสดหายไปไหนกันแน่?",
       sub: "NEXBILL คือระบบคิดเงินร้านเช่าแบบครบวงจรสำหรับ PS4, PS5 ไปจนถึง PS6 — รวมแคชเชียร์ ควบคุมเครื่องอัตโนมัติ จองออนไลน์ ระบบสมาชิก ไปจนถึงรายงานกำไรขาดทุนไว้ในแดชบอร์ดอัจฉริยะเดียว",
@@ -911,6 +920,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       androidTitle: "NEXBILL สำหรับ Android",
       androidSub: "ติดตั้งแอป NEXBILL บนมือถือหรือแท็บเล็ต Android: ใบเสร็จผ่านบลูทูธ สแกนบาร์โค้ด และแจ้งเตือนเซสชันและการจองแม้ปิดแอป",
       playSoon: "เร็วๆ นี้บน Google Play",
+      playBeta: "ร่วมทดสอบแบบปิดบน Google Play →",
       worksWith: "ใช้งานร่วมกับ",
       altDashboard: "แดชบอร์ด NEXBILL บนมือถือ: สรุปรายได้วันนี้",
       altRental: "บิลร้านเช่า PS บนมือถือ: นาฬิกาเวลาที่เหลือและยอดที่กำลังคิด",
@@ -1063,6 +1073,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       cta: "Dùng thử miễn phí",
     },
     intro: {
+      h1: "Phần mềm tính tiền cho thuê PS & thu ngân PlayStation",
       headlinePre: "Cửa hàng cho thuê PS của bạn ngày càng đông khách, nhưng ",
       headlineHighlight: "tiền mặt lại chạy đi đâu?",
       sub: "NEXBILL là hệ thống tính tiền cho thuê trọn gói dành cho PS4, PS5 đến PS6 — hợp nhất thu ngân, điều khiển thiết bị tự động, đặt chỗ trực tuyến, hội viên khách hàng, đến báo cáo lãi lỗ trong một bảng điều khiển thông minh duy nhất.",
@@ -1150,6 +1161,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       androidTitle: "NEXBILL cho Android",
       androidSub: "Cài ứng dụng NEXBILL trên điện thoại hoặc máy tính bảng Android: in hóa đơn Bluetooth, quét mã vạch và thông báo phiên chơi & đặt chỗ kể cả khi đóng ứng dụng.",
       playSoon: "Sắp có trên Google Play",
+      playBeta: "Tham gia thử nghiệm kín trên Google Play →",
       worksWith: "Hoạt động với",
       altDashboard: "Dashboard NEXBILL trên điện thoại: tóm tắt doanh thu hôm nay",
       altRental: "Tính tiền thuê PS trên điện thoại: đồng hồ thời gian còn lại và hóa đơn đang chạy",
@@ -1302,6 +1314,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       cta: "Sumubok Nang Libre",
     },
     intro: {
+      h1: "PS Rental Billing at Cashier App para sa PlayStation",
       headlinePre: "Lumalago na ang PS rental business mo, pero ",
       headlineHighlight: "saan ba talaga napupunta ang pera?",
       sub: "Ang NEXBILL ay isang all-in-one rental billing system para sa PS4, PS5, hanggang PS6 — pinagsasama ang cashier, automatic na kontrol ng unit, online booking, membership ng customer, hanggang profit-and-loss report sa isang matalinong dashboard.",
@@ -1389,6 +1402,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       androidTitle: "NEXBILL para sa Android",
       androidSub: "I-install ang NEXBILL app sa Android phone o tablet: Bluetooth na resibo, pag-scan ng barcode, at alerto sa session at booking kahit sarado ang app.",
       playSoon: "Malapit na sa Google Play",
+      playBeta: "Sumali sa closed test sa Google Play →",
       worksWith: "Gumagana kasama ng",
       altDashboard: "NEXBILL dashboard sa phone: buod ng kita ngayong araw",
       altRental: "Billing ng PS rental sa phone: timer ng natitirang oras at tumatakbong bill",
