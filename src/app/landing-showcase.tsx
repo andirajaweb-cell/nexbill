@@ -35,15 +35,18 @@ export interface ShowcaseCopy {
   chipRevenueLabel: string;
   chipTimeLabel: string;
   worksWithSub: string;
-  caps: { tuya: string; tasmota: string; ipaymu: string; googleTv: string; qris: string };
+  caps: { tuya: string; tasmota: string; ipaymu: string; googleTv: string; qris: string; samsungTizen: string };
 }
 
 type CapKey = keyof ShowcaseCopy["caps"];
 
-export const SUPPORTED_SYSTEMS: { key: CapKey; label: string; file: string; h?: number }[] = [
+/** `file` kosong = ubin teks (tanpa logo pihak ketiga — kami tidak punya berkas logo resminya). */
+export const SUPPORTED_SYSTEMS: { key: CapKey; label: string; file?: string; h?: number }[] = [
   { key: "tuya", label: "Tuya Smart / Smart Life", file: "/brands/tuya.svg", h: 30 },
   { key: "tasmota", label: "Tasmota (MQTT)", file: "/brands/tasmota.svg", h: 38 },
   { key: "googleTv", label: "Google TV / Android TV", file: "/brands/google-tv.svg", h: 26 },
+  // Samsung Tizen: standby & nyala lewat WiFi (NexbillAgent) — teruji di outlet 2026-12.
+  { key: "samsungTizen", label: "Samsung Smart TV (Tizen)" },
   { key: "qris", label: "QRIS", file: "/brands/qris.svg", h: 26 },
   { key: "ipaymu", label: "iPaymu", file: "/brands/ipaymu.png", h: 30 },
 ];
@@ -83,12 +86,13 @@ const CSS = `
 .nbx-int { margin-top: 72px; padding-top: 44px; border-top: 1px solid rgba(255,255,255,.07); text-align: center; }
 .nbx-int h3 { font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--text-dim); margin: 0 0 6px; }
 .nbx-int p { color: var(--text-faint); font-size: 14px; margin: 0 0 26px; }
-.nbx-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; max-width: 980px; margin: 0 auto; }
+.nbx-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; max-width: 980px; margin: 0 auto; }
 .nbx-tile { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
 .nbx-tile-logo { height: 84px; border-radius: 16px; background: #fff; display: grid; place-items: center; padding: 0 18px; box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 14px 30px -14px rgba(0,0,0,.7); transition: transform .25s ease, box-shadow .25s ease; }
 .nbx-tile-logo img { max-width: 100%; width: auto; object-fit: contain; display: block; }
 .nbx-tile:hover .nbx-tile-logo { transform: translateY(-3px); box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 20px 40px -14px rgba(56,189,248,.35); }
 .nbx-tile span { font-size: 12.5px; color: var(--text-dim); }
+.nbx-tile-logo .nbx-tile-text { font-size: 14px; font-weight: 800; color: #0f172a; line-height: 1.2; text-align: center; letter-spacing: -0.01em; }
 @media (max-width: 980px) {
   .nbx-grid { grid-template-columns: 1fr; gap: 24px; }
   .nbx-copy { text-align: center; }
@@ -180,8 +184,12 @@ export function AppShowcase({ copy }: { copy: ShowcaseCopy }) {
             {SUPPORTED_SYSTEMS.map((s) => (
               <div className="nbx-tile" key={s.key} title={s.label}>
                 <div className="nbx-tile-logo">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={s.file} alt={s.label} loading="lazy" style={{ height: `${s.h ?? 28}px` }} />
+                  {s.file ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s.file} alt={s.label} loading="lazy" style={{ height: `${s.h ?? 28}px` }} />
+                  ) : (
+                    <span className="nbx-tile-text">{s.label}</span>
+                  )}
                 </div>
                 <span>{copy.caps[s.key]}</span>
               </div>

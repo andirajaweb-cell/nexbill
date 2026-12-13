@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 
 const TV_ROWS: { tv: string; how: string; extra: string }[] = [
   { tv: "Android TV / Google TV", how: "Aplikasi NEXBILL TV (kode 6 digit) atau NexbillAgent", extra: "Tidak perlu alat tambahan" },
-  { tv: "TV Samsung (Tizen) & LG (webOS)", how: "Kontrol lewat WiFi dari NexbillAgent — TV masuk standby", extra: "Tidak perlu smart plug" },
+  { tv: "TV Samsung (Tizen) & LG (webOS)", how: "Kontrol lewat WiFi dari NexbillAgent — TV menyala & masuk standby (Samsung Tizen sudah teruji di outlet)", extra: "Tidak perlu smart plug · aplikasi NEXBILL TV untuk Tizen segera hadir" },
   { tv: "TV analog / tabung / TV digital biasa", how: "Smart plug WiFi memutus & menyambung listrik", extra: "Smart plug (opsional, sekali beli)" },
   { tv: "Smart TV OS lain (Viva, Hisense, dll.)", how: "Smart plug WiFi", extra: "Smart plug (opsional, sekali beli)" },
 ];
