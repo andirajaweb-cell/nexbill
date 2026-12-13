@@ -39,7 +39,7 @@ interface Faq { q: string; a: string }
 interface Stat { num: string; label: string }
 
 export interface LandingCopy {
-  nav: { home: string; solusi: string; fitur: string; harga: string; faq: string; about: string; daftar: string; login: string; masuk: string; daftarAkun: string };
+  nav: { home: string; solusi: string; fitur: string; harga: string; faq: string; artikel: string; about: string; daftar: string; login: string; masuk: string; daftarAkun: string };
   hero: { eyebrow: string; lede: string; cta: string };
   intro: {
     headlinePre: string; headlineHighlight: string; sub: string;
@@ -106,7 +106,7 @@ export interface LandingCopy {
 
 export const LANDING_COPY: Record<Lang, LandingCopy> = {
   id: {
-    nav: { home: "Beranda", solusi: "Solusi", fitur: "Fitur", harga: "Harga", faq: "FAQ", about: "Tentang", daftar: "Daftar", login: "Login", masuk: "Masuk", daftarAkun: "Daftar Akun" },
+    nav: { home: "Beranda", solusi: "Solusi", fitur: "Fitur", harga: "Harga", faq: "FAQ", artikel: "Artikel", about: "Tentang", daftar: "Daftar", login: "Login", masuk: "Masuk", daftarAkun: "Daftar Akun" },
     hero: {
       eyebrow: "⚡ All-in-One Rental Billing System untuk PlayStation",
       lede: "Satu sistem untuk kelola sewa PS Anda dari ujung ke ujung — kasir, kontrol unit otomatis, booking online, sampai laporan keuangan real-time.",
@@ -342,7 +342,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   en: {
-    nav: { home: "Home", solusi: "Solutions", fitur: "Features", harga: "Pricing", faq: "FAQ", about: "About", daftar: "Sign Up", login: "Login", masuk: "Log In", daftarAkun: "Create Account" },
+    nav: { home: "Home", solusi: "Solutions", fitur: "Features", harga: "Pricing", faq: "FAQ", artikel: "Articles", about: "About", daftar: "Sign Up", login: "Login", masuk: "Log In", daftarAkun: "Create Account" },
     hero: {
       eyebrow: "⚡ All-in-One Rental Billing System for PlayStation",
       lede: "One system to manage your PS rental end-to-end — POS, automatic unit control, online booking, down to real-time financial reports.",
@@ -578,7 +578,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   ms: {
-    nav: { home: "Laman Utama", solusi: "Solusi", fitur: "Ciri-ciri", harga: "Harga", faq: "Soalan Lazim", about: "Tentang", daftar: "Daftar", login: "Log Masuk", masuk: "Log Masuk", daftarAkun: "Daftar Akaun" },
+    nav: { home: "Laman Utama", solusi: "Solusi", fitur: "Ciri-ciri", harga: "Harga", faq: "Soalan Lazim", artikel: "Artikel", about: "Tentang", daftar: "Daftar", login: "Log Masuk", masuk: "Log Masuk", daftarAkun: "Daftar Akaun" },
     hero: {
       eyebrow: "⚡ Sistem Billing Sewa All-in-One untuk PlayStation",
       lede: "Satu sistem untuk uruskan sewaan PS anda dari hujung ke hujung — kaunter jualan, kawalan unit automatik, tempahan atas talian, sehingga laporan kewangan masa nyata.",
@@ -817,7 +817,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   th: {
-    nav: { home: "หน้าแรก", solusi: "โซลูชัน", fitur: "ฟีเจอร์", harga: "ราคา", faq: "คำถามที่พบบ่อย", about: "เกี่ยวกับเรา", daftar: "สมัครสมาชิก", login: "เข้าสู่ระบบ", masuk: "เข้าสู่ระบบ", daftarAkun: "สร้างบัญชี" },
+    nav: { home: "หน้าแรก", solusi: "โซลูชัน", fitur: "ฟีเจอร์", harga: "ราคา", faq: "คำถามที่พบบ่อย", artikel: "บทความ", about: "เกี่ยวกับเรา", daftar: "สมัครสมาชิก", login: "เข้าสู่ระบบ", masuk: "เข้าสู่ระบบ", daftarAkun: "สร้างบัญชี" },
     hero: {
       eyebrow: "⚡ ระบบคิดเงินร้านเช่า PlayStation แบบครบวงจร",
       lede: "ระบบเดียวจัดการร้านเช่า PS ของคุณครบทุกขั้นตอน — แคชเชียร์ ควบคุมเครื่องอัตโนมัติ จองออนไลน์ ไปจนถึงรายงานการเงินแบบเรียลไทม์",
@@ -1056,7 +1056,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   vi: {
-    nav: { home: "Trang chủ", solusi: "Giải pháp", fitur: "Tính năng", harga: "Bảng giá", faq: "Hỏi đáp", about: "Giới thiệu", daftar: "Đăng ký", login: "Đăng nhập", masuk: "Đăng nhập", daftarAkun: "Tạo tài khoản" },
+    nav: { home: "Trang chủ", solusi: "Giải pháp", fitur: "Tính năng", harga: "Bảng giá", faq: "Hỏi đáp", artikel: "Bài viết", about: "Giới thiệu", daftar: "Đăng ký", login: "Đăng nhập", masuk: "Đăng nhập", daftarAkun: "Tạo tài khoản" },
     hero: {
       eyebrow: "⚡ Hệ thống tính tiền cho thuê PlayStation trọn gói",
       lede: "Một hệ thống duy nhất quản lý toàn bộ hoạt động cho thuê PS của bạn — thu ngân, điều khiển thiết bị tự động, đặt chỗ trực tuyến, đến báo cáo tài chính theo thời gian thực.",
@@ -1295,7 +1295,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   fil: {
-    nav: { home: "Home", solusi: "Solusyon", fitur: "Mga Feature", harga: "Presyo", faq: "FAQ", about: "Tungkol Sa Amin", daftar: "Mag-sign Up", login: "Mag-login", masuk: "Mag-login", daftarAkun: "Gumawa ng Account" },
+    nav: { home: "Home", solusi: "Solusyon", fitur: "Mga Feature", harga: "Presyo", faq: "FAQ", artikel: "Mga Artikulo", about: "Tungkol Sa Amin", daftar: "Mag-sign Up", login: "Mag-login", masuk: "Mag-login", daftarAkun: "Gumawa ng Account" },
     hero: {
       eyebrow: "⚡ All-in-One Rental Billing System para sa PlayStation",
       lede: "Isang sistema para pamahalaan ang PS rental mo mula simula hanggang katapusan — cashier, automatic na kontrol ng unit, online booking, hanggang real-time na financial reports.",

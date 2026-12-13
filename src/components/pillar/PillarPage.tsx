@@ -95,8 +95,8 @@ function pillarPlans(lang: "id" | "en") {
 }
 
 const NAV_LABELS = {
-  id: { home: "Beranda", pricing: "Harga", faq: "FAQ", login: "Masuk", signup: "Daftar Gratis", backHome: "← Kembali ke NEXBILL.id" },
-  en: { home: "Home", pricing: "Pricing", faq: "FAQ", login: "Log In", signup: "Start Free", backHome: "← Back to NEXBILL.id" },
+  id: { home: "Beranda", articles: "Artikel", pricing: "Harga", faq: "FAQ", login: "Masuk", signup: "Daftar Gratis", backHome: "← Kembali ke NEXBILL.id" },
+  en: { home: "Home", articles: "Articles", pricing: "Pricing", faq: "FAQ", login: "Log In", signup: "Start Free", backHome: "← Back to NEXBILL.id" },
 } as const;
 
 export function PillarNav({ lang }: { lang: "id" | "en" }) {
@@ -108,6 +108,7 @@ export function PillarNav({ lang }: { lang: "id" | "en" }) {
           <NexbillLogo height={20} />
         </Link>
         <nav className="flex items-center gap-5 text-sm text-neutral-400">
+          {lang === "id" && <Link href="/artikel" className="hover:text-white transition-colors">{t.articles}</Link>}
           <Link href="/#harga" className="hover:text-white transition-colors hidden sm:inline">{t.pricing}</Link>
           <Link href="/#faq" className="hover:text-white transition-colors hidden sm:inline">{t.faq}</Link>
           <Link href="/login" className="hover:text-white transition-colors">{t.login}</Link>

@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "./layout";
 import { allBlogPaths } from "@/components/blog/blog-data";
 import { listPublishedArticles } from "@/lib/seo/service";
+import { ARTICLE_TOPICS, STATIC_ARTICLES, staticArticlePath, topicPath } from "@/lib/articles";
 
 // Artikel AI SEO yang sudah diterbitkan admin ikut masuk sitemap (dibaca ulang tiap jam).
 export const revalidate = 3600;
@@ -71,11 +72,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   } catch {
     articles = [];
   }
-  if (articles.length) {
-    base.push({ url: `${SITE_URL}/artikel`, lastModified: now, changeFrequency: "weekly", priority: 0.7 });
-    for (const a of articles) {
-      base.push({ url: `${SITE_URL}/artikel/${a.slug}`, lastModified: new Date(a.updatedAt), changeFrequency: "monthly", priority: 0.7 });
-    }
+  // Menu utama Artikel (2026-12-13): hub, halaman topik, dan artikel statis selalu ada.
+  base.push({ url: `${SITE_URL}/artikel`, lastModified: now, changeFrequency: "weekly", priority: 0.8 });
+  for (const t of ARTICLE_TOPICS) base.push({ url: `${SITE_URL}${topicPath(t.slug)}`, lastModified: now, changeFrequency: "weekly", priority: 0.7 });
+  for (const a of STATIC_ARTICLES) {
+    base.push({ url: `${SITE_URL}${staticArticlePath(a.slug)}`, lastModified: new Date(a.updatedAt ?? a.publishedAt), changeFrequency: "monthly", priority: 0.7 });
+  }
+  const staticSlugs = new Set(STATIC_ARTICLES.map((a) => a.slug));
+  for (const a of articles) {
+    if (staticSlugs.has(a.slug)) continue; // artikel statis menang (lihat app/artikel/[slug]/page.tsx)
+    base.push({ url: `${SITE_URL}/artikel/${a.slug}`, lastModified: new Date(a.updatedAt), changeFrequency: "monthly", priority: 0.7 });
   }
   return base;
 }

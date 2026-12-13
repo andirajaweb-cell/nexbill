@@ -45,6 +45,14 @@ export const INTERNAL_LINKS: { path: string; label: string }[] = [
   { path: "/blog/billing-dan-operasional/kesalahan-kasir-rental-ps", label: "Kesalahan kasir rental PS" },
   { path: "/blog/billing-dan-operasional/cara-tutup-shift-kasir-rental-ps", label: "Cara tutup shift kasir" },
   { path: "/blog/billing-dan-operasional/harga-sewa-ps4-vs-ps5", label: "Harga sewa PS4 vs PS5" },
+  { path: "/artikel", label: "Semua artikel & panduan rental PS" },
+  { path: "/artikel/billing-ps", label: "Billing PS: cara kerja & jenisnya" },
+  { path: "/artikel/tv-mati-otomatis-rental-ps", label: "TV mati otomatis saat waktu habis" },
+  { path: "/artikel/aplikasi-rental-ps", label: "Memilih aplikasi rental PS" },
+  { path: "/artikel/kecurangan-karyawan-rental-ps", label: "Mencegah kecurangan karyawan" },
+  { path: "/artikel/laporan-keuangan-rental-ps", label: "Laporan keuangan rental PS" },
+  { path: "/artikel/stok-snack-rental-ps", label: "Stok snack tanpa selisih" },
+  { path: "/artikel/promosi-rental-ps", label: "Ide promosi rental PS" },
 ];
 
 /** Halaman yang diaudit tombol "Audit situs" (selain URL dari sitemap). */

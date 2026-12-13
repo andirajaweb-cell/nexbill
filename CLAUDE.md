@@ -7,6 +7,10 @@
 3. **Katalog fitur** — `public/downloads/katalog-fitur-nexbill.html` bila fiturnya layak dipasarkan.
 4. **Dokumen "Analisa SWOT & Strategi Kompetitif NEXBILL"** (Claude Docs, https://claude.ai/artifact/7DL96WK85QSFZG4JFtgZsX) — perbarui baris NEXBILL di Matriks fitur, perbandingan KULA POS, dan SWOT bila fitur itu mengubah posisi terhadap pesaing.
 
+## Artikel SEO (menu Artikel nexbill.id)
+
+- Artikel statis Indonesia: `src/lib/articles/content/*.ts` (markdown terbatas, termasuk tabel), topik di `topics.ts`; hub `/artikel`, topik `/artikel/topik/<slug>`, artikel `/artikel/<slug>` (statis menang atas artikel AI SEO dengan slug sama). `articles.test.ts` mengecek panjang, tautan internal, dan larangan menyebut pesaing. Klaim produk hanya dari `lib/seo/facts.ts`.
+
 ## Aturan tetap
 
 - Pemilik repo yang `git push`; commit tanpa file yang hanya berubah CRLF: `scripts/audit-duplicate-journals.ts`, `src/lib/accounting/{coa-data,coa,expense,journal}.ts`, `src/lib/ppob/engine.ts`.

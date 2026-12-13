@@ -4,22 +4,90 @@ import { notFound } from "next/navigation";
 import { SITE_URL } from "@/lib/site-config";
 import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { PillarFooter, PillarNav, pillarFaqJsonLd } from "@/components/pillar/PillarPage";
-import { MarkdownArticle } from "@/components/seo/MarkdownArticle";
+import { MarkdownArticle, markdownHeadings } from "@/components/seo/MarkdownArticle";
 import { getPublishedArticle } from "@/lib/seo/service";
 import { parseJson } from "@/lib/seo/rules";
+import {
+  STATIC_ARTICLES,
+  formatArticleDate,
+  readingMinutes,
+  staticArticleBySlug,
+  staticArticlePath,
+  topicByKey,
+  topicPath,
+  type ArticleCard,
+} from "@/lib/articles";
+import { ArticleCardList, ArticleCta } from "@/components/articles/ArticleCards";
 
 /**
- * Artikel dari modul AI SEO (Platform Admin › AI SEO) — hanya yang sudah DITERBITKAN admin.
- * Server-rendered, diperbarui tiap 5 menit (ISR). Artikel diarsipkan → 404.
+ * /artikel/<slug>:
+ *  1. Artikel statis (lib/articles) — ditulis tangan, dibangun saat build.
+ *  2. Artikel dari modul AI SEO (Platform Admin › AI SEO) — hanya yang sudah DITERBITKAN admin,
+ *     diperbarui tiap 5 menit (ISR). Artikel diarsipkan → 404.
  */
 export const revalidate = 300;
 
-async function load(slug: string) {
+export function generateStaticParams() {
+  return STATIC_ARTICLES.map((a) => ({ slug: a.slug }));
+}
+
+async function loadDb(slug: string) {
   try {
     return await getPublishedArticle(slug);
   } catch {
     return null; // tabel belum dimigrasi / DB sesaat tidak tersedia → 404, bukan halaman galat
   }
+}
+
+interface View {
+  slug: string;
+  title: string;
+  metaTitle: string;
+  description: string | null;
+  body: string;
+  faq: { q: string; a: string }[];
+  publishedAt: string;
+  updatedAt: string;
+  keywords: string[];
+  topicKey: string | null;
+  related: ArticleCard[];
+}
+
+async function load(slug: string): Promise<View | null> {
+  const s = staticArticleBySlug(slug);
+  if (s) {
+    return {
+      slug: s.slug,
+      title: s.title,
+      metaTitle: s.metaTitle || s.title,
+      description: s.description,
+      body: s.body,
+      faq: s.faq,
+      publishedAt: s.publishedAt,
+      updatedAt: s.updatedAt ?? s.publishedAt,
+      keywords: s.keywords,
+      topicKey: s.topic,
+      related: s.related
+        .map((r) => staticArticleBySlug(r))
+        .filter((r): r is NonNullable<typeof r> => !!r)
+        .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic })),
+    };
+  }
+  const a = await loadDb(slug);
+  if (!a) return null;
+  return {
+    slug: a.slug,
+    title: a.title,
+    metaTitle: a.metaTitle || a.title,
+    description: a.metaDescription,
+    body: a.bodyMd,
+    faq: parseJson<{ q: string; a: string }[]>(a.faqJson, []),
+    publishedAt: a.publishedAt ?? a.createdAt,
+    updatedAt: a.updatedAt,
+    keywords: [],
+    topicKey: null,
+    related: [],
+  };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -28,10 +96,11 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!a) return { title: "Artikel tidak ditemukan", robots: { index: false } };
   const url = `${SITE_URL}/artikel/${a.slug}`;
   return {
-    title: a.metaTitle || a.title,
-    description: a.metaDescription ?? undefined,
+    title: a.metaTitle,
+    description: a.description ?? undefined,
+    keywords: a.keywords.length ? a.keywords : undefined,
     alternates: { canonical: url },
-    openGraph: { type: "article", title: a.metaTitle || a.title, description: a.metaDescription ?? undefined, url, publishedTime: a.publishedAt ?? undefined, modifiedTime: a.updatedAt },
+    openGraph: { type: "article", title: a.metaTitle, description: a.description ?? undefined, url, publishedTime: a.publishedAt, modifiedTime: a.updatedAt },
   };
 }
 
@@ -39,42 +108,74 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const a = await load(slug);
   if (!a) notFound();
-  const faq = parseJson<{ q: string; a: string }[]>(a.faqJson, []);
   const url = `${SITE_URL}/artikel/${a.slug}`;
+  const topic = a.topicKey ? topicByKey(a.topicKey) : null;
+  const headings = markdownHeadings(a.body);
   const articleLd = {
     "@context": "https://schema.org",
     "@type": "Article",
     headline: a.title,
-    description: a.metaDescription ?? undefined,
-    datePublished: a.publishedAt ?? a.createdAt,
+    description: a.description ?? undefined,
+    keywords: a.keywords.length ? a.keywords.join(", ") : undefined,
+    datePublished: a.publishedAt,
     dateModified: a.updatedAt,
     mainEntityOfPage: url,
+    inLanguage: "id-ID",
     author: { "@type": "Organization", name: "NEXBILL", url: SITE_URL },
     publisher: { "@type": "Organization", name: "NEXBILL", logo: { "@type": "ImageObject", url: `${SITE_URL}/brand/nexbill-logo-square.png` } },
   };
-  const published = new Date(a.publishedAt ?? a.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  const updated = a.updatedAt.slice(0, 10) !== a.publishedAt.slice(0, 10);
 
   return (
     <div className="min-h-screen bg-[#050810] text-[#eef2fb]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleLd) }} />
-      {faq.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pillarFaqJsonLd(faq)) }} />}
+      {a.faq.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(pillarFaqJsonLd(a.faq)) }} />}
       <PillarNav lang="id" />
       <main className="mx-auto max-w-3xl px-4 pb-16">
         <div className="pt-6">
-          <Breadcrumb items={[{ label: "Beranda", href: "/" }, { label: "Artikel", href: "/artikel" }, { label: a.title }]} />
+          <Breadcrumb
+            items={[
+              { label: "Beranda", href: "/" },
+              { label: "Artikel", href: "/artikel" },
+              ...(topic ? [{ label: topic.label, href: topicPath(topic.slug) }] : []),
+              { label: a.title },
+            ]}
+          />
         </div>
-        <h1 className="mt-5 text-[28px] font-black leading-[1.2] sm:text-4xl">{a.title}</h1>
-        <p className="mt-3 text-sm text-neutral-500">NEXBILL · {published}</p>
-        {a.metaDescription && <p className="mt-5 text-lg leading-relaxed text-neutral-300">{a.metaDescription}</p>}
+        {a.keywords.length > 0 && (
+          <div className="mt-5 flex flex-wrap gap-1.5">
+            {a.keywords.slice(0, 3).map((k) => (
+              <span key={k} className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] text-neutral-400">{k}</span>
+            ))}
+          </div>
+        )}
+        <h1 className="mt-3 text-[28px] font-black leading-[1.2] sm:text-4xl">{a.title}</h1>
+        <p className="mt-3 text-sm text-neutral-500">
+          NEXBILL · {formatArticleDate(a.publishedAt)}
+          {updated && <> · diperbarui {formatArticleDate(a.updatedAt)}</>} · {readingMinutes(a.body)} menit baca
+        </p>
+        {a.description && <p className="mt-5 text-lg leading-relaxed text-neutral-300">{a.description}</p>}
+
+        {headings.length >= 3 && (
+          <nav aria-label="Daftar isi" className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+            <p className="text-sm font-semibold text-white">Daftar isi</p>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-[15px] text-neutral-400">
+              {headings.map((h) => (
+                <li key={h.id}><a href={`#${h.id}`} className="hover:text-cyan-300">{h.text}</a></li>
+              ))}
+            </ol>
+          </nav>
+        )}
+
         <div className="mt-8">
-          <MarkdownArticle md={a.bodyMd} />
+          <MarkdownArticle md={a.body} anchors />
         </div>
 
-        {faq.length > 0 && (
+        {a.faq.length > 0 && (
           <section className="mt-12 border-t border-white/5 pt-8">
             <h2 className="text-2xl font-bold">Pertanyaan yang sering ditanyakan</h2>
             <div className="mt-4 divide-y divide-white/5">
-              {faq.map((f) => (
+              {a.faq.map((f) => (
                 <details key={f.q} className="group py-1">
                   <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 py-3 font-medium text-white">
                     {f.q}
@@ -87,14 +188,23 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
           </section>
         )}
 
-        <section className="mt-12 rounded-3xl border border-blue-400/25 bg-gradient-to-br from-blue-500/15 to-cyan-400/5 p-6">
-          <h2 className="text-xl font-bold">Kelola rental PS lebih rapi dengan NEXBILL</h2>
-          <p className="mt-2 text-neutral-300">Billing sampai detik, TV mati-nyala otomatis, kasir dari HP. Gratis 30 hari, tanpa kartu kredit.</p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-            <Link href="/daftar" className="inline-flex min-h-12 items-center justify-center rounded-full bg-blue-500 px-6 font-semibold text-white hover:bg-blue-400">Coba Gratis 30 Hari</Link>
-            <Link href="/demo" className="inline-flex min-h-12 items-center justify-center rounded-full border border-white/15 px-6 font-semibold text-neutral-100 hover:border-white/35">Lihat Demo</Link>
-          </div>
-        </section>
+        <ArticleCta />
+
+        {a.related.length > 0 && (
+          <section className="mt-12">
+            <h2 className="text-xl font-bold">Artikel terkait</h2>
+            <div className="mt-4">
+              <ArticleCardList cards={a.related} />
+            </div>
+          </section>
+        )}
+        <p className="mt-10 text-sm">
+          {topic && (
+            <Link href={topicPath(topic.slug)} className="text-cyan-300 hover:underline">← Semua artikel {topic.label}</Link>
+          )}
+          {topic && " · "}
+          <Link href="/artikel" className="text-cyan-300 hover:underline">Semua artikel</Link>
+        </p>
       </main>
       <PillarFooter lang="id" />
     </div>

@@ -99,6 +99,7 @@ export function SiteNavbar() {
           </div>
           <Link href="/" className="logo" aria-label="NEXBILL"><NexbillLogo height={24} alt="NEXBILL" /></Link>
           <div className="nav-pill-links right">
+            <Link href="/artikel">{t.nav.artikel}</Link>
             <Link href="/about">{t.nav.about}</Link>
             <LangDropdown align="right" />
             <div className="nav-cta">
@@ -126,6 +127,7 @@ export function SiteNavbar() {
           {sectionLinks.map((l) => (
             <a key={l.href} href={l.href} onClick={() => setNavOpen(false)}>{l.label}</a>
           ))}
+          <Link href="/artikel" onClick={() => setNavOpen(false)}>{t.nav.artikel}</Link>
           <Link href="/about" onClick={() => setNavOpen(false)}>{t.nav.about}</Link>
           <Link href={`/login?lang=${lang}`} onClick={() => setNavOpen(false)}>{t.nav.masuk}</Link>
           <Link href={`/daftar?lang=${lang}`} onClick={() => setNavOpen(false)}>{t.nav.daftarAkun}</Link>

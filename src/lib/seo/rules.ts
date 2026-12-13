@@ -168,7 +168,14 @@ export function parseKeywordImport(text: string): ImportedKeyword[] {
 export type Inline = { t: "text"; v: string } | { t: "b"; v: string } | { t: "i"; v: string } | { t: "a"; v: string; href: string };
 export type Block =
   | { type: "h2" | "h3" | "p"; inline: Inline[] }
-  | { type: "ul" | "ol"; items: Inline[][] };
+  | { type: "ul" | "ol"; items: Inline[][] }
+  | { type: "table"; head: Inline[][]; rows: Inline[][][] };
+
+/** "| a | b |" → ["a", "b"]. */
+function tableCells(line: string): string[] {
+  return line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+}
+const isTableSeparator = (line: string) => /^\|?(\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?$/.test(line) || /^\|(\s*:?-{3,}:?\s*\|)+$/.test(line);
 
 /** Hanya tautan internal (/...) atau https:// — selain itu dijadikan teks biasa. */
 export function safeHref(href: string): string | null {
@@ -196,10 +203,15 @@ export function parseInline(s: string): Inline[] {
   return out;
 }
 
-/** Markdown terbatas: ## / ###, paragraf, - daftar, 1. daftar, **tebal**, *miring*, [tautan](url). Tanpa HTML. */
+/** Markdown terbatas: ## / ###, paragraf, - daftar, 1. daftar, tabel | a | b |, **tebal**, *miring*, [tautan](url). Tanpa HTML. */
 export function parseMarkdown(md: string): Block[] {
   const blocks: Block[] = [];
   const lines = md.replace(/\r/g, "").split("\n");
+  let table: { head: Inline[][]; rows: Inline[][][] } | null = null;
+  const flushTable = () => {
+    if (table) blocks.push({ type: "table", ...table });
+    table = null;
+  };
   let para: string[] = [];
   let list: { type: "ul" | "ol"; items: Inline[][] } | null = null;
   const flushPara = () => {
@@ -210,13 +222,30 @@ export function parseMarkdown(md: string): Block[] {
     if (list) blocks.push(list);
     list = null;
   };
-  for (const raw of lines) {
-    const line = raw.trim();
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx].trim();
     if (!line) {
       flushPara();
       flushList();
+      flushTable();
       continue;
     }
+    // Tabel: baris "| ... |" diikuti baris pemisah "|---|---|" memulai tabel; baris "|" berikutnya = isi.
+    if (line.startsWith("|")) {
+      if (table) {
+        if (!isTableSeparator(line)) table.rows.push(tableCells(line).map(parseInline));
+        continue;
+      }
+      const next = (lines[idx + 1] ?? "").trim();
+      if (isTableSeparator(next)) {
+        flushPara();
+        flushList();
+        table = { head: tableCells(line).map(parseInline), rows: [] };
+        idx++;
+        continue;
+      }
+    }
+    flushTable();
     const h = /^(#{1,3})\s+(.*)$/.exec(line);
     if (h) {
       flushPara();
@@ -241,6 +270,7 @@ export function parseMarkdown(md: string): Block[] {
   }
   flushPara();
   flushList();
+  flushTable();
   return blocks;
 }
 

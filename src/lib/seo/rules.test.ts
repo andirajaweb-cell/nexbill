@@ -145,3 +145,16 @@ describe("balasan AI", () => {
     expect(() => extractJson("tanpa json")).toThrow();
   });
 });
+
+describe("parseMarkdown — tabel", () => {
+  it("baris | a | b | + pemisah menjadi tabel; tanpa pemisah tetap paragraf", () => {
+    const blocks = parseMarkdown("Intro\n\n| Peran | Boleh |\n|---|---|\n| Kasir | **mulai** sesi |\n| Pemilik | semua |\n\nPenutup");
+    expect(blocks.map((b) => b.type)).toEqual(["p", "table", "p"]);
+    const t = blocks[1];
+    if (t.type !== "table") throw new Error("bukan tabel");
+    expect(t.head.length).toBe(2);
+    expect(t.rows.length).toBe(2);
+    expect(t.rows[0][1].some((i) => i.t === "b")).toBe(true);
+    expect(parseMarkdown("| bukan tabel |").map((b) => b.type)).toEqual(["p"]);
+  });
+});
