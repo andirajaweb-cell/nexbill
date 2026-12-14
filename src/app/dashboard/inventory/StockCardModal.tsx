@@ -1,0 +1,218 @@
+"use client";
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
+import { showAlert, showConfirm } from "@/lib/ui/dialog";
+import "@/lib/i18n/dict-inventory-opname";
+import { useCurrency } from "@/lib/currency/client";
+import type { StockCardRow } from "@/lib/inventory/opname-timing";
+
+interface StockCardResponse {
+  product: { id: string; name: string; unit: string; stockQty: number };
+  rows: StockCardRow[];
+  totalIn: number;
+  totalOut: number;
+  ledgerBalance: number;
+  gap: number;
+}
+
+/**
+ * Kartu stok satu produk (GET /api/inventory/stock-card?productId=…): setiap mutasi urut tanggal
+ * transaksi dengan saldo berjalan, Q_akhir = Q_awal + Σ masuk − Σ keluar, lalu dicocokkan dengan stok
+ * sistem. Baris yang bertanda tanggal hitung menunjukkan dari mana angka Mode Hitung berasal.
+ */
+export function StockCardModal({ productId, countAt, onClose }: { productId: string; countAt: string | null; onClose: () => void }) {
+  const { t, lang } = useDashboardLang();
+  const locale = DATE_LOCALE[lang] ?? "id-ID";
+  const [data, setData] = useState<StockCardResponse | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/inventory/stock-card?productId=${encodeURIComponent(productId)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const j = await r.json().catch(() => ({}));
+        if (!alive) return;
+        if (!r.ok) setError(j.error ?? r.statusText);
+        else setData(j as StockCardResponse);
+      })
+      .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      alive = false;
+    };
+  }, [productId]);
+
+  const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const countMs = countAt ? Date.parse(countAt) : null;
+  const atCount = data && countMs !== null ? [...data.rows].reverse().find((r) => Date.parse(r.effectiveAt) <= countMs)?.balance ?? 0 : null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true">
+      <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-neutral-700 bg-[#0b0f1a]">
+        <div className="flex items-start gap-3 border-b border-neutral-800 p-4">
+          <div className="flex-1">
+            <h2 className="text-base font-bold text-neutral-50">
+              {t("inventory.card.title", "Kartu Stok")}
+              {data ? ` — ${data.product.name}` : ""}
+            </h2>
+            <p className="mt-0.5 text-xs text-neutral-400">{t("inventory.card.formula", "Rumus: saldo akhir = saldo awal + Σ masuk − Σ keluar. Urut tanggal transaksi (belanja = tanggal belanja, stock opname = jam hitung).")}</p>
+          </div>
+          <button onClick={onClose} className="text-neutral-500 hover:text-neutral-200" aria-label={t("inventory.card.close", "Tutup")}>
+            <X size={18} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-auto p-4 text-xs">
+          {error && <p className="text-red-400">{error}</p>}
+          {!error && !data && <p className="text-neutral-500">{t("inventory.card.loading", "Memuat kartu stok...")}</p>}
+          {data && (
+            <>
+              <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Stat label={t("inventory.card.totalIn", "Σ Masuk")} value={`+${data.totalIn}`} tone="text-emerald-300" />
+                <Stat label={t("inventory.card.totalOut", "Σ Keluar")} value={`−${data.totalOut}`} tone="text-red-300" />
+                <Stat label={t("inventory.card.ledger", "Saldo kartu stok")} value={`${data.ledgerBalance} ${data.product.unit}`} />
+                <Stat label={t("inventory.card.system", "Stok sistem")} value={`${data.product.stockQty} ${data.product.unit}`} tone={data.gap ? "text-amber-300" : undefined} />
+              </div>
+              {data.gap !== 0 && (
+                <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-200">
+                  {t("inventory.card.gap", "Stok sistem berbeda {gap} dari saldo kartu stok — biasanya produk lama yang belum punya baris Stok awal. Angka Mode Hitung tetap benar (dihitung dari stok sekarang mundur ke jam hitung); lengkapi lewat tombol \"Lengkapi kartu stok\".").replace("{gap}", data.gap > 0 ? `+${data.gap}` : String(data.gap))}
+                </p>
+              )}
+              {atCount !== null && (
+                <p className="mb-3 text-sky-300">
+                  {t("inventory.card.atCount", "Saldo kartu stok pada jam hitung ({time}): {qty} {unit}").replace("{time}", fmt(countAt!)).replace("{qty}", String(atCount + data.gap)).replace("{unit}", data.product.unit)}
+                </p>
+              )}
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-neutral-800 text-left text-neutral-500">
+                    <th className="py-1.5 pr-2">{t("inventory.card.date", "Tanggal transaksi")}</th>
+                    <th className="pr-2">{t("inventory.card.desc", "Keterangan")}</th>
+                    <th className="pr-2 text-right">{t("inventory.card.in", "Masuk")}</th>
+                    <th className="pr-2 text-right">{t("inventory.card.out", "Keluar")}</th>
+                    <th className="text-right">{t("inventory.card.balance", "Saldo")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-3 text-neutral-500">
+                        {t("inventory.card.empty", "Belum ada mutasi tercatat.")}
+                      </td>
+                    </tr>
+                  )}
+                  {data.rows.map((r) => {
+                    const afterCount = countMs !== null && Date.parse(r.effectiveAt) > countMs;
+                    return (
+                      <tr key={r.id} className={`border-b border-neutral-900 align-top ${afterCount ? "bg-sky-500/5" : ""}`}>
+                        <td className="py-1.5 pr-2 whitespace-nowrap text-neutral-300">
+                          {fmt(r.effectiveAt)}
+                          {r.effectiveAt !== r.createdAt && Math.abs(Date.parse(r.createdAt) - Date.parse(r.effectiveAt)) > 60_000 && (
+                            <div className="text-[10px] text-neutral-600">{t("inventory.card.recordedAt", "dicatat {time}").replace("{time}", fmt(r.createdAt))}</div>
+                          )}
+                        </td>
+                        <td className="pr-2 text-neutral-400">{r.note || r.type}</td>
+                        <td className="pr-2 text-right text-emerald-300">{r.in ? `+${r.in}` : ""}</td>
+                        <td className="pr-2 text-right text-red-300">{r.out ? `−${r.out}` : ""}</td>
+                        <td className="text-right font-medium text-neutral-100">{r.balance}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {countMs !== null && <p className="mt-2 text-[11px] text-sky-300/80">{t("inventory.card.afterHint", "Baris berlatar biru terjadi sesudah jam hitung — itulah yang dikurangkan/ditambahkan dari stok sekarang di Mode Hitung.")}</p>}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-lg border border-neutral-800 bg-black/30 p-2">
+      <div className="text-[10px] text-neutral-500">{label}</div>
+      <div className={`text-sm font-semibold ${tone ?? "text-neutral-100"}`}>{value}</div>
+    </div>
+  );
+}
+
+/**
+ * Cek rumus kartu stok seluruh produk (GET /api/inventory/stock-card): stok sistem harus sama dengan
+ * Σ masuk − Σ keluar. Bila ada yang beda, Owner bisa melengkapi kartu stok (baris saldo awal).
+ */
+export function LedgerCheck({ canFix, reloadKey }: { canFix: boolean; reloadKey: unknown }) {
+  const { t } = useDashboardLang();
+  const [gaps, setGaps] = useState<{ productId: string; name: string; gap: number }[] | null>(null);
+  const [valuation, setValuation] = useState<{ bookValue: number; stockValue: number; difference: number } | null>(null);
+  const { formatMoney } = useCurrency();
+  const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/inventory/stock-card", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!alive) return;
+        setGaps(Array.isArray(j?.gaps) ? j.gaps : []);
+        setValuation(j?.valuation ?? null);
+      })
+      .catch(() => alive && setGaps([]));
+    return () => {
+      alive = false;
+    };
+  }, [reloadKey, tick]);
+
+  if (!gaps) return null;
+  const valuationLine = valuation && (
+    <p className={Math.abs(valuation.difference) >= 1 ? "text-amber-200" : "text-emerald-300/90"}>
+      {t("inventory.card.valuation", "Rekonsiliasi nilai: Σ stok × modal {stock} vs akun Persediaan di buku besar {book} → selisih {diff}.")
+        .replace("{stock}", formatMoney(valuation.stockValue))
+        .replace("{book}", formatMoney(valuation.bookValue))
+        .replace("{diff}", formatMoney(valuation.difference))}
+    </p>
+  );
+  if (gaps.length === 0)
+    return (
+      <>
+        <p className="text-emerald-300/90">{t("inventory.card.allMatch", "Cek kartu stok: semua stok sistem = Σ masuk − Σ keluar.")}</p>
+        {valuationLine}
+      </>
+    );
+
+  const fix = async () => {
+    const ok = await showConfirm(
+      t("inventory.card.fixConfirm", "Lengkapi kartu stok {n} produk? Ditambahkan satu baris \"Saldo awal kartu stok\" sebelum mutasi pertamanya sebesar selisihnya. Stok sistem, nilai persediaan, dan jurnal TIDAK berubah.").replace("{n}", String(gaps.length))
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/inventory/stock-card", { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return showAlert(j.error ?? r.statusText);
+      setTick((x) => x + 1);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+    {valuationLine}
+    <div className="flex flex-wrap items-center gap-2 text-amber-200">
+      <span>
+        {t("inventory.card.gapSummary", "Cek kartu stok: {n} produk stok sistemnya ≠ Σ masuk − Σ keluar (riwayat lama belum punya Stok awal): {names}")
+          .replace("{n}", String(gaps.length))
+          .replace("{names}", gaps.slice(0, 5).map((g) => `${g.name} (${g.gap > 0 ? "+" : ""}${g.gap})`).join(", ") + (gaps.length > 5 ? ", …" : ""))}
+      </span>
+      {canFix && (
+        <Button variant="secondary" className="text-xs" disabled={busy} onClick={fix}>
+          {t("inventory.card.fix", "Lengkapi kartu stok")}
+        </Button>
+      )}
+    </div>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { effectiveMovementTime, isValidCountTime, itemCountedAt, movementsAfterCount, opnameDifference } from "./opname-timing";
+import { buildStockCard, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 const now = Date.parse("2026-12-13T10:00:00.000Z");
 
@@ -62,5 +62,51 @@ describe("selisih opname", () => {
     expect(isValidCountTime("07:05")).toBe(true);
     expect(isValidCountTime("24:00")).toBe(false);
     expect(isValidCountTime("7:05")).toBe(false);
+  });
+});
+
+describe("rumus stok pada waktu hitung & kartu stok (teori perpetual inventory)", () => {
+  it("Q(t) = Q_sekarang − masuk sesudah t + keluar sesudah t", () => {
+    // Contoh kartu stok Aqua: awal 100, beli 50, jual 10, jual 5, retur 2, adjustment −1 → 136.
+    const t = "2026-12-10T05:00:00.000Z"; // sesudah pembelian, sebelum penjualan
+    const moves = [
+      { productId: "aqua", qty: 100, effectiveAt: "2026-12-01T00:00:00.000Z" },
+      { productId: "aqua", qty: 50, effectiveAt: "2026-12-09T00:00:00.000Z" },
+      { productId: "aqua", qty: -10, effectiveAt: "2026-12-10T06:00:00.000Z" },
+      { productId: "aqua", qty: -5, effectiveAt: "2026-12-11T06:00:00.000Z" },
+      { productId: "aqua", qty: 2, effectiveAt: "2026-12-12T06:00:00.000Z" },
+      { productId: "aqua", qty: -1, effectiveAt: "2026-12-13T06:00:00.000Z" },
+    ];
+    const split = movementsAfterCountSplit(moves, new Map([["aqua", t]]));
+    expect(split.get("aqua")).toEqual({ in: 2, out: 16 });
+    expect(stockAtCountTime(136, split.get("aqua"))).toBe(150); // = 100 + 50, saldo kartu stok pada t
+    expect(stockAtCountTime(136, undefined)).toBe(136);
+  });
+
+  it("kartu stok: saldo berjalan, total masuk/keluar, dan selisih terhadap stok sistem", () => {
+    const m = (id: string, qty: number, at: string) => ({ id, type: qty > 0 ? "purchase_in" : "sale_out", qty, note: null, effectiveAt: at, createdAt: at });
+    const card = buildStockCard([m("b", 50, "2026-12-09T00:00:00Z"), m("a", 100, "2026-12-01T00:00:00Z"), m("c", -10, "2026-12-10T00:00:00Z")], 140);
+    expect(card.rows.map((r) => r.balance)).toEqual([100, 150, 140]);
+    expect([card.totalIn, card.totalOut, card.ledgerBalance, card.gap]).toEqual([150, 10, 140, 0]);
+    // Produk lama tanpa baris "Stok awal": stok sistem 140 tapi kartu hanya mencatat +50 −10.
+    expect(buildStockCard([m("b", 50, "2026-12-09T00:00:00Z"), m("c", -10, "2026-12-10T00:00:00Z")], 140).gap).toBe(100);
+  });
+
+  it("koreksi opname berlaku pada jam hitungnya; catatan opname lama dikenali", () => {
+    expect(effectiveMovementTime("2026-12-10T03:00:00.000Z", "2026-12-09T14:00:00.000Z")).toBe("2026-12-09T14:00:00.000Z");
+    expect(legacyOpnameNoteDate("Stock opname 9/12/2026")).toBe("2026-12-09");
+    expect(legacyOpnameNoteDate("Koreksi stock opname 9/12/2026")).toBe("2026-12-09");
+    expect(legacyOpnameNoteDate("Pembatalan stock opname 19/12/2026")).toBe("2026-12-19");
+    expect(legacyOpnameNoteDate("Retur pembelian")).toBeNull();
+    expect(isoDateKeys("2026-12-09T20:00:00.000Z")).toEqual(["2026-12-09", "2026-12-10"]);
+  });
+});
+
+describe("kunci idempoten Mode Hitung", () => {
+  it("UUID diterima, isian aneh ditolak", () => {
+    expect(isValidIdempotencyKey("3f2b8c1e-9a4d-4c7e-8b21-0d5e6f7a8b9c")).toBe(true);
+    expect(isValidIdempotencyKey("short")).toBe(false);
+    expect(isValidIdempotencyKey("idem'; drop table--")).toBe(false);
+    expect(isValidIdempotencyKey(123)).toBe(false);
   });
 });

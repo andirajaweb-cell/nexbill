@@ -21,6 +21,7 @@ import { isStockTracked } from "@/lib/inventory/stock-tracking-rules";
 import { recipeUnitCost } from "@/lib/inventory/recipe-cost-rules";
 import "@/lib/i18n/dict-accounting";
 import { SupplierTab } from "./SupplierTab";
+import { LedgerCheck, StockCardModal } from "./StockCardModal";
 import { ProcessingOverlay } from "@/components/ui/ProcessingOverlay";
 import { useProsesTunggal } from "@/lib/ui/use-proses-tunggal";
 import { CostMethodCard, FifoLayerList, type CostMethodInfo } from "./CostMethodCard";
@@ -257,12 +258,26 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
   const [countTime, setCountTime] = useState("");
   const [applying, setApplying] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
+  // Hitung buta (blind count): stok sistem & selisih disembunyikan selama menghitung agar penghitung
+  // tidak terpengaruh angka sistem — praktik standar cycle count.
+  const [blindCount, setBlindCount] = useState(false);
+  // Satu kunci per sesi hitung: kirim ulang (jaringan putus, klik ganda) tidak membuat opname ganda.
+  const idemKeyRef = useRef<string | null>(null);
   // Stok sistem pada tanggal/jam hitung (2026-12-14). Dulu kolom Stok & selisih di Mode Hitung selalu
   // memakai stok SEKARANG, padahal saat diterapkan server membandingkan hitungan dengan stok pada
   // waktu hitung — sehingga untuk tanggal lalu angka yang tampil (mis. "-5") berbeda dengan koreksi
   // yang benar-benar dicatat. Sekarang kolom Stok mengikuti tanggal hitung (sumber sama: stockAtTime).
   const stockAtActive = countMode && !(countDate === todayYmd && !countTime);
-  const [stockAt, setStockAt] = useState<{ key: string; at: string; endOfDay: boolean; stock: Record<string, number> } | null>(null);
+  const [stockAt, setStockAt] = useState<{
+    key: string;
+    at: string;
+    endOfDay: boolean;
+    stock: Record<string, number>;
+    /** Rumus per produk: stok pada jam hitung = now − in + out (mutasi sesudah jam hitung). */
+    breakdown: Record<string, { now: number; in: number; out: number }>;
+  } | null>(null);
+  // Kartu stok yang sedang dibuka (StockCardModal).
+  const [cardFor, setCardFor] = useState<string | null>(null);
   const [stockAtError, setStockAtError] = useState("");
   const stockAtKey = `${countDate}|${countTime}`;
   useEffect(() => {
@@ -280,7 +295,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
           return;
         }
         setStockAtError("");
-        setStockAt({ key: stockAtKey, at: data.at, endOfDay: !!data.endOfDay, stock: data.stock });
+        setStockAt({ key: stockAtKey, at: data.at, endOfDay: !!data.endOfDay, stock: data.stock, breakdown: data.breakdown ?? {} });
       } catch {
         /* dibatalkan karena tanggal/jam berubah */
       }
@@ -297,6 +312,9 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
   };
   const countOne = (p: Product) => {
     if (!isStockTracked(p)) return t("inventory.count.untrackedSkip", "{name}: stok tidak dilacak").replace("{name}", p.name);
+    // Produk ber-resep tidak pernah dipotong stoknya (yang dipotong bahan bakunya) — menghitungnya
+    // hanya menghasilkan selisih palsu.
+    if (recipeProductIds.has(p.id)) return t("inventory.count.recipeSkip", "{name}: produk resep — hitung bahan bakunya").replace("{name}", p.name);
     const next = (countsRef.current[p.id] ?? 0) + 1;
     countsRef.current = { ...countsRef.current, [p.id]: next };
     countedAtRef.current[p.id] = clockMs();
@@ -322,17 +340,28 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
     let more = 0;
     let less = 0;
     let same = 0;
+    // Nilai selisih = selisih qty × harga modal (VarianceValue = VarianceQty × UnitCost).
+    let valueMore = 0;
+    let valueLess = 0;
     for (const [id, n] of Object.entries(counts)) {
       const p = products.find((x) => x.id === id);
       if (!p) continue;
       const base = countBase(p);
       if (base === undefined) continue;
       const d = n - base;
-      if (d > 0) more++;
-      else if (d < 0) less++;
-      else same++;
+      const v = d * (p.costPrice ?? 0);
+      if (d > 0) {
+        more++;
+        valueMore += v;
+      } else if (d < 0) {
+        less++;
+        valueLess += v;
+      } else same++;
     }
-    return { total: Object.keys(counts).length, more, less, same };
+    const checked = more + less + same;
+    // Akurasi stok = produk yang cocok ÷ produk yang dihitung.
+    const accuracy = checked ? Math.round((same / checked) * 1000) / 10 : null;
+    return { total: Object.keys(counts).length, more, less, same, valueMore, valueLess, accuracy };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- countBase hanya bergantung pada nilai di bawah
   }, [counts, products, stockAt, stockAtActive, stockAtKey]);
   const applyCount = async () => {
@@ -342,7 +371,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
     const liveCount = countDate === todayYmd && !countTime;
     const when = countTime ? `${countDate} ${countTime}` : countDate;
     const ok = await showConfirm(
-      `${t("inventory.count.confirm", "Terapkan hasil hitung {n} produk? Stok sistem disamakan dengan hitungan fisik, lalu ditambah/dikurangi penjualan & belanja yang tercatat SESUDAH barang dihitung. Selisihnya dicatat sebagai Koreksi Persediaan (tidak masuk Laba Rugi).").replace("{n}", String(Object.keys(counts).length))}\n\n${t("inventory.count.confirmMeta", "Tanggal hitung: {date} · Dicatat oleh: {name}").replace("{date}", when).replace("{name}", user?.name ?? "-")}`,
+      `${t("inventory.count.confirm", "Terapkan hasil hitung {n} produk? Stok sistem disamakan dengan hitungan fisik, lalu ditambah/dikurangi penjualan & belanja yang tercatat SESUDAH barang dihitung. Selisihnya dicatat sebagai Koreksi Persediaan (tidak masuk Laba Rugi).").replace("{n}", String(Object.keys(counts).length))}\n\n${t("inventory.count.confirmSummary", "Cocok {same} · lebih {more} ({vmore}) · kurang {less} ({vless}) · akurasi {acc}").replace("{same}", String(countSummary.same)).replace("{more}", String(countSummary.more)).replace("{vmore}", rupiah(countSummary.valueMore)).replace("{less}", String(countSummary.less)).replace("{vless}", rupiah(countSummary.valueLess)).replace("{acc}", countSummary.accuracy === null ? "-" : `${countSummary.accuracy}%`)}\n${t("inventory.count.confirmMeta", "Tanggal hitung: {date} · Dicatat oleh: {name}").replace("{date}", when).replace("{name}", user?.name ?? "-")}`,
       { confirmLabel: t("inventory.count.apply", "Simpan & Terapkan") }
     );
     if (!ok) return;
@@ -353,12 +382,14 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
         const at = countedAtRef.current[productId];
         return { productId, actualQty, ...(liveCount && at ? { countedAgoMs: Math.max(0, sentAt - at) } : {}) };
       });
-      const res = await fetch("/api/stock-opnames", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, apply: true, countDate, countTime: countTime || undefined }) });
+      if (!idemKeyRef.current) idemKeyRef.current = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const res = await fetch("/api/stock-opnames", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items, apply: true, countDate, countTime: countTime || undefined, idempotencyKey: idemKeyRef.current }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) return showAlert(data.error ?? res.statusText);
       showAlert(t("inventory.opname.completeMsg", "Selesai. {n} item disesuaikan.").replace("{n}", String(data.itemsApplied ?? 0)));
       countsRef.current = {};
       countedAtRef.current = {};
+      idemKeyRef.current = null;
       setCounts({});
       setCountTime("");
       setCountMode(false);
@@ -752,10 +783,25 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                     : `${t("inventory.count.stockAtNote", "Kolom Stok & selisih = stok sistem pada {when}, bukan stok sekarang.").replace("{when}", `${countDate} ${countTime || "23:59"}`)}${stockAt.endOfDay ? ` ${t("inventory.count.stockAtEndOfDay", "Jam belum diisi — dipakai akhir hari; isi jam hitung agar tepat.")}` : ""}`}
               </p>
             )}
+            <p className="text-neutral-400">
+              {t("inventory.count.formula", "Rumus: Stok pada jam hitung = stok sekarang − barang masuk sesudah jam hitung + barang keluar sesudah jam hitung. Selisih = Fisik − Stok pada jam hitung. Saat diterapkan: stok baru = stok sekarang + selisih.")}
+            </p>
+            <LedgerCheck canFix={canDelete} reloadKey={products} />
             <div className="flex flex-wrap items-center gap-3">
               <span>{t("inventory.count.summary", "{n} produk dihitung").replace("{n}", String(countSummary.total))}</span>
-              {countSummary.more > 0 && <span className="text-emerald-400">{t("inventory.opname.overCount", "{n} selisih lebih").replace("{n}", String(countSummary.more))}</span>}
-              {countSummary.less > 0 && <span className="text-red-400">{t("inventory.opname.underCount", "{n} selisih kurang").replace("{n}", String(countSummary.less))}</span>}
+              {!blindCount && countSummary.more > 0 && <span className="text-emerald-400">{t("inventory.opname.overCount", "{n} selisih lebih").replace("{n}", String(countSummary.more))}</span>}
+              {!blindCount && countSummary.more > 0 && <span className="text-emerald-400/80">{rupiah(countSummary.valueMore)}</span>}
+              {!blindCount && countSummary.less > 0 && <span className="text-red-400">{t("inventory.opname.underCount", "{n} selisih kurang").replace("{n}", String(countSummary.less))}</span>}
+              {!blindCount && countSummary.less > 0 && <span className="text-red-400/80">{rupiah(countSummary.valueLess)}</span>}
+              {!blindCount && countSummary.accuracy !== null && (
+                <span className="text-neutral-400" title={t("inventory.count.accuracyHint", "Akurasi stok = produk yang hasil hitungnya sama dengan stok sistem ÷ produk yang dihitung")}>
+                  {t("inventory.count.accuracy", "Akurasi {pct}%").replace("{pct}", String(countSummary.accuracy))}
+                </span>
+              )}
+              <label className="flex items-center gap-1.5 text-neutral-400" title={t("inventory.count.blindHint", "Sembunyikan stok sistem & selisih selama menghitung supaya hitungan tidak terpengaruh angka sistem. Matikan untuk memeriksa sebelum menerapkan.")}>
+                <input type="checkbox" checked={blindCount} onChange={(e) => setBlindCount(e.target.checked)} />
+                {t("inventory.count.blind", "Hitung buta")}
+              </label>
               <div className="flex gap-2 ml-auto">
                 <Button className="text-xs" onClick={applyCount} disabled={applying || countSummary.total === 0}>
                   {applying ? t("inventory.count.applying", "Menerapkan...") : t("inventory.count.apply", "Simpan & Terapkan")}
@@ -767,6 +813,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
             </div>
           </div>
         )}
+        {cardFor && <StockCardModal productId={cardFor} countAt={stockAtActive && stockAt?.key === stockAtKey ? stockAt.at : null} onClose={() => setCardFor(null)} />}
         <table className="w-full text-sm">
           <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("inventory.product.table.name", "Produk")}</th><th>{t("inventory.product.table.category", "Kategori")}</th><th>{t("inventory.product.table.price", "Harga")}</th><th>{t("inventory.product.table.cost", "Modal")}<div className="text-[10px] font-normal text-sky-400">{isFifo ? "FIFO" : t("inventory.costMethod.averageShort", "rata-rata tertimbang")}</div></th><th>{t("inventory.product.table.stock", "Stok")}{stockAtActive && <div className="text-[10px] font-normal text-sky-400">{t("inventory.count.stockAtHeader", "pada tanggal hitung")}</div>}</th>{countMode && <th>{t("inventory.count.physical", "Fisik")}</th>}<th>{t("inventory.product.table.supplier", "Supplier Utama")}</th><th></th></tr></thead>
           <tbody>
@@ -806,12 +853,22 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                     const base = countBase(p);
                     const shown = base ?? p.stockQty;
                     return (
-                      <td className={base === undefined ? "text-neutral-600" : shown < 0 ? "text-red-400 font-medium" : shown <= p.lowStockThreshold ? "text-amber-400 font-medium" : ""}>
-                        {base === undefined ? "…" : `${shown} ${p.unit}`}
-                        {stockAtActive && base !== undefined && base !== p.stockQty && (
-                          <div className="text-[10px] text-neutral-500 font-normal">{t("inventory.count.stockNow", "sekarang {n}").replace("{n}", String(p.stockQty))}</div>
-                        )}
+                      <td className={base === undefined || (countMode && blindCount) ? "text-neutral-600" : shown < 0 ? "text-red-400 font-medium" : shown <= p.lowStockThreshold ? "text-amber-400 font-medium" : ""}>
+                        {countMode && blindCount ? "•••" : base === undefined ? "…" : `${shown} ${p.unit}`}
+                        {stockAtActive && !blindCount && base !== undefined && (() => {
+                          const b = stockAt?.breakdown[p.id];
+                          if (!b) return null;
+                          // Rumus yang dipakai (opname-timing.ts › stockAtCountTime).
+                          return (
+                            <div className="text-[10px] text-neutral-500 font-normal" title={t("inventory.count.formulaHint", "Stok pada jam hitung = stok sekarang − barang masuk sesudah jam hitung + barang keluar sesudah jam hitung")}>
+                              {t("inventory.count.formulaLine", "= {now} sekarang − {in} masuk + {out} keluar").replace("{now}", String(b.now)).replace("{in}", String(b.in)).replace("{out}", String(b.out))}
+                            </div>
+                          );
+                        })()}
                         <div className="text-[10px] text-neutral-600 font-normal">{t("inventory.product.minLabel", "min")} {p.lowStockThreshold}</div>
+                        <button type="button" className="block text-[10px] font-normal text-sky-400 hover:underline" onClick={() => setCardFor(p.id)}>
+                          {t("inventory.card.open", "Kartu stok")}
+                        </button>
                       </td>
                     );
                   })() : (
@@ -823,7 +880,11 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                   )}
                   {countMode && (
                     <td>
-                      {isStockTracked(p) && p.isActive !== false ? (
+                      {recipeProductIds.has(p.id) ? (
+                        <span className="text-[11px] text-neutral-500" title={t("inventory.count.recipeHint", "Penjualan produk ini memotong bahan bakunya, bukan stok produk ini — hitung bahan bakunya.")}>
+                          {t("inventory.count.recipeCell", "resep · hitung bahan")}
+                        </span>
+                      ) : isStockTracked(p) && p.isActive !== false ? (
                         <div className="flex items-center gap-1">
                           <input
                             type="number"
@@ -840,9 +901,22 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
                           />
                           {(() => {
                             const base = countBase(p);
-                            if (counts[p.id] === undefined || base === undefined) return null;
+                            if (blindCount || counts[p.id] === undefined || base === undefined) return null;
                             const d = counts[p.id] - base;
-                            return d === 0 ? null : <span className={`text-[11px] ${d > 0 ? "text-emerald-400" : "text-red-400"}`}>{d > 0 ? `+${d}` : d}</span>;
+                            if (d === 0) return <span className="text-[11px] text-neutral-500">✓</span>;
+                            // Variance% = selisih ÷ stok sistem (N/A bila stok sistem ≤ 0); selisih besar
+                            // (≥ 3 dan ≥ 50% stok sistem) ditandai "cek ulang" sebelum diterapkan.
+                            const pct = base > 0 ? `${Math.round((d / base) * 1000) / 10}%` : "N/A";
+                            const big = Math.abs(d) >= 3 && (base <= 0 || Math.abs(d) / base >= 0.5);
+                            return (
+                              <span
+                                className={`text-[11px] ${d > 0 ? "text-emerald-400" : "text-red-400"} ${big ? "rounded bg-amber-500/15 px-1 ring-1 ring-amber-500/50" : ""}`}
+                                title={t("inventory.count.varianceTitle", "Selisih {d} ({pct}) × modal {cost} = {value}").replace("{d}", String(d)).replace("{pct}", pct).replace("{cost}", rupiah(p.costPrice ?? 0)).replace("{value}", rupiah(d * (p.costPrice ?? 0)))}
+                              >
+                                {d > 0 ? `+${d}` : d}
+                                {big && ` · ${t("inventory.count.recheck", "cek ulang")}`}
+                              </span>
+                            );
                           })()}
                         </div>
                       ) : (

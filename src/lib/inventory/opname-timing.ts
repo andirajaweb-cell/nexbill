@@ -29,12 +29,40 @@ export function itemCountedAt(opnameDateIso: string, countedAgoMs: unknown, nowM
 }
 
 /**
- * Mutasi yang secara fisik terjadi sesudah produk dihitung. Belanja supplier memakai tanggal
- * belanjanya (barang yang sudah datang sebelum dihitung sudah ikut terhitung di rak), mutasi lain
- * memakai waktu dicatat.
+ * Kapan mutasi secara fisik/bisnis terjadi (tanggal transaksi, bukan tanggal dicatat). Dokumen
+ * sumber yang bertanggal lebih awal memundurkannya:
+ *  - belanja supplier → tanggal belanja (barang yang sudah datang sebelum dihitung ikut di rak);
+ *  - koreksi stock opname → jam hitung opname itu (selisih hitung berlaku SAAT dihitung, bukan saat
+ *    tombol Terapkan ditekan).
+ * Mutasi lain memakai waktu dicatat. Bandingkan sebagai waktu (Date.parse), bukan teks: tanggal
+ * dokumen bisa berformat lain dari createdAt.
  */
-export function effectiveMovementTime(createdAt: string, purchaseInvoiceDate: string | null | undefined): string {
-  return purchaseInvoiceDate && purchaseInvoiceDate < createdAt ? purchaseInvoiceDate : createdAt;
+export function effectiveMovementTime(createdAt: string, documentDate: string | null | undefined): string {
+  if (!documentDate) return createdAt;
+  const d = Date.parse(documentDate);
+  const c = Date.parse(createdAt);
+  return Number.isFinite(d) && Number.isFinite(c) && d < c ? new Date(d).toISOString() : createdAt;
+}
+
+/**
+ * Mutasi koreksi opname LAMA (sebelum 2026-12-15) tidak menyimpan rujukan ke opname-nya, hanya
+ * catatan "Stock opname 9/12/2026" / "Koreksi stock opname …" (toLocaleDateString id-ID, d/m/yyyy).
+ * Mengembalikan tanggal "YYYY-MM-DD" untuk dicocokkan dengan opname yang tanggalnya sama.
+ */
+export function legacyOpnameNoteDate(note: string | null | undefined): string | null {
+  const m = (note ?? "").match(/^(?:Koreksi |Pembatalan )?stock opname (\d{1,2})\/(\d{1,2})\/(\d{4})/i);
+  if (!m) return null;
+  const [, d, mo, y] = m;
+  return `${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`;
+}
+
+/** Tanggal ISO → "YYYY-MM-DD" dalam UTC dan WIB (catatan lama dibuat di server UTC). */
+export function isoDateKeys(iso: string): string[] {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return [];
+  const utc = new Date(t).toISOString().slice(0, 10);
+  const wib = new Date(t + 7 * 3600_000).toISOString().slice(0, 10);
+  return utc === wib ? [utc] : [utc, wib];
 }
 
 /** Σ qty mutasi per produk yang terjadi sesudah waktu hitung produk itu. */
@@ -47,6 +75,70 @@ export function movementsAfterCount(movements: TimedMovement[], countedAtByProdu
     out.set(m.productId, (out.get(m.productId) ?? 0) + m.qty);
   }
   return out;
+}
+
+/** Rincian mutasi sesudah waktu hitung: barang masuk (+) dan keluar (dalam angka positif). */
+export function movementsAfterCountSplit(movements: TimedMovement[], countedAtByProduct: Map<string, string>): Map<string, { in: number; out: number }> {
+  const out = new Map<string, { in: number; out: number }>();
+  for (const m of movements) {
+    const countedAt = countedAtByProduct.get(m.productId);
+    if (!countedAt) continue;
+    if (Date.parse(m.effectiveAt) <= Date.parse(countedAt)) continue;
+    const cur = out.get(m.productId) ?? { in: 0, out: 0 };
+    if (m.qty >= 0) cur.in += m.qty;
+    else cur.out += -m.qty;
+    out.set(m.productId, cur);
+  }
+  return out;
+}
+
+/**
+ * RUMUS STOK PADA WAKTU HITUNG (teori kartu stok / perpetual inventory):
+ *   Q(t) = Q_awal + Σ masuk(≤ t) − Σ keluar(≤ t)
+ * Karena Q_sekarang = Q(t) + Σ masuk(> t) − Σ keluar(> t), maka
+ *   Q(t) = Q_sekarang − Σ masuk(> t) + Σ keluar(> t)
+ * Bentuk kedua dipakai sistem: tetap benar walau kartu stok produk lama tidak punya saldo awal.
+ */
+export function stockAtCountTime(stockNow: number, after: { in: number; out: number } | undefined): number {
+  return stockNow - (after?.in ?? 0) + (after?.out ?? 0);
+}
+
+export interface StockCardMovement {
+  id: string;
+  type: string;
+  qty: number;
+  note: string | null;
+  /** Tanggal transaksi (lihat effectiveMovementTime). */
+  effectiveAt: string;
+  /** Waktu dicatat. */
+  createdAt: string;
+}
+
+export interface StockCardRow extends StockCardMovement {
+  in: number;
+  out: number;
+  balance: number;
+}
+
+/**
+ * Kartu stok: urut tanggal transaksi, saldo berjalan Q_akhir = Q_awal + Σmasuk − Σkeluar.
+ * `gap` = stok sistem − saldo kartu stok. 0 berarti saldo bisa dibangun ulang dari kartu stok;
+ * selain 0 biasanya produk lama yang belum punya baris "Stok awal".
+ */
+export function buildStockCard(movements: StockCardMovement[], stockQty: number): { rows: StockCardRow[]; totalIn: number; totalOut: number; ledgerBalance: number; gap: number } {
+  const sorted = [...movements].sort((a, b) => Date.parse(a.effectiveAt) - Date.parse(b.effectiveAt) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  let balance = 0;
+  let totalIn = 0;
+  let totalOut = 0;
+  const rows = sorted.map((m) => {
+    const inQ = m.qty > 0 ? m.qty : 0;
+    const outQ = m.qty < 0 ? -m.qty : 0;
+    totalIn += inQ;
+    totalOut += outQ;
+    balance += m.qty;
+    return { ...m, in: inQ, out: outQ, balance };
+  });
+  return { rows, totalIn, totalOut, ledgerBalance: balance, gap: stockQty - balance };
 }
 
 /**
@@ -63,3 +155,6 @@ export function opnameDifference(actualQty: number, stockNow: number, afterCount
 export function isValidCountTime(v: unknown): v is string {
   return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 }
+
+/** Kunci idempoten sesi Mode Hitung (UUID dari klien) — huruf/angka/_/-, 8–80 karakter. */
+export const isValidIdempotencyKey = (v: unknown): v is string => typeof v === "string" && /^[\w-]{8,80}$/.test(v);

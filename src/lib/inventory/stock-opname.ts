@@ -1,5 +1,5 @@
 import { db } from "@/db/client";
-import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices } from "@/db/schema";
+import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices, recipes } from "@/db/schema";
 import { and, eq, sql, inArray, isNull, gt } from "drizzle-orm";
 import { autoFillLowStockPurchaseOrders } from "@/lib/inventory/auto-po";
 import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
@@ -10,7 +10,7 @@ import { isPeriodLocked } from "@/lib/accounting/periods";
 import { isStockTracked } from "./stock-tracking-rules";
 import { logAudit } from "@/lib/audit/log";
 import { opnameDateFromCountDate } from "./opname-date";
-import { effectiveMovementTime, itemCountedAt, movementsAfterCount, opnameDifference } from "./opname-timing";
+import { buildStockCard, effectiveMovementTime, isValidIdempotencyKey, isoDateKeys, itemCountedAt, legacyOpnameNoteDate, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 // PARALLEL_CHUNK_SIZE used to live here, bounding how many stock updates ran per Promise.all
 // batch. completeStockOpname now applies them sequentially inside a single transaction instead —
@@ -26,54 +26,210 @@ export interface CreateStockOpnameInput {
   countDate?: string | null;
   /** Jam hitung fisik ("HH:mm", WIB). Kosong = sekarang (hari ini) / 12.00 (tanggal lampau). */
   countTime?: string | null;
+  /** Kunci sesi hitung (Mode Hitung) — disimpan di notes sebagai "idem:<kunci>", lihat findOpnameByIdempotencyKey. */
+  idempotencyKey?: string | null;
+}
+
+const IDEM_PREFIX = "idem:";
+export { isValidIdempotencyKey };
+
+/**
+ * Kirim ulang hasil hitung yang SAMA (klik ganda, jaringan putus sesudah server selesai) tidak boleh
+ * menerapkan opname dua kali. Opname selesai dengan kunci ini dikembalikan apa adanya; draf gagal
+ * dengan kunci ini dihapus supaya percobaan ulang dibuat bersih (tanggal/jam mungkin sudah dibetulkan).
+ */
+export async function findOpnameByIdempotencyKey(outletId: string, key: string): Promise<{ opname: typeof stockOpnames.$inferSelect; itemsApplied: number } | null> {
+  const rows = await db.select().from(stockOpnames).where(and(eq(stockOpnames.outletId, outletId), eq(stockOpnames.notes, IDEM_PREFIX + key)));
+  for (const r of rows.filter((x) => x.status === "draft")) {
+    await db.delete(stockOpnameItems).where(eq(stockOpnameItems.stockOpnameId, r.id));
+    await db.delete(stockOpnames).where(and(eq(stockOpnames.id, r.id), eq(stockOpnames.status, "draft")));
+  }
+  const done = rows.find((x) => x.status === "completed");
+  if (!done) return null;
+  const items = await db.select({ d: stockOpnameItems.differenceQty }).from(stockOpnameItems).where(eq(stockOpnameItems.stockOpnameId, done.id));
+  return { opname: done, itemsApplied: items.filter((i) => i.d !== 0).length };
 }
 
 
 type Reader = Pick<typeof db, "select">;
 
-/**
- * Σ mutasi stok per produk yang secara fisik terjadi SESUDAH waktu hitung produk itu
- * (belanja supplier memakai tanggal belanjanya — lihat opname-timing.ts). Dipakai saat menerapkan
- * opname dan untuk pratinjau kolom Stok di Mode Hitung, supaya keduanya selalu sama.
- */
-export async function movementsAfterCountedAt(exec: Reader, countedAt: Map<string, string>): Promise<Map<string, number>> {
-  const ids = [...countedAt.keys()];
-  const earliest = [...countedAt.values()].sort()[0];
-  if (!ids.length || !earliest) return new Map();
-  const laterMovements: { productId: string; qty: number; createdAt: string; refId: string | null }[] = [];
-  // Dipecah per 500 produk agar daftar IN (...) tetap wajar untuk katalog besar.
-  for (let i = 0; i < ids.length; i += 500) {
-    const chunk = ids.slice(i, i + 500);
-    laterMovements.push(
-      ...(await exec
-        .select({ productId: stockMovements.productId, qty: stockMovements.qty, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId })
-        .from(stockMovements)
-        .where(and(inArray(stockMovements.productId, chunk), gt(stockMovements.createdAt, earliest))))
-    );
-  }
-  const invoiceRefIds = [...new Set(laterMovements.map((m) => m.refId).filter((x): x is string => !!x))];
-  const invoiceDate = new Map<string, string>();
-  for (let i = 0; i < invoiceRefIds.length; i += 500) {
-    const rows = await exec
-      .select({ id: purchaseInvoices.id, invoiceDate: purchaseInvoices.invoiceDate })
-      .from(purchaseInvoices)
-      .where(inArray(purchaseInvoices.id, invoiceRefIds.slice(i, i + 500)));
-    for (const r of rows) invoiceDate.set(r.id, r.invoiceDate);
-  }
-  return movementsAfterCount(
-    laterMovements.map((m) => ({ productId: m.productId, qty: m.qty, effectiveAt: effectiveMovementTime(m.createdAt, m.refId ? invoiceDate.get(m.refId) : null) })),
-    countedAt
-  );
+interface RawMovement {
+  id: string;
+  productId: string;
+  type: string;
+  qty: number;
+  note: string | null;
+  createdAt: string;
+  refId: string | null;
 }
 
 /**
- * Stok sistem tiap produk outlet pada waktu `atIso` = stok sekarang − mutasi sesudahnya. Angka ini
- * sama persis dengan `systemQty` yang dipakai bila opname dengan waktu hitung itu diterapkan.
+ * Tanggal transaksi tiap mutasi (lihat effectiveMovementTime): belanja → tanggal belanja; koreksi
+ * opname → jam hitung opname-nya. Mutasi opname baru (sejak 2026-12-15) sudah dicatat dengan
+ * created_at = jam hitung dan ref = id opname; mutasi opname LAMA tanpa ref dicocokkan lewat catatan
+ * "Stock opname d/m/yyyy" + produk + jumlah selisih yang sama di stock_opname_items.
  */
-export async function stockAtTime(outletId: string, atIso: string): Promise<Record<string, number>> {
+async function effectiveTimes(exec: Reader, movements: RawMovement[]): Promise<Map<string, string>> {
+  const refIds = [...new Set(movements.map((m) => m.refId).filter((x): x is string => !!x))];
+  const docDate = new Map<string, string>();
+  for (let i = 0; i < refIds.length; i += 500) {
+    const chunk = refIds.slice(i, i + 500);
+    for (const r of await exec.select({ id: purchaseInvoices.id, d: purchaseInvoices.invoiceDate }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, chunk))) docDate.set(r.id, r.d);
+    for (const r of await exec.select({ id: stockOpnames.id, d: stockOpnames.opnameDate }).from(stockOpnames).where(inArray(stockOpnames.id, chunk))) docDate.set(r.id, r.d);
+  }
+
+  // Opname lama: cari opname selesai untuk produk yang sama, selisih sama, tanggal sama.
+  const legacy = movements.filter((m) => !m.refId && m.type === "adjustment" && legacyOpnameNoteDate(m.note));
+  const legacyDate = new Map<string, string>();
+  if (legacy.length) {
+    const pids = [...new Set(legacy.map((m) => m.productId))];
+    const cands: { productId: string; diff: number; opnameDate: string }[] = [];
+    for (let i = 0; i < pids.length; i += 500) {
+      cands.push(
+        ...(await exec
+          .select({ productId: stockOpnameItems.productId, diff: stockOpnameItems.differenceQty, opnameDate: stockOpnames.opnameDate })
+          .from(stockOpnameItems)
+          .innerJoin(stockOpnames, eq(stockOpnames.id, stockOpnameItems.stockOpnameId))
+          .where(and(inArray(stockOpnameItems.productId, pids.slice(i, i + 500)), eq(stockOpnames.status, "completed"))))
+      );
+    }
+    for (const m of legacy) {
+      const day = legacyOpnameNoteDate(m.note)!;
+      // "Koreksi"/"Pembatalan" opname tidak sama dengan selisih awalnya — cukup tanggal & produk.
+      const exactDiff = /^stock opname/i.test(m.note ?? "");
+      const hit = cands
+        .filter((c) => c.productId === m.productId && isoDateKeys(c.opnameDate).includes(day) && (!exactDiff || c.diff === m.qty) && Date.parse(c.opnameDate) <= Date.parse(m.createdAt))
+        .sort((x, y) => Date.parse(y.opnameDate) - Date.parse(x.opnameDate))[0];
+      if (hit) legacyDate.set(m.id, hit.opnameDate);
+    }
+  }
+
+  return new Map(movements.map((m) => [m.id, effectiveMovementTime(m.createdAt, (m.refId ? docDate.get(m.refId) : null) ?? legacyDate.get(m.id) ?? null)]));
+}
+
+async function movementsCreatedAfter(exec: Reader, productIds: string[], afterIso: string | null): Promise<RawMovement[]> {
+  const out: RawMovement[] = [];
+  for (let i = 0; i < productIds.length; i += 500) {
+    const chunk = productIds.slice(i, i + 500);
+    out.push(
+      ...(await exec
+        .select({ id: stockMovements.id, productId: stockMovements.productId, type: stockMovements.type, qty: stockMovements.qty, note: stockMovements.note, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId })
+        .from(stockMovements)
+        .where(afterIso ? and(inArray(stockMovements.productId, chunk), gt(stockMovements.createdAt, afterIso)) : inArray(stockMovements.productId, chunk)))
+    );
+  }
+  return out;
+}
+
+/**
+ * Rincian mutasi per produk yang terjadi (tanggal transaksi) SESUDAH waktu hitung produk itu —
+ * barang masuk dan keluar. Dipakai saat menerapkan opname dan untuk pratinjau kolom Stok di Mode
+ * Hitung, supaya keduanya selalu sama.
+ */
+export async function movementsAfterCountedAtSplit(exec: Reader, countedAt: Map<string, string>): Promise<Map<string, { in: number; out: number }>> {
+  const ids = [...countedAt.keys()];
+  const earliest = [...countedAt.values()].sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+  if (!ids.length || !earliest) return new Map();
+  // created_at selalu ≥ tanggal transaksi, jadi mutasi yang dicatat sebelum waktu hitung terawal
+  // pasti terjadi sebelumnya dan tidak perlu diambil.
+  const later = await movementsCreatedAfter(exec, ids, earliest);
+  const eff = await effectiveTimes(exec, later);
+  return movementsAfterCountSplit(later.map((m) => ({ productId: m.productId, qty: m.qty, effectiveAt: eff.get(m.id) ?? m.createdAt })), countedAt);
+}
+
+/** Σ mutasi bersih sesudah waktu hitung (masuk − keluar). */
+export async function movementsAfterCountedAt(exec: Reader, countedAt: Map<string, string>): Promise<Map<string, number>> {
+  const split = await movementsAfterCountedAtSplit(exec, countedAt);
+  return new Map([...split].map(([id, v]) => [id, v.in - v.out]));
+}
+
+/**
+ * Stok sistem tiap produk outlet pada waktu `atIso` (rumus di stockAtCountTime):
+ *   stok pada jam hitung = stok sekarang − masuk sesudahnya + keluar sesudahnya.
+ * Angka ini sama persis dengan `systemQty` yang dipakai bila opname dengan waktu hitung itu diterapkan.
+ */
+export async function stockAtTime(
+  outletId: string,
+  atIso: string
+): Promise<{ stock: Record<string, number>; breakdown: Record<string, { now: number; in: number; out: number }> }> {
   const rows = await db.select({ id: products.id, stockQty: products.stockQty }).from(products).where(eq(products.outletId, outletId));
-  const after = await movementsAfterCountedAt(db, new Map(rows.map((r) => [r.id, atIso])));
-  return Object.fromEntries(rows.map((r) => [r.id, r.stockQty - (after.get(r.id) ?? 0)]));
+  const after = await movementsAfterCountedAtSplit(db, new Map(rows.map((r) => [r.id, atIso])));
+  const stock: Record<string, number> = {};
+  const breakdown: Record<string, { now: number; in: number; out: number }> = {};
+  for (const r of rows) {
+    const a = after.get(r.id);
+    stock[r.id] = stockAtCountTime(r.stockQty, a);
+    if (a && (a.in || a.out)) breakdown[r.id] = { now: r.stockQty, in: a.in, out: a.out };
+  }
+  return { stock, breakdown };
+}
+
+/** Kartu stok satu produk (lihat buildStockCard): semua mutasi + saldo berjalan + selisih terhadap stok sistem. */
+export async function getStockCard(outletId: string, productId: string) {
+  const [p] = await db.select({ id: products.id, name: products.name, unit: products.unit, stockQty: products.stockQty }).from(products).where(and(eq(products.id, productId), eq(products.outletId, outletId))).limit(1);
+  if (!p) throw Object.assign(new Error("Produk tidak ditemukan."), { status: 404 });
+  const moves = await movementsCreatedAfter(db, [p.id], null);
+  const eff = await effectiveTimes(db, moves);
+  const card = buildStockCard(
+    moves.map((m) => ({ id: m.id, type: m.type, qty: m.qty, note: m.note, createdAt: m.createdAt, effectiveAt: eff.get(m.id) ?? m.createdAt })),
+    p.stockQty
+  );
+  return { product: p, ...card };
+}
+
+/**
+ * Cek rumus kartu stok untuk seluruh produk outlet: stok sistem harus = Σ masuk − Σ keluar di kartu
+ * stok. Produk dengan selisih (`gap`) biasanya produk lama yang dibuat sebelum "Stok awal" dicatat.
+ */
+export async function getLedgerGaps(outletId: string): Promise<{ productId: string; name: string; stockQty: number; ledgerBalance: number; gap: number }[]> {
+  const rows = await db.select({ id: products.id, name: products.name, stockQty: products.stockQty }).from(products).where(eq(products.outletId, outletId));
+  if (!rows.length) return [];
+  const sums = new Map<string, number>();
+  const ids = rows.map((r) => r.id);
+  for (let i = 0; i < ids.length; i += 500) {
+    const agg = await db
+      .select({ productId: stockMovements.productId, total: sql<number>`coalesce(sum(${stockMovements.qty}), 0)::float8` })
+      .from(stockMovements)
+      .where(inArray(stockMovements.productId, ids.slice(i, i + 500)))
+      .groupBy(stockMovements.productId);
+    for (const a of agg) sums.set(a.productId, Number(a.total));
+  }
+  return rows
+    .map((r) => ({ productId: r.id, name: r.name, stockQty: r.stockQty, ledgerBalance: sums.get(r.id) ?? 0, gap: r.stockQty - (sums.get(r.id) ?? 0) }))
+    .filter((r) => r.gap !== 0);
+}
+
+export const OPENING_RECONCILE_NOTE = "Saldo awal kartu stok (rekonsiliasi)";
+
+/**
+ * Melengkapi kartu stok produk lama: satu baris "Saldo awal kartu stok" sebesar selisihnya, bertanggal
+ * SEBELUM mutasi pertamanya, sehingga Σ kartu stok = stok sistem. Stok sistem dan nilai persediaan
+ * TIDAK berubah (tanpa jurnal) — ini hanya melengkapi riwayat yang dulu tidak tercatat.
+ */
+export async function reconcileLedgerOpening(outletId: string, staffUserId?: string): Promise<{ products: number }> {
+  return db.transaction(async (tx) => {
+    const gaps = await getLedgerGaps(outletId);
+    if (!gaps.length) return { products: 0 };
+    const ids = gaps.map((g) => g.productId);
+    await tx.select({ id: products.id }).from(products).where(inArray(products.id, ids)).for("update");
+    const firstAt = new Map<string, string>();
+    const created = new Map<string, string>();
+    for (let i = 0; i < ids.length; i += 500) {
+      const chunk = ids.slice(i, i + 500);
+      for (const r of await tx.select({ productId: stockMovements.productId, first: sql<string>`min(${stockMovements.createdAt})` }).from(stockMovements).where(inArray(stockMovements.productId, chunk)).groupBy(stockMovements.productId)) firstAt.set(r.productId, r.first);
+      for (const r of await tx.select({ id: products.id, createdAt: products.createdAt }).from(products).where(inArray(products.id, chunk))) created.set(r.id, r.createdAt);
+    }
+    const now = new Date().toISOString();
+    await tx.insert(stockMovements).values(
+      gaps.map((g) => {
+        const first = firstAt.get(g.productId);
+        const base = first ? Math.min(Date.parse(first) - 1000, Date.parse(created.get(g.productId) ?? first)) : Date.parse(created.get(g.productId) ?? now);
+        return { productId: g.productId, type: "adjustment" as const, qty: g.gap, note: OPENING_RECONCILE_NOTE, staffUserId: staffUserId ?? null, createdAt: new Date(base).toISOString(), updatedAt: now };
+      })
+    );
+    await logAudit({ outletId, staffUserId, action: "stock_ledger_reconcile", entityType: "product", entityId: outletId, after: { products: gaps.length, gaps: gaps.slice(0, 50) } });
+    return { products: gaps.length };
+  });
 }
 
 /** Snapshot current system stock vs. counted actual stock — differences are applied when the opname is completed. */
@@ -97,6 +253,15 @@ export async function createStockOpname(input: CreateStockOpnameInput) {
   if (untracked.length > 0) {
     throw Object.assign(new Error(`Produk tidak dilacak stoknya tidak ikut stock opname: ${untracked.map((p) => p.name).join(", ")}.`), { status: 400 });
   }
+  const inactive = productRows.filter((p) => p.isActive === false);
+  if (inactive.length > 0) {
+    throw Object.assign(new Error(`Produk nonaktif tidak ikut stock opname: ${inactive.map((p) => p.name).join(", ")}.`), { status: 400 });
+  }
+  // Produk ber-resep: penjualannya memotong bahan baku, bukan stok produk ini — selisih hitungnya palsu.
+  const withRecipe = productIds.length ? new Set((await db.select({ productId: recipes.productId }).from(recipes).where(inArray(recipes.productId, productIds))).map((r) => r.productId)) : new Set<string>();
+  if (withRecipe.size > 0) {
+    throw Object.assign(new Error(`Produk ber-resep tidak dihitung langsung — hitung bahan bakunya: ${productRows.filter((p) => withRecipe.has(p.id)).map((p) => p.name).join(", ")}.`), { status: 400 });
+  }
   if (productRows.length !== productIds.length || productRows.some((p) => p.outletId !== input.outletId)) {
     throw Object.assign(new Error("Ada produk yang tidak ditemukan di outlet ini."), { status: 400 });
   }
@@ -105,7 +270,14 @@ export async function createStockOpname(input: CreateStockOpnameInput) {
   // meninggalkan draf kosong di Riwayat Stock Opname.
   const [opname] = await db
     .insert(stockOpnames)
-    .values({ outletId: input.outletId, warehouseId: input.warehouseId, staffUserId: input.staffUserId, status: "draft", opnameDate: opnameDateFromCountDate(input.countDate, new Date(), input.countTime) })
+    .values({
+      outletId: input.outletId,
+      warehouseId: input.warehouseId,
+      staffUserId: input.staffUserId,
+      status: "draft",
+      opnameDate: opnameDateFromCountDate(input.countDate, new Date(), input.countTime),
+      notes: isValidIdempotencyKey(input.idempotencyKey) ? IDEM_PREFIX + input.idempotencyKey : null,
+    })
     .returning();
 
   const rows = input.items.map((item) => {
@@ -203,6 +375,11 @@ export async function completeStockOpname(stockOpnameId: string, opts: { counted
           qty: item.differenceQty,
           note: `Stock opname ${new Date(opname.opnameDate).toLocaleDateString("id-ID")}`,
           staffUserId: opname.staffUserId,
+          // Tanggal transaksi = jam barang dihitung (selisih hitung berlaku saat itu), waktu dicatat
+          // tersimpan di updated_at. Ref = opname agar kartu stok bisa merujuk dokumen sumbernya.
+          refOrderId: opname.id,
+          createdAt: countedAt.get(item.productId) ?? opname.opnameDate,
+          updatedAt: new Date(nowMs).toISOString(),
         }))
       );
     }
@@ -395,7 +572,12 @@ async function applyCorrection(
   const lines = deltas.filter((d) => d.qty !== 0);
   if (lines.length === 0) return;
   await tx.select({ id: products.id }).from(products).where(inArray(products.id, lines.map((l) => l.productId))).for("update");
-  await tx.insert(stockMovements).values(lines.map((l) => ({ productId: l.productId, type: "adjustment" as const, qty: l.qty, note, staffUserId: staffUserId ?? null })));
+  // Koreksi/pembatalan opname berlaku pada tanggal hitung opname itu (bukan saat diedit), dengan ref ke opname.
+  const nowIsoStr = new Date().toISOString();
+  const effectiveAt = Date.parse(opname.opnameDate) < Date.parse(nowIsoStr) ? opname.opnameDate : nowIsoStr;
+  await tx.insert(stockMovements).values(
+    lines.map((l) => ({ productId: l.productId, type: "adjustment" as const, qty: l.qty, note, staffUserId: staffUserId ?? null, refOrderId: opname.id, createdAt: effectiveAt, updatedAt: nowIsoStr }))
+  );
   for (const l of lines) {
     await tx.update(products).set({ stockQty: sql`${products.stockQty} + ${l.qty}` }).where(eq(products.id, l.productId));
   }

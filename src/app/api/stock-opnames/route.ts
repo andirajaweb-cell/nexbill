@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/client";
 import { stockOpnames, stockOpnameItems, staffUsers } from "@/db/schema";
 import { eq, desc, inArray } from "drizzle-orm";
-import { completeStockOpname, createStockOpname } from "@/lib/inventory/stock-opname";
+import { completeStockOpname, createStockOpname, findOpnameByIdempotencyKey, isValidIdempotencyKey } from "@/lib/inventory/stock-opname";
 import { getSession } from "@/lib/auth/session";
 import { describeError, errorStatus } from "@/lib/api/error";
 import { forbidUnless } from "@/lib/auth/require-permission";
@@ -50,7 +50,14 @@ export async function POST(req: NextRequest) {
       const it = (i ?? {}) as { productId?: unknown; countedAgoMs?: unknown };
       if (typeof it.productId === "string") countedAgoMs[it.productId] = it.countedAgoMs;
     }
+    // Idempoten: hasil hitung yang sama dikirim ulang → kembalikan opname yang sudah diterapkan.
+    const idempotencyKey = isValidIdempotencyKey(body?.idempotencyKey) ? body.idempotencyKey : null;
+    if (idempotencyKey && body?.apply === true) {
+      const existing = await findOpnameByIdempotencyKey(session.outletId, idempotencyKey);
+      if (existing) return NextResponse.json({ ...existing, duplicate: true });
+    }
     const opname = await createStockOpname({
+      idempotencyKey,
       items,
       warehouseId: body?.warehouseId,
       outletId: session.outletId,

@@ -16,8 +16,8 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const preview = previewCountAt(sp.get("date"), sp.get("time"));
     if (preview.live) return NextResponse.json({ ...preview, stock: null });
-    const stock = await stockAtTime(session.outletId, preview.at);
-    return NextResponse.json({ ...preview, stock });
+    const { stock, breakdown } = await stockAtTime(session.outletId, preview.at);
+    return NextResponse.json({ ...preview, stock, breakdown });
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: errorStatus(err, 500) });
   }
