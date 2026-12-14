@@ -37,7 +37,7 @@ import {
   HelpCircle,
   Gift,
   Wrench,
-  Share2, Store, X,} from "lucide-react";
+  Share2, Store, X, Download,} from "lucide-react";
 import { useAuth, isSuperRole } from "@/lib/auth/client";
 import { hasPermission, roleLabel, type StaffRole } from "@/lib/auth/permissions";
 import { visibleNav } from "@/lib/nav/menu";
@@ -81,6 +81,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   "/dashboard/ai": Sparkles,
   "/dashboard/settings": Settings,
   "/dashboard/help": HelpCircle,
+  "/dashboard/downloads": Download,
   "/dashboard/home-rental": Truck,
   "/dashboard/admin": Database,
   "/dashboard/semua-outlet": Building2,

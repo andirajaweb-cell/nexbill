@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
 import { setEffectivePermissions, type StaffRole } from "@/lib/auth/permissions";
+import { saveLocalControlCache } from "@/lib/offline/setup-access";
 
 export interface LinkedOutlet {
   id: string;
@@ -115,6 +116,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     rememberUserForOffline(null);
+    saveLocalControlCache(null);
     // Saved dashboard pages (Mode Offline, public/sw.js) belong to this account — drop them.
     navigator.serviceWorker?.controller?.postMessage({ type: "clear-pages" });
     setUser(null);

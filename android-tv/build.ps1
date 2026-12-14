@@ -14,6 +14,7 @@
 #   app\build\outputs\apk\release\app-release.apk     -> rilis (bertanda tangan kunci upload)
 #   app\build\outputs\bundle\release\app-release.aab  -> unggah ke Play Console
 #   -Step publish: ..\public\downloads\nexbill-tv\nexbill-tv.apk + latest.json (diunduh TV lewat nexbill.id/tvapk)
+#                  + nexbill-tv-<versi>.apk dan manifest.json untuk menu Downloads (versi lama tetap disimpan)
 #
 # Semua output dicatat ke build-log.txt, dan jendela TIDAK menutup sendiri kalau ada error.
 param(
@@ -134,9 +135,14 @@ try {
     $size = (Get-Item (Join-Path $dest "nexbill-tv.apk")).Length
     $json = [ordered]@{ versionCode = $ver.Code; versionName = $ver.Name; url = "https://nexbill.id/downloads/nexbill-tv/nexbill-tv.apk"; size = $size; sha256 = $sha }
     [IO.File]::WriteAllText((Join-Path $dest "latest.json"), ($json | ConvertTo-Json))
+    # Salinan berversi untuk menu Downloads di dashboard (semua versi disimpan, tidak ditimpa),
+    # lalu manifest.json diperbarui (versi, tanggal upload, ukuran).
+    Copy-Item $apk (Join-Path $dest ("nexbill-tv-" + $ver.Name + ".apk")) -Force
+    Push-Location (Join-Path $PSScriptRoot "..")
+    try { npx tsx scripts/downloads-manifest.ts } finally { Pop-Location }
     Write-Host ""
-    Write-Host "Diterbitkan ke public\downloads\nexbill-tv\ (nexbill-tv.apk + latest.json)." -ForegroundColor Green
-    Write-Host "Commit kedua file itu lalu push. Setelah Vercel selesai, TV bisa memasang lewat Downloader: nexbill.id/tvapk" -ForegroundColor Green
+    Write-Host "Diterbitkan ke public\downloads\nexbill-tv\ (nexbill-tv.apk, nexbill-tv-<versi>.apk, latest.json, ..\manifest.json)." -ForegroundColor Green
+    Write-Host "Commit semua file itu lalu push. Setelah Vercel selesai, TV bisa memasang lewat Downloader: nexbill.id/tvapk" -ForegroundColor Green
   }
 }
 catch {

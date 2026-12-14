@@ -52,6 +52,7 @@ registerDict({
   "nav.activityCalendar": { id: "Kalender Bisnis", en: "Business Calendar", ms: "Kalendar Perniagaan", th: "ปฏิทินธุรกิจ", fil: "Business Calendar", vi: "Lịch kinh doanh" },
   "nav.ai": { id: "AI Business Intelligence", en: "AI Business Intelligence", ms: "AI Business Intelligence", th: "AI Business Intelligence", fil: "AI Business Intelligence", vi: "AI Business Intelligence" },
   "nav.settings": { id: "Pengaturan", en: "Settings", ms: "Tetapan", th: "การตั้งค่า", fil: "Setting", vi: "Cài đặt" },
+  "nav.downloads": { id: "Downloads", en: "Downloads", ms: "Muat Turun", th: "ดาวน์โหลด", fil: "Mga Download", vi: "Tải xuống" },
   "nav.help": { id: "Bantuan & Panduan", en: "Help & Guide", ms: "Bantuan & Panduan", th: "ช่วยเหลือและคู่มือ", fil: "Tulong at Gabay", vi: "Trợ giúp & Hướng dẫn" },
   "nav.homeRental": { id: "Home Rental", en: "Home Rental", ms: "Sewa Rumah", th: "เช่าถึงบ้าน", fil: "Home Rental", vi: "Cho thuê tại nhà" },
   "nav.adminData": { id: "Admin Data", en: "Admin Data", ms: "Data Admin", th: "ข้อมูลผู้ดูแลระบบ", fil: "Admin Data", vi: "Dữ liệu Admin" },

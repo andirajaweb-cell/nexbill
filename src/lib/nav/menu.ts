@@ -65,6 +65,8 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/settings", key: "nav.settings", group: "admin", anyOf: ["manage_settings"] },
   { href: "/dashboard/chat", key: "nav.chat", group: "admin" },
   { href: "/dashboard/help", key: "nav.help", group: "admin" },
+  // Pusat unduhan (panduan, NEXBILL TV, NexbillAgent — semua versi). Semua staf.
+  { href: "/dashboard/downloads", key: "nav.downloads", group: "admin" },
 ];
 
 /** Menu yang selalu tersedia untuk peran Dapur (yang hanya punya izin layar dapur). */

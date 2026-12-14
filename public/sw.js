@@ -7,11 +7,13 @@
  *    Mode Offline kasir rental (src/lib/offline) tetap bisa dibuka tanpa internet.
  *  - Bundel /_next/static: CACHE-FIRST (nama file berisi hash, tidak pernah berubah isinya).
  *  - API (/api/*) tidak pernah di-cache: data offline disimpan aplikasi sendiri di localStorage.
+ *  - Panduan HTML di /downloads/*.html: sama seperti halaman dashboard (network-first, salinan terakhir
+ *    dipakai saat offline) — ditautkan dari popup Langkah Mode Offline.
  *  - Halaman lain yang tidak tersimpan → /offline.html.
  *  - Notifikasi push (Web Push, lib/push/service.ts).
  * Naikkan VERSION bila offline.html atau strategi cache diubah.
  */
-const VERSION = "nexbill-sw-v5"; // v5 (2026-11-21): logo "Nexbill" bersimbol X — ikon pra-cache diperbarui
+const VERSION = "nexbill-sw-v6"; // v6 (2026-12-14): panduan /downloads/*.html ikut disimpan untuk Langkah Mode Offline
 const PAGES = "nexbill-pages-v1";
 const STATIC = "nexbill-static-v1";
 const OFFLINE_URL = "/offline.html";
@@ -33,6 +35,8 @@ self.addEventListener("activate", (event) => {
 });
 
 const isDashboardPage = (url) => url.origin === self.location.origin && url.pathname.startsWith("/dashboard");
+const isGuidePage = (url) => url.origin === self.location.origin && /^\/downloads\/[\w./-]+\.html$/.test(url.pathname);
+const isSavedPage = (url) => isDashboardPage(url) || isGuidePage(url);
 const isStatic = (url) => url.origin === self.location.origin && url.pathname.startsWith("/_next/static/");
 const pageKey = (url) => url.origin + url.pathname;
 
@@ -59,13 +63,13 @@ async function pageNetworkFirst(request) {
   try {
     const res = await fetch(request);
     // Only real dashboard pages for a logged-in user (not a redirect to /login, not an error).
-    if (isDashboardPage(url) && res.ok && !res.redirected && res.type === "basic") {
+    if (isSavedPage(url) && res.ok && !res.redirected && res.type === "basic") {
       const copy = res.clone();
       caches.open(PAGES).then((c) => c.put(pageKey(url), copy));
     }
     return res;
   } catch {
-    if (isDashboardPage(url)) {
+    if (isSavedPage(url)) {
       const pages = await caches.open(PAGES);
       // Exact page only — serving another page's HTML under this URL would confuse the router.
       // offline.html links to the offline cashier board (/dashboard/rental) instead.
@@ -111,7 +115,7 @@ self.addEventListener("message", (event) => {
         for (const path of data.urls) {
           try {
             const url = new URL(path, self.location.origin);
-            if (!isDashboardPage(url)) continue;
+            if (!isSavedPage(url)) continue;
             const res = await fetch(url.href, { credentials: "include" });
             if (!res.ok || res.redirected) continue;
             const html = await res.clone().text();

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { WifiOff, RefreshCw, AlertTriangle, CheckCircle2, X } from "lucide-react";
+import { WifiOff, RefreshCw, AlertTriangle, CheckCircle2, X, ListChecks } from "lucide-react";
 import { useAuth } from "@/lib/auth/client";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-offline";
@@ -10,9 +10,24 @@ import { useConnectivity, useOfflineData, useSyncing } from "@/lib/offline/hooks
 import { refreshSnapshot, syncQueue, type SyncOutcome } from "@/lib/offline/sync-client";
 import { getLastOutletId, saveSyncReport, setLastOutletId, type SyncReportNote } from "@/lib/offline/store";
 import { useCurrency } from "@/lib/currency/client";
+import { fetchJsonObject } from "@/lib/api/fetch-json";
+import {
+  OFFLINE_WARM_URLS,
+  canRunOfflineSetup,
+  loadLocalControlCache,
+  saveLocalControlCache,
+  toCachedLocalControl,
+  type CachedLocalControl,
+  type LocalControlAgentResponse,
+} from "@/lib/offline/setup-access";
+import { OfflineSetupModal } from "./OfflineSetupModal";
 
 const SNAPSHOT_REFRESH_MS = 60_000;
 const RETRY_FAILED_MS = 5 * 60_000;
+const LOCAL_CONTROL_REFRESH_MS = 10 * 60_000;
+/** Popup Langkah Mode Offline muncul otomatis paling sering sekali per 30 menit (koneksi bisa naik-turun). */
+const SETUP_POPUP_GAP_MS = 30 * 60_000;
+const SETUP_POPUP_KEY = "nexbill_offline_setup_shown";
 
 /** Catatan hasil sinkron (lihat SyncNoteCode di lib/offline/protocol.ts) dalam bahasa dashboard. */
 function noteText(n: SyncReportNote, t: (key: string, fallback: string) => string, formatMoney: (amount: number) => string): string {
@@ -52,6 +67,10 @@ export function OfflineStatusBanner() {
   const pending = queue.filter((q) => !q.error).length;
   const failed = queue.length - pending;
   const [lastOutcome, setLastOutcome] = useState<SyncOutcome | null>(null);
+  // Langkah Mode Offline (lib/offline/setup-access.ts): Owner, Manager, Kasir.
+  const canSetup = canRunOfflineSetup(user?.role);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [localControl, setLocalControl] = useState<CachedLocalControl | null>(null);
 
   useEffect(() => {
     if (user?.outletId) setLastOutletId(user.outletId);
@@ -68,8 +87,48 @@ export function OfflineStatusBanner() {
     } catch {
       // sessionStorage blocked — warm anyway
     }
-    navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: "warm", urls: ["/dashboard/rental"] })).catch(() => undefined);
-  }, [online, user?.outletId]);
+    const urls = canSetup ? OFFLINE_WARM_URLS : ["/dashboard/rental"];
+    navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: "warm", urls })).catch(() => undefined);
+  }, [online, user?.outletId, canSetup]);
+
+  // Alamat + PIN Kontrol Lokal disimpan di perangkat selama online, untuk popup saat offline.
+  useEffect(() => {
+    if (!online || !canSetup || !user?.outletId) return;
+    const oid = user.outletId;
+    const refresh = () =>
+      fetchJsonObject<{ agents: LocalControlAgentResponse[] }>("/api/devices/local-control").then((r) => {
+        if (!r || !Array.isArray(r.agents)) return;
+        const v = toCachedLocalControl(oid, r.agents);
+        saveLocalControlCache(v);
+        setLocalControl(v);
+      });
+    void refresh();
+    const id = window.setInterval(() => void refresh(), LOCAL_CONTROL_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [online, canSetup, user?.outletId]);
+
+  // Internet putus → popup langkah Mode Offline (sekali per 30 menit, bisa dibuka lagi dari banner).
+  useEffect(() => {
+    if (online || !canSetup) return;
+    const id = window.setTimeout(() => {
+      try {
+        const last = Number(window.sessionStorage.getItem(SETUP_POPUP_KEY) ?? 0);
+        if (Date.now() - last < SETUP_POPUP_GAP_MS) return;
+        window.sessionStorage.setItem(SETUP_POPUP_KEY, String(Date.now()));
+      } catch {
+        // sessionStorage diblokir — tetap tampilkan
+      }
+      setLocalControl(loadLocalControlCache(outletId));
+      setSetupOpen(true);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [online, canSetup, outletId]);
+
+  const openSetup = () => {
+    setLocalControl(loadLocalControlCache(outletId));
+    setSetupOpen(true);
+  };
+  const setupModal = setupOpen ? <OfflineSetupModal cache={localControl ?? loadLocalControlCache(outletId)} onClose={() => setSetupOpen(false)} /> : null;
 
   // Keep the offline snapshot fresh while online and nothing is queued.
   useEffect(() => {
@@ -97,16 +156,27 @@ export function OfflineStatusBanner() {
 
   if (!online) {
     return (
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
-        <WifiOff size={16} />
-        <span>{t("offline.banner.offline", "Internet terputus — Mode Offline aktif. Transaksi rental disimpan di perangkat ini dan dikirim otomatis saat online.")}</span>
-        {queue.length > 0 && <span className="text-xs text-amber-300/80">{t("offline.queued", "{n} transaksi menunggu dikirim").replace("{n}", String(queue.length))}</span>}
-        {!onRental && (
-          <Link href="/dashboard/rental" className="ml-auto rounded-md bg-amber-500/20 px-2 py-1 text-xs font-medium hover:bg-amber-500/30">
-            {t("offline.banner.openRental", "Buka Kasir Rental (Offline)")}
-          </Link>
-        )}
-      </div>
+      <>
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200">
+          <WifiOff size={16} />
+          <span>{t("offline.banner.offline", "Internet terputus — Mode Offline aktif. Transaksi rental disimpan di perangkat ini dan dikirim otomatis saat online.")}</span>
+          {queue.length > 0 && <span className="text-xs text-amber-300/80">{t("offline.queued", "{n} transaksi menunggu dikirim").replace("{n}", String(queue.length))}</span>}
+          <div className="ml-auto flex flex-wrap gap-2">
+            {canSetup && (
+              <button onClick={openSetup} className="inline-flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-1 text-xs font-medium hover:bg-amber-500/30">
+                <ListChecks size={13} />
+                {t("offline.setup.open", "Langkah Mode Offline")}
+              </button>
+            )}
+            {!onRental && (
+              <Link href="/dashboard/rental" className="rounded-md bg-amber-500/20 px-2 py-1 text-xs font-medium hover:bg-amber-500/30">
+                {t("offline.banner.openRental", "Buka Kasir Rental (Offline)")}
+              </Link>
+            )}
+          </div>
+        </div>
+        {setupModal}
+      </>
     );
   }
 

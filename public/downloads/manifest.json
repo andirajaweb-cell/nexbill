@@ -1,0 +1,256 @@
+{
+  "files": [
+    {
+      "path": "/downloads/katalog-fitur-nexbill.html",
+      "tool": "guides",
+      "version": null,
+      "variant": null,
+      "size": 243389,
+      "sha256": "d48e3acbdeba39f1a0690ed73e4d1a3b1a013a80653e9893c8e39a7e68c44cb1",
+      "uploadedAt": "2026-12-05T10:42:34.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.5.0.exe",
+      "tool": "nexbill-agent",
+      "version": "1.5.0",
+      "variant": null,
+      "size": 53783862,
+      "sha256": "43f0407f05092cfc2614e72ec4618ca161d9b3e3501eb600b5978ae23792b2d9",
+      "uploadedAt": "2026-11-24T09:14:15.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.7.0.zip",
+      "tool": "nexbill-agent",
+      "version": "1.7.0",
+      "variant": null,
+      "size": 37194119,
+      "sha256": "02704ad27473f979cc8c0d47c6ec2dd0bd54f2da344456a961046c026cf94172",
+      "uploadedAt": "2026-12-08T05:59:41.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.7.1.zip",
+      "tool": "nexbill-agent",
+      "version": "1.7.1",
+      "variant": null,
+      "size": 37194392,
+      "sha256": "89e991340c31f7401a11f1c97ebd22fcd9fe546e8fd60d2a2f5e0ec2835e62a7",
+      "uploadedAt": "2026-12-08T10:01:16.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.7.2.zip",
+      "tool": "nexbill-agent",
+      "version": "1.7.2",
+      "variant": null,
+      "size": 37194451,
+      "sha256": "60070046963d4e8220400bf76e166532e2be45a3769922214afa14f51f2ec110",
+      "uploadedAt": "2026-12-08T10:31:51.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.7.3.zip",
+      "tool": "nexbill-agent",
+      "version": "1.7.3",
+      "variant": null,
+      "size": 37194505,
+      "sha256": "365bf7c906ccd11520f0e3dece2711db2dc1e7cccf0343db1f6ce86a57f909a3",
+      "uploadedAt": "2026-12-12T06:57:00.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.7.4.zip",
+      "tool": "nexbill-agent",
+      "version": "1.7.4",
+      "variant": null,
+      "size": 37195374,
+      "sha256": "1a78ac0130444990e8b027a78197420257aa61706d41f6041e306489b22d9a2b",
+      "uploadedAt": "2026-12-13T11:53:09.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-en.zip",
+      "tool": "nexbill-agent",
+      "version": "1.0",
+      "variant": "en",
+      "size": 19366666,
+      "sha256": "c7f38923e8ecebc8fe611a43b7fc8f509a628245adc932ae629fef4dc12644f1",
+      "uploadedAt": "2026-09-06T01:12:42.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-fil.zip",
+      "tool": "nexbill-agent",
+      "version": "1.0",
+      "variant": "fil",
+      "size": 19366790,
+      "sha256": "c533bc9d3f838936ed15161336a32250c7ad6132c7a5a5dd4a3c8a2353048d3a",
+      "uploadedAt": "2026-09-06T01:12:42.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-id.zip",
+      "tool": "nexbill-agent",
+      "version": "1.0",
+      "variant": "id",
+      "size": 19366681,
+      "sha256": "3659f30dcd31b13425f0d62215f0701f372d2e0906795dfa4c4834d995c92f18",
+      "uploadedAt": "2026-09-06T01:12:42.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-ms.zip",
+      "tool": "nexbill-agent",
+      "version": "1.0",
+      "variant": "ms",
+      "size": 19366875,
+      "sha256": "29c46677eb110193bc7d5342358b90496aed1978dda73662af6a8edea1d0a828",
+      "uploadedAt": "2026-09-06T01:12:42.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-th.zip",
+      "tool": "nexbill-agent",
+      "version": "1.0",
+      "variant": "th",
+      "size": 19367060,
+      "sha256": "a7c3f5d81c128eeb2d1384e46d34fdbc98c5b7a7e2672b5fb5ad37baef2d71ba",
+      "uploadedAt": "2026-09-06T01:12:42.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-vn.zip",
+      "tool": "nexbill-agent",
+      "version": "1.0",
+      "variant": "vn",
+      "size": 19367017,
+      "sha256": "09e67df34810594eea3feac6b3aaaf7a300b05cbbc00306dfac00cf75c07e31e",
+      "uploadedAt": "2026-09-06T01:12:42.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.2.zip",
+      "tool": "nexbill-agent",
+      "version": "1.2",
+      "variant": null,
+      "size": 24202054,
+      "sha256": "cbc147b5437db76c328169c1f45687e8c95b582bd53826bc8b1e4e536b5c665b",
+      "uploadedAt": "2026-09-23T23:22:09.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillRelay-v1.4.zip",
+      "tool": "nexbill-agent",
+      "version": "1.4",
+      "variant": null,
+      "size": 36681288,
+      "sha256": "0f6f961b4e8a8ea047f70954918e146d08fd1b47d2b1a467f0d2543b8675f540",
+      "uploadedAt": "2026-10-07T15:41:33.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/panduan-android.html",
+      "tool": "guides",
+      "version": null,
+      "variant": null,
+      "size": 126674,
+      "sha256": "48bcbf38ea37216d721adef04fbcacda42171ab5802e07c9ea26eb520b84e71c",
+      "uploadedAt": "2026-10-11T13:37:27.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/panduan-nexbillagent.html",
+      "tool": "guides",
+      "version": null,
+      "variant": null,
+      "size": 290164,
+      "sha256": "6856371f1e95f566d4fc88f5519b72816baaf003903e9b721939b3718743dab6",
+      "uploadedAt": "2026-12-08T10:31:51.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.1.0.apk",
+      "tool": "nexbill-tv",
+      "version": "1.1.0",
+      "variant": null,
+      "size": 73684,
+      "sha256": "5133389e807af2941a2e20e89e4c9cec2c1a127953adaec2e1cba4a4efb07240",
+      "uploadedAt": "2026-10-25T02:08:22.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.0.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.0",
+      "variant": null,
+      "size": 104560,
+      "sha256": "a0471032565a50f3bafbb8330da36a2d928be3e1ac5724cce64e7de0712a72c2",
+      "uploadedAt": "2026-10-26T03:29:04.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.1.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.1",
+      "variant": null,
+      "size": 109184,
+      "sha256": "ecb38decf365e4c449319412b4d8fe1d5462414cf773ad8f2561b2825c00c47e",
+      "uploadedAt": "2026-10-26T04:23:27.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.2.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.2",
+      "variant": null,
+      "size": 111480,
+      "sha256": "05fe0d2edeef595aa298609571e04020e461df2a9ad14ac57c2515f16233d449",
+      "uploadedAt": "2026-10-27T02:32:25.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.3.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.3",
+      "variant": null,
+      "size": 135648,
+      "sha256": "bd061811990e2927658f85888ea3f8cf04d94bf04c271fc4fe1dafe03f2c8b4c",
+      "uploadedAt": "2026-10-31T08:41:50.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.6.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.6",
+      "variant": null,
+      "size": 184556,
+      "sha256": "12e4777983008f29d5ae06c476aef64733ec84cba16a8df0b609426be8b7187c",
+      "uploadedAt": "2026-11-24T10:36:23.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.7.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.7",
+      "variant": null,
+      "size": 185992,
+      "sha256": "011b5d51971bf007c18b2afedfc7c7ab56a4ed9391a3da1a21379c07e78e20c7",
+      "uploadedAt": "2026-11-29T08:17:18.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/nexbill-tv-1.2.8.apk",
+      "tool": "nexbill-tv",
+      "version": "1.2.8",
+      "variant": null,
+      "size": 190672,
+      "sha256": "219b96924371bcfcb53f26fd700db3a67d7d5c0e1a2a4d7cd5c58d356d5dc10a",
+      "uploadedAt": "2026-12-12T07:10:14.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-tv/panduan-nexbill-tv.html",
+      "tool": "guides",
+      "version": null,
+      "variant": null,
+      "size": 76994,
+      "sha256": "c04b6d0d084f1d103bab6823aea00501bb186b2728fda30adaaf5ba73d709672",
+      "uploadedAt": "2026-12-07T07:07:07.000Z"
+    },
+    {
+      "path": "/downloads/panduan-kontrol-perangkat.html",
+      "tool": "guides",
+      "version": null,
+      "variant": null,
+      "size": 74305,
+      "sha256": "336d330136e22e31be6c218f1800576e0668742fb3719653d5291f72e40e7b28",
+      "uploadedAt": "2026-11-21T07:54:23.000Z"
+    },
+    {
+      "path": "/downloads/ps3-driver/Nefarius_DsHidMini_Drivers_x64_arm64_v3.5.1.msi",
+      "tool": "ps3-driver",
+      "version": "3.5.1",
+      "variant": null,
+      "size": 18087936,
+      "sha256": "77295683e2ba57adf91afc54701c46f06a7a847f3621b15f2acfa7ea914fcf26",
+      "uploadedAt": "2026-09-24T05:59:16.000Z"
+    }
+  ]
+}

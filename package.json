@@ -31,7 +31,8 @@
     "reset:staff-password": "tsx scripts/reset-staff-password.ts",
     "create:superuser": "tsx scripts/create-superuser.ts",
     "biteship:setup-origin": "tsx scripts/biteship-setup-origin.ts",
-    "biteship:search-area": "tsx scripts/biteship-search-area.ts"
+    "biteship:search-area": "tsx scripts/biteship-search-area.ts",
+    "downloads:manifest": "tsx scripts/downloads-manifest.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
