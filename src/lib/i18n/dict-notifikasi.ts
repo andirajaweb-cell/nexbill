@@ -31,4 +31,5 @@ registerDict({
   "notifikasi.type.shiftVariance": { id: "Selisih Kas", en: "Cash Variance", ms: "Perbezaan Tunai", th: "ส่วนต่างเงินสด", fil: "Kaibahan sa Cash", vi: "Chênh lệch tiền mặt" },
   "notifikasi.type.manualCost": { id: "Harga Modal", en: "Cost Price", ms: "Harga Kos", th: "ต้นทุน", fil: "Puhunan", vi: "Giá vốn" },
   "notifikasi.type.maintenanceDue": { id: "Maintenance", en: "Maintenance", ms: "Penyelenggaraan", th: "การบำรุงรักษา", fil: "Maintenance", vi: "Bảo trì" },
+  "notifikasi.type.downloadUpdate": { id: "Downloads", en: "Downloads", ms: "Muat Turun", th: "ดาวน์โหลด", fil: "Downloads", vi: "Tải xuống" },
 });

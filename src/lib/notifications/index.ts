@@ -12,6 +12,10 @@ import { RENEWAL_REMINDER_DAYS } from "@/lib/subscription/config";
 // keys are reused here instead of duplicating another 6-language translation for the same labels.
 import "@/lib/i18n/dict-notifications";
 import "@/lib/i18n/dict-staff";
+import "@/lib/i18n/dict-downloads";
+import { downloadManifestFiles, loadDownloadSettings } from "@/lib/downloads/server";
+import { downloadNotices } from "@/lib/downloads/settings";
+import { downloadGuideName, downloadToolName } from "@/lib/downloads/labels";
 
 export type NotificationSeverity = "info" | "warning" | "critical";
 
@@ -24,7 +28,8 @@ export type NotificationType =
   | "subscription_trial"
   | "announcement"
   | "maintenance_due"
-  | "manual_cost";
+  | "manual_cost"
+  | "download_update";
 
 export type NotificationItem = {
   key: string;
@@ -342,6 +347,27 @@ async function announcementItems(outletId: string): Promise<NotificationItem[]> 
   }));
 }
 
+// ---- Rilis baru di menu Downloads (NEXBILL TV, NexbillAgent, panduan) — otomatis dari manifest.json ----
+// Setiap deploy yang membawa versi/panduan baru langsung muncul di sini; diatur di Platform Admin ›
+// Downloads (lib/downloads/settings.ts): bisa dimatikan, per alat, per berkas, dan berapa hari tampil.
+async function downloadItems(lang: LangCode): Promise<NotificationItem[]> {
+  const notices = downloadNotices(downloadManifestFiles(), await loadDownloadSettings());
+  const tr = (key: string, fallback: string) => translate(lang, key, fallback);
+  return notices.map((n) => ({
+    key: n.key,
+    type: "download_update" as const,
+    severity: "info" as const,
+    title:
+      n.tool === "guides"
+        ? translate(lang, "notifications.download.guideTitle", "{name} diperbarui").replace("{name}", downloadGuideName(n.path, tr))
+        : translate(lang, "notifications.download.versionTitle", "{name} versi {version} tersedia").replace("{name}", downloadToolName(n.tool, tr)).replace("{version}", n.version ?? ""),
+    message: n.note ?? translate(lang, "notifications.download.message", "Unduh atau buka di menu Downloads. Versi sebelumnya tetap tersedia di sana."),
+    link: "/dashboard/downloads",
+    createdAt: n.uploadedAt,
+    read: false,
+  }));
+}
+
 // ---- Predictive maintenance (only those who control devices/units) ----
 async function maintenanceItems(outletId: string, lang: LangCode, enabled: boolean): Promise<NotificationItem[]> {
   if (!enabled) return [];
@@ -407,6 +433,8 @@ export async function getNotifications(
   const toggles = await getNotificationToggles(outletId);
 
   const sourcePromises: Promise<NotificationItem[]>[] = [lowStockItems(outletId, lang, toggles.notifyLowStock), announcementItems(outletId)];
+  // Semua staf yang melihat menu Downloads (dapur tidak).
+  if (role !== "kitchen") sourcePromises.push(downloadItems(lang).catch(() => []));
   if (hasPermission(role, "approve_requests")) {
     sourcePromises.push(approvalItems(outletId, lang));
     sourcePromises.push(shiftVarianceItems(outletId, lang, toggles.notifyShiftVariance));

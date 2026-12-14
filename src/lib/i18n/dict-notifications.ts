@@ -67,4 +67,7 @@ registerDict({
     fil: " — {overdue} oras na lampas",
     vi: " — quá hạn {overdue} giờ",
   },
+  "notifications.download.versionTitle": { id: "{name} versi {version} tersedia", en: "{name} version {version} is available", ms: "{name} versi {version} tersedia", th: "{name} เวอร์ชัน {version} พร้อมให้ดาวน์โหลด", fil: "Available na ang {name} bersyon {version}", vi: "Đã có {name} phiên bản {version}" },
+  "notifications.download.guideTitle": { id: "{name} diperbarui", en: "{name} has been updated", ms: "{name} dikemas kini", th: "{name} อัปเดตแล้ว", fil: "Na-update ang {name}", vi: "{name} đã được cập nhật" },
+  "notifications.download.message": { id: "Unduh atau buka di menu Downloads. Versi sebelumnya tetap tersedia di sana.", en: "Download or open it in the Downloads menu. Previous versions remain available there.", ms: "Muat turun atau buka di menu Muat Turun. Versi sebelumnya masih tersedia di sana.", th: "ดาวน์โหลดหรือเปิดได้ที่เมนูดาวน์โหลด เวอร์ชันก่อนหน้ายังมีให้ที่นั่น", fil: "I-download o buksan sa menu na Downloads. Nandoon pa rin ang mga naunang bersyon.", vi: "Tải về hoặc mở ở menu Tải xuống. Các phiên bản trước vẫn có ở đó." },
 });

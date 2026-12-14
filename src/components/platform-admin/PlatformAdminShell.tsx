@@ -33,6 +33,7 @@ import {
   X,
   SearchCheck,
   Smartphone,
+  Download,
 } from "lucide-react";
 import { PlatformAdminTopBar } from "./PlatformAdminTopBar";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
@@ -93,6 +94,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/platform-admin/relay-agents", label: "Relay Agent (TV)", icon: Tv },
       { href: "/platform-admin/hardware", label: "Hardware (Smart Plug)", icon: Plug },
       { href: "/platform-admin/android-testers", label: "Penguji Android (Play)", icon: Smartphone },
+      { href: "/platform-admin/downloads", label: "Downloads (Rilis)", icon: Download },
     ],
   },
 ];
