@@ -31,6 +31,8 @@ export * from "./mapping";
 import { checkAccountMappings } from "./mapping";
 import { auditCashBankAccounts } from "./cash-accounts";
 import { auditPayablesLedger } from "./payables";
+import { findMispostedStockReversals, fixMispostedStockReversals } from "./stock-reversal";
+export * from "./stock-reversal";
 export * from "./payables";
 export * from "./cash-accounts";
 
@@ -52,6 +54,7 @@ export type AuditCode =
   | "cash_bank_accounts"
   | "outlet_isolation"
   | "inventory_valuation"
+  | "stock_reversal_misposts"
   | "contra_balances"
   | "aged_receivables"
   | "cost_missing"
@@ -87,7 +90,7 @@ const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const cap = <T,>(xs: T[]) => xs.slice(0, 100);
 
 export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]> {
-  const [dups, unbalanced, revived, links, gaps, cash, overpaid, contra, inventory, aged, noCost, reviews, periods, tax, mapping, isolation, cashBank, payablesLedger] = await Promise.all([
+  const [dups, unbalanced, revived, links, gaps, cash, overpaid, contra, inventory, aged, noCost, reviews, periods, tax, mapping, isolation, cashBank, payablesLedger, misposts] = await Promise.all([
     findDuplicateJournals(outletId),
     findUnbalancedJournals(outletId),
     findRevivedChains(outletId),
@@ -106,6 +109,7 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
     findIsolationBreaches(outletId),
     auditCashBankAccounts(outletId),
     auditPayablesLedger(outletId),
+    findMispostedStockReversals(outletId),
   ]);
 
   const checks: AuditCheck[] = [];
@@ -244,6 +248,27 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
     count: cashBank.issues.length,
     items: cashBank.issues.map((i) => ({ label: `${i.severity === "error" ? "❌" : "⚠️"} ${i.label}`, detail: i.detail, amount: i.amount })),
     action: cashBank.issues.length ? { label: "Buka Pembayaran (Kas/Bank)", href: "/dashboard/payments" } : undefined,
+  });
+
+  const mispostTotal = misposts.reduce((s, m) => s + m.amount, 0);
+  checks.push({
+    code: "stock_reversal_misposts",
+    group: "integritas",
+    title: "Pembatalan kartu stok salah jurnal",
+    why: "\"Batalkan baris\" di Kartu Stok untuk penyesuaian stok lama sempat membatalkan jurnal pembaliknya, bukan jurnal penyesuaiannya. Akibatnya penyesuaian lama hidup lagi di Laba Rugi (akun 5340/5310, HPP bisa minus) sehingga laba terlalu besar, dan Ekuitas Saldo Awal (3400) jatuh minus saat Persediaan disamakan dengan stok.",
+    status: misposts.length ? "error" : "ok",
+    summary: misposts.length
+      ? `${misposts.length} jurnal — laba tercatat ${rp(mispostTotal)} terlalu besar; pindahkan ke Koreksi Persediaan (3400)`
+      : "Tidak ada pembatalan kartu stok yang salah jurnal.",
+    count: misposts.length,
+    amount: mispostTotal,
+    items: cap(misposts).map((m) => ({ label: m.description.replace(/^(\[VOID\]\s*)+/, ""), detail: m.entryDate.slice(0, 10), amount: m.amount })),
+    fix: misposts.length
+      ? {
+          label: "Pindahkan ke Koreksi Persediaan",
+          confirm: `Pindahkan ${rp(mispostTotal)} dari Laba Rugi ke Koreksi Persediaan (3400) dengan ${misposts.length} jurnal koreksi bertanggal sama dengan jurnal asalnya? Laba turun ${rp(mispostTotal)}, ekuitas 3400 naik sebesar itu; Persediaan dan kas tidak berubah.`,
+        }
+      : undefined,
   });
 
   // ---------------- KEHATI-HATIAN
@@ -451,6 +476,10 @@ export async function applyAuditFix(outletId: string, code: AuditCode, staffUser
     for (const id of orderIds) await resyncOrderJournal(id, staffUserId);
     changed = voided + orderIds.size;
     message = `${voided} jurnal yatim dibatalkan, ${orderIds.size} order disinkronkan ulang.`;
+  } else if (code === "stock_reversal_misposts") {
+    const r = await fixMispostedStockReversals(outletId, staffUserId);
+    changed = r.changed;
+    message = `${r.changed} jurnal koreksi dibuat — ${rp(r.amount)} dipindah dari Laba Rugi ke Koreksi Persediaan.`;
   } else if (code === "inventory_valuation") {
     const inv = await checkInventoryValuation(outletId);
     const diff = inv.difference;

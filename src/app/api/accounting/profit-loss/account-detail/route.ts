@@ -22,6 +22,10 @@ export async function GET(req: NextRequest) {
 
     const includeCancelled = req.nextUrl.searchParams.get("includeCancelled") === "1";
     const lines = await getAccountLedgerDetail(session.outletId, accountId, from, to, includeCancelled);
+    // Neraca: saldo 3400 minus disajikan di dalam Modal Pemilik — rinciannya ikut dimuat (lib/accounting/balance-sheet-presentation.ts).
+    const also = (req.nextUrl.searchParams.get("alsoAccountIds") ?? "").split(",").filter((id) => /^[\w-]{1,64}$/.test(id) && id !== accountId).slice(0, 5);
+    for (const id of also) lines.push(...(await getAccountLedgerDetail(session.outletId, id, from, to, includeCancelled)));
+    if (also.length) lines.sort((a, b) => Date.parse(b.entryDate) - Date.parse(a.entryDate));
     return NextResponse.json({ lines });
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });

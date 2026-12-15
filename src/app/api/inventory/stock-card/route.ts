@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth/session";
 import { describeError, errorStatus } from "@/lib/api/error";
 import { forbidUnless } from "@/lib/auth/require-permission";
 import { getLedgerGaps, getStockCard, reconcileLedgerOpening } from "@/lib/inventory/stock-opname";
-import { checkInventoryValuation } from "@/lib/accounting/audit/prudence";
+import { getInventoryValuationDetail } from "@/lib/inventory/valuation-detail";
 import { reverseStockMovement } from "@/lib/inventory/movement-reversal";
 import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     if (productId) return NextResponse.json(await getStockCard(session.outletId, productId));
     // Rekonsiliasi subledger persediaan vs buku besar (Σ stok × modal vs saldo akun Persediaan 116x) —
     // hanya untuk yang boleh melihat akuntansi.
-    const valuation = hasPermission(session.role as StaffRole, "view_accounting") ? await checkInventoryValuation(session.outletId).catch(() => null) : null;
+    const valuation = hasPermission(session.role as StaffRole, "view_accounting") ? await getInventoryValuationDetail(session.outletId).catch(() => null) : null;
     return NextResponse.json({ gaps: await getLedgerGaps(session.outletId), valuation });
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: errorStatus(err, 500) });

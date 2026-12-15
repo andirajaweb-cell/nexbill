@@ -1,4 +1,4 @@
-import { and, eq, like, sql } from "drizzle-orm";
+import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { journalEntries, products, purchaseInvoices, stockMovements, stockOpnameItems, stockOpnames } from "@/db/schema";
 import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
@@ -91,7 +91,18 @@ export async function reverseStockMovement(input: { outletId: string; movementId
       const [j] = await tx
         .select({ id: journalEntries.id })
         .from(journalEntries)
-        .where(and(eq(journalEntries.outletId, input.outletId), eq(journalEntries.sourceType, "inventory_adjustment"), eq(journalEntries.sourceId, m.id), eq(journalEntries.status, "posted")))
+        // Bukan jurnal PEMBALIK (sourceId-nya sama): penyesuaian lama yang sudah dipindah ke Koreksi
+        // Persediaan punya pembalik + jurnal ulang — yang dibatalkan harus jurnal ulangnya (bug 2026-12-15,
+        // lihat audit/stock-reversal.ts).
+        .where(
+          and(
+            eq(journalEntries.outletId, input.outletId),
+            eq(journalEntries.sourceType, "inventory_adjustment"),
+            eq(journalEntries.sourceId, m.id),
+            eq(journalEntries.status, "posted"),
+            isNull(journalEntries.reversalOfEntryId)
+          )
+        )
         .limit(1);
       if (j) {
         await voidJournal(j.id, `${REVERSAL_NOTE_PREFIX}: ${reason}`, tx);

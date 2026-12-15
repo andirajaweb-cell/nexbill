@@ -1605,9 +1605,12 @@ function AccountLedgerModal({
   totalLabel,
   onClose,
   onChanged,
+  extraAccountIds,
 }: {
   outletId: string;
   accountId: string;
+  /** Akun lain yang saldonya disajikan di baris ini (Neraca: 3400 minus di Modal Pemilik). */
+  extraAccountIds?: string[];
   code: string;
   name: string;
   balance: number;
@@ -1643,9 +1646,10 @@ function AccountLedgerModal({
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
-    const qs = new URLSearchParams({ outletId, accountId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(showCancelled ? { includeCancelled: "1" } : {}) });
+    const also = (extraAccountIds ?? []).join(",");
+    const qs = new URLSearchParams({ outletId, accountId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(showCancelled ? { includeCancelled: "1" } : {}), ...(also ? { alsoAccountIds: also } : {}) });
     fetchJsonObject<{ lines: AccountLedgerLine[] }>(`/api/accounting/profit-loss/account-detail?${qs}`).then((r) => setLines(r?.lines ?? []));
-  }, [outletId, accountId, from, to, showCancelled, reloadKey]);
+  }, [outletId, accountId, from, to, showCancelled, reloadKey, extraAccountIds]);
 
   const total = lines?.reduce((s, l) => s + l.amount, 0) ?? 0;
   // Jurnal yang kemungkinan tercatat ganda (opname terposting dua kali / penyesuaian terkirim dua kali).
@@ -2294,7 +2298,7 @@ function BalanceSheetTab({ outletId }: { outletId: string }) {
   // Drill-down target for the audit-trail modal below (shared with ProfitLossTab's
   // AccountLedgerModal) — a Neraca account's balance is cumulative-to-date (from=undefined,
   // to=asOf), not period-scoped like P&L, since a balance sheet is a snapshot, not a flow.
-  const [drillDown, setDrillDown] = useState<{ accountId: string; code: string; name: string; balance: number } | null>(null);
+  const [drillDown, setDrillDown] = useState<{ accountId: string; code: string; name: string; balance: number; extraAccountIds?: string[] } | null>(null);
   // Naik setelah jurnal dihapus dari rincian — Neraca dimuat ulang dan saldo di modal ikut diperbarui.
   const [bsReload, setBsReload] = useState(0);
   useEffect(() => {
@@ -2318,7 +2322,8 @@ function BalanceSheetTab({ outletId }: { outletId: string }) {
   const profitLabels = balanceSheetProfitLabels(bs, lang, t);
   const closedLabel = bs.closedThroughPeriod ? formatPeriodLabel(bs.closedThroughPeriod, lang) : "";
 
-  const openDrillDown = (r: any) => setDrillDown({ accountId: r.accountId, code: r.code, name: coaAccountName(t, r), balance: r.balance });
+  // mergedAccountIds: saldo 3400 minus yang disajikan di dalam Modal Pemilik (balance-sheet-presentation.ts).
+  const openDrillDown = (r: any) => setDrillDown({ accountId: r.accountId, code: r.code, name: coaAccountName(t, r), balance: r.balance, extraAccountIds: r.mergedAccountIds });
   const rowClass = "w-full flex justify-between text-sm py-1 text-left rounded hover:bg-neutral-800/60 transition-colors";
 
   return (
@@ -2388,6 +2393,7 @@ function BalanceSheetTab({ outletId }: { outletId: string }) {
         <AccountLedgerModal
           outletId={outletId}
           accountId={drillDown.accountId}
+          extraAccountIds={drillDown.extraAccountIds}
           code={drillDown.code}
           name={drillDown.name}
           balance={drillDown.balance}

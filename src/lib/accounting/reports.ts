@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { foldNegativeOpeningEquity } from "./balance-sheet-presentation";
 import { accounts, journalLines, journalEntries, products, accountingPeriods } from "@/db/schema";
 import { resolveClosedThrough, splitRetainedEarnings } from "./closing-split";
 import { eq, and, gte, lte, sql, inArray, desc } from "drizzle-orm";
@@ -341,12 +342,28 @@ export async function computeBalanceSheet(outletId: string, asOf?: string, opts:
   // Sorted by code (see the same note in computeProfitLoss) so line order always matches the COA.
   const assets = trialBalance.filter((r) => r.type === "asset").sort((a, b) => a.code.localeCompare(b.code));
   const liabilities = trialBalance.filter((r) => r.type === "liability").sort((a, b) => a.code.localeCompare(b.code));
-  const equity = trialBalance.filter((r) => r.type === "equity").sort((a, b) => a.code.localeCompare(b.code));
+  // 3400 minus digabung ke Modal Pemilik (keputusan pemilik 2026-12-15) — lihat balance-sheet-presentation.ts.
+  const { rows: equity, folded: foldedOpeningEquity } = foldNegativeOpeningEquity(trialBalance.filter((r) => r.type === "equity").sort((a, b) => a.code.localeCompare(b.code)));
 
   // Same Header→child grouping as the COA tree / Trial Balance / P&L (see computeProfitLoss).
   const assetsTree = flattenTrialBalanceTree(assets, false);
   const liabilitiesTree = flattenTrialBalanceTree(liabilities, false);
-  const equityTree = flattenTrialBalanceTree(equity, false);
+  const equityTreeRaw = flattenTrialBalanceTree(equity, false);
+  // Header di atas Modal Pemilik (mis. 3100) ikut membawa saldo 3400 yang digabung → rinciannya juga
+  // harus memuat baris 3400 supaya total rincian = angka di Neraca. Header yang memang induk 3400
+  // (mis. 3000) sudah memuatnya lewat rekursi turunan.
+  const parentOf = new Map(trialBalance.map((r) => [r.accountId, r.parentId]));
+  const ancestors = (id: string | null | undefined) => {
+    const set = new Set<string>();
+    for (let cur = id ? parentOf.get(id) : null; cur; cur = parentOf.get(cur)) set.add(cur);
+    return set;
+  };
+  const capitalRow = equity.find((r) => r.mergedAccountIds?.length);
+  const capitalAncestors = capitalRow ? ancestors(capitalRow.accountId) : new Set<string>();
+  const openingAncestors = foldedOpeningEquity ? ancestors(foldedOpeningEquity.accountId) : new Set<string>();
+  const equityTree = equityTreeRaw.map((r) =>
+    foldedOpeningEquity && capitalAncestors.has(r.accountId) && !openingAncestors.has(r.accountId) ? { ...r, mergedAccountIds: [foldedOpeningEquity.accountId] } : r
+  );
 
   // Laba kumulatif yang belum dipindah ke akun ekuitas (dihitung langsung). Dipecah menurut Tutup
   // Periode: laba s/d akhir periode tertutup terakhir = "Laba Ditahan (periode tertutup)", sisanya
@@ -400,6 +417,8 @@ export async function computeBalanceSheet(outletId: string, asOf?: string, opts:
     /** Laba (rugi) periode terpilih (from → asOf), informasi saja — tidak masuk total. */
     periodNetProfit,
     totalEquityWithRetainedEarnings,
+    /** Saldo 3400 minus yang disajikan di dalam Modal Pemilik (null = tidak digabung). */
+    foldedOpeningEquity,
     balances: Math.abs(totalAssets - (totalLiabilities + totalEquityWithRetainedEarnings)) < 1,
   };
 }

@@ -60,3 +60,55 @@ export function costRevaluationDelta(stockQty: number, oldCost: number | null, n
   if (!(stockQty > 0)) return 0;
   return round(stockQty * ((newCost ?? 0) - (oldCost ?? 0)));
 }
+
+/* ------------------------------------------- rincian per produk (kartu stok ↔ Neraca) ------------------------------------------- */
+
+/**
+ * Penanda kenapa nilai satu produk bisa membuat Neraca ≠ kartu stok:
+ *  - negative  : stok minus — penjualan sudah mengkredit Persediaan untuk barang yang tidak pernah tercatat masuk;
+ *  - no_cost   : ada stok tapi harga modal 0 — barangnya ada, nilainya Rp0;
+ *  - card_gap  : stok sistem ≠ saldo kartu stok (Σ masuk − Σ keluar);
+ *  - layer_gap : (FIFO) qty lapisan biaya ≠ stok sistem — nilai diambil dari lapisan.
+ */
+export type ValuationFlag = "negative" | "no_cost" | "card_gap" | "layer_gap";
+
+export interface ValuationRow {
+  productId: string;
+  name: string;
+  stockQty: number;
+  cardQty: number;
+  costPrice: number;
+  layerQty: number | null;
+  value: number;
+  flags: ValuationFlag[];
+}
+
+/**
+ * Baris rincian nilai Persediaan per produk — penjumlahan `value` = stockValue di valueStock (produk
+ * sewa & tidak dilacak dikecualikan, stok minus bernilai 0). Produk yang semua angkanya 0 dilewati.
+ * Urutan: yang punya penanda dulu, lalu nilai terbesar.
+ */
+export function valuationRows(
+  rows: ValuationProduct[],
+  cardQtyByProduct: Map<string, number>,
+  fifoByProduct?: Map<string, { qty: number; value: number }>
+): ValuationRow[] {
+  const out: ValuationRow[] = [];
+  for (const p of rows) {
+    if (p.category === "device_rental") continue;
+    if ((p.lowStockThreshold ?? 0) < 0) continue;
+    const cardQty = cardQtyByProduct.get(p.id) ?? 0;
+    const fifo = fifoByProduct?.get(p.id);
+    const cost = p.costPrice ?? 0;
+    if (p.stockQty === 0 && cardQty === 0 && !fifo?.qty) continue;
+    // Sama dengan valueStock: produk tanpa lapisan (FIFO) tetap dinilai stok × harga modal.
+    const value = p.stockQty > 0 ? round(fifo ? fifo.value : p.stockQty * cost) : 0;
+    const flags: ValuationFlag[] = [];
+    if (p.stockQty < 0) flags.push("negative");
+    if (p.stockQty > 0 && value === 0) flags.push("no_cost");
+    if (Math.abs(cardQty - p.stockQty) > 1e-9) flags.push("card_gap");
+    if (fifoByProduct && Math.abs((fifo?.qty ?? 0) - Math.max(p.stockQty, 0)) > 1e-9) flags.push("layer_gap");
+    out.push({ productId: p.id, name: p.name, stockQty: p.stockQty, cardQty, costPrice: cost, layerQty: fifoByProduct ? fifo?.qty ?? 0 : null, value, flags });
+  }
+  return out.sort((a, b) => (b.flags.length > 0 ? 1 : 0) - (a.flags.length > 0 ? 1 : 0) || b.value - a.value || a.name.localeCompare(b.name));
+}

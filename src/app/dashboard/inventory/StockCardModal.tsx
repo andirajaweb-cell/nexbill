@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import "@/lib/i18n/dict-inventory-opname";
+import "@/lib/i18n/dict-inventory-valuation";
 import { useCurrency } from "@/lib/currency/client";
 import { stockCardForPeriod, stockCardPeriodRange, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
 import { outletDateYmd } from "@/lib/time/outlet-time";
@@ -240,7 +241,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
 export function LedgerCheck({ canFix, reloadKey }: { canFix: boolean; reloadKey: unknown }) {
   const { t } = useDashboardLang();
   const [gaps, setGaps] = useState<{ productId: string; name: string; gap: number }[] | null>(null);
-  const [valuation, setValuation] = useState<{ bookValue: number; stockValue: number; difference: number } | null>(null);
+  const [valuation, setValuation] = useState<ValuationDetail | null>(null);
   const { formatMoney } = useCurrency();
   const [busy, setBusy] = useState(false);
   const [tick, setTick] = useState(0);
@@ -262,12 +263,15 @@ export function LedgerCheck({ canFix, reloadKey }: { canFix: boolean; reloadKey:
 
   if (!gaps) return null;
   const valuationLine = valuation && (
-    <p className={Math.abs(valuation.difference) >= 1 ? "text-amber-200" : "text-emerald-300/90"}>
-      {t("inventory.card.valuation", "Rekonsiliasi nilai: Σ stok × modal {stock} vs akun Persediaan di buku besar {book} → selisih {diff}.")
-        .replace("{stock}", formatMoney(valuation.stockValue))
-        .replace("{book}", formatMoney(valuation.bookValue))
-        .replace("{diff}", formatMoney(valuation.difference))}
-    </p>
+    <>
+      <p className={Math.abs(valuation.difference) >= 1 ? "text-amber-200" : "text-emerald-300/90"}>
+        {t("inventory.card.valuation", "Rekonsiliasi nilai: Σ stok × modal {stock} vs akun Persediaan di buku besar {book} → selisih {diff}.")
+          .replace("{stock}", formatMoney(valuation.stockValue))
+          .replace("{book}", formatMoney(valuation.bookValue))
+          .replace("{diff}", formatMoney(valuation.difference))}
+      </p>
+      {Math.abs(valuation.difference) >= 1 && <ValuationDetailPanel valuation={valuation} canFix={canFix} onFixed={() => setTick((x) => x + 1)} />}
+    </>
   );
   if (gaps.length === 0)
     return (
@@ -309,5 +313,144 @@ export function LedgerCheck({ canFix, reloadKey }: { canFix: boolean; reloadKey:
       )}
     </div>
     </>
+  );
+}
+
+interface ValuationRowView {
+  productId: string;
+  name: string;
+  stockQty: number;
+  cardQty: number;
+  costPrice: number;
+  layerQty: number | null;
+  value: number;
+  flags: ("negative" | "no_cost" | "card_gap" | "layer_gap")[];
+}
+interface ValuationDetail {
+  bookValue: number;
+  stockValue: number;
+  difference: number;
+  negativeValue?: number;
+  method?: "average" | "fifo";
+  rows?: ValuationRowView[];
+}
+
+/**
+ * Rincian Persediaan Neraca ↔ kartu stok per produk (GET /api/inventory/stock-card → valuation.rows)
+ * dan tombol menyamakan saldo Persediaan di Neraca dengan nilai kartu stok (audit "inventory_valuation":
+ * satu jurnal ke Koreksi Persediaan di ekuitas, Laba Rugi tidak berubah).
+ */
+function ValuationDetailPanel({ valuation, canFix, onFixed }: { valuation: ValuationDetail; canFix: boolean; onFixed: () => void }) {
+  const { t } = useDashboardLang();
+  const { formatMoney } = useCurrency();
+  const [open, setOpen] = useState(false);
+  const [onlyFlagged, setOnlyFlagged] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const rows = valuation.rows ?? [];
+  const flagged = rows.filter((r) => r.flags.length > 0);
+  const shown = onlyFlagged ? flagged : rows;
+  const flagLabel = (f: ValuationRowView["flags"][number]) =>
+    f === "negative"
+      ? t("inventory.valuation.flagNegative", "stok minus")
+      : f === "no_cost"
+        ? t("inventory.valuation.flagNoCost", "harga modal 0")
+        : f === "card_gap"
+          ? t("inventory.valuation.flagCardGap", "stok sistem ≠ kartu stok")
+          : t("inventory.valuation.flagLayerGap", "lapisan FIFO ≠ stok");
+
+  const sync = async () => {
+    const ok = await showConfirm(
+      t(
+        "inventory.valuation.syncConfirm",
+        "Samakan Persediaan di Neraca ({book}) dengan nilai kartu stok ({stock})? NEXBILL memposting satu jurnal sebesar {diff} ke Koreksi Persediaan (ekuitas) — Laba Rugi tidak berubah. Pastikan dulu stok di sistem sudah sesuai hitungan fisik dan harga modal terisi; produk bertanda di rincian dinilai apa adanya."
+      )
+        .replace("{book}", formatMoney(valuation.bookValue))
+        .replace("{stock}", formatMoney(valuation.stockValue))
+        .replace("{diff}", formatMoney(Math.abs(valuation.difference))),
+      { tone: "danger" }
+    );
+    if (!ok) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/accounting/audit/fix", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "inventory_valuation" }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) return showAlert(j.error ?? r.statusText);
+      await showAlert(t("inventory.valuation.synced", "Persediaan di Neraca sudah disamakan dengan nilai kartu stok."));
+      onFixed();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <p className="text-neutral-400">
+        {t(
+          "inventory.valuation.explain",
+          "Neraca mencatat Rupiah, kartu stok mencatat jumlah barang. Keduanya sama hanya bila Σ (stok × harga modal) = saldo Persediaan. Selisih biasanya dari: jurnal persediaan yang dihapus tanpa stok ikut kembali, harga modal yang berubah, stok minus, harga modal 0, atau stok awal yang dulu tidak dijurnal."
+        )}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" className="text-xs" onClick={() => setOpen((v) => !v)}>
+          {open ? t("inventory.valuation.hide", "Sembunyikan rincian") : t("inventory.valuation.show", "Rincian per produk ({n} bertanda)").replace("{n}", String(flagged.length))}
+        </Button>
+        {canFix && (
+          <Button variant="secondary" className="text-xs" disabled={busy} onClick={sync}>
+            {busy ? t("inventory.valuation.syncing", "Menyamakan…") : t("inventory.valuation.sync", "Samakan Neraca dengan kartu stok")}
+          </Button>
+        )}
+      </div>
+      {open && (
+        <div className="rounded-lg border border-neutral-800 bg-black/30 p-2">
+          <label className="mb-2 flex cursor-pointer select-none items-center gap-2 text-neutral-400">
+            <input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} />
+            {t("inventory.valuation.onlyFlagged", "Hanya produk bertanda")}
+          </label>
+          <div className="max-h-80 overflow-y-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-neutral-800 text-left text-neutral-500">
+                  <th className="py-1">{t("inventory.valuation.colProduct", "Produk")}</th>
+                  <th className="py-1 text-right">{t("inventory.valuation.colStock", "Stok sistem")}</th>
+                  <th className="py-1 text-right">{t("inventory.valuation.colCard", "Saldo kartu stok")}</th>
+                  <th className="py-1 text-right">{valuation.method === "fifo" ? t("inventory.valuation.colLayer", "Qty lapisan FIFO") : t("inventory.valuation.colCost", "Harga modal")}</th>
+                  <th className="py-1 text-right">{t("inventory.valuation.colValue", "Nilai")}</th>
+                  <th className="py-1 pl-2">{t("inventory.valuation.colNote", "Catatan")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => (
+                  <tr key={r.productId} className="border-b border-neutral-900">
+                    <td className="py-1">{r.name}</td>
+                    <td className={`py-1 text-right ${r.stockQty < 0 ? "text-red-300" : ""}`}>{r.stockQty}</td>
+                    <td className={`py-1 text-right ${r.flags.includes("card_gap") ? "text-amber-200" : ""}`}>{r.cardQty}</td>
+                    <td className="py-1 text-right">{valuation.method === "fifo" ? r.layerQty ?? 0 : formatMoney(r.costPrice)}</td>
+                    <td className="py-1 text-right">{formatMoney(r.value)}</td>
+                    <td className="py-1 pl-2 text-amber-200">{r.flags.map(flagLabel).join(", ")}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="font-semibold">
+                  <td colSpan={4} className="py-1">{t("inventory.valuation.totalStock", "Σ nilai kartu stok")}</td>
+                  <td className="py-1 text-right">{formatMoney(valuation.stockValue)}</td>
+                  <td />
+                </tr>
+                <tr className="font-semibold">
+                  <td colSpan={4} className="py-1">{t("inventory.valuation.totalBook", "Persediaan di Neraca")}</td>
+                  <td className="py-1 text-right">{formatMoney(valuation.bookValue)}</td>
+                  <td />
+                </tr>
+                <tr className="font-semibold text-amber-200">
+                  <td colSpan={4} className="py-1">{t("inventory.valuation.totalDiff", "Selisih (Neraca − kartu stok)")}</td>
+                  <td className="py-1 text-right">{formatMoney(valuation.difference)}</td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

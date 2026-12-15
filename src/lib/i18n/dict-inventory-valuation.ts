@@ -1,0 +1,41 @@
+import { registerDict } from "./registry";
+
+/** Rincian Persediaan Neraca ↔ kartu stok per produk (Inventory Control › cek kartu stok). */
+registerDict({
+  "inventory.valuation.flagNegative": { id: "stok minus", en: "negative stock", ms: "stok negatif", th: "สต็อกติดลบ", fil: "negatibong stock", vi: "tồn kho âm" },
+  "inventory.valuation.flagNoCost": { id: "harga modal 0", en: "cost price 0", ms: "harga kos 0", th: "ต้นทุน 0", fil: "cost price 0", vi: "giá vốn 0" },
+  "inventory.valuation.flagCardGap": { id: "stok sistem ≠ kartu stok", en: "system stock ≠ stock card", ms: "stok sistem ≠ kad stok", th: "สต็อกในระบบ ≠ บัตรสต็อก", fil: "system stock ≠ stock card", vi: "tồn hệ thống ≠ thẻ kho" },
+  "inventory.valuation.flagLayerGap": { id: "lapisan FIFO ≠ stok", en: "FIFO layers ≠ stock", ms: "lapisan FIFO ≠ stok", th: "ชั้นต้นทุน FIFO ≠ สต็อก", fil: "FIFO layers ≠ stock", vi: "lớp FIFO ≠ tồn kho" },
+  "inventory.valuation.syncConfirm": {
+    id: "Samakan Persediaan di Neraca ({book}) dengan nilai kartu stok ({stock})? NEXBILL memposting satu jurnal sebesar {diff} ke Koreksi Persediaan (ekuitas) — Laba Rugi tidak berubah. Pastikan dulu stok di sistem sudah sesuai hitungan fisik dan harga modal terisi; produk bertanda di rincian dinilai apa adanya.",
+    en: "Match Inventory on the Balance Sheet ({book}) to the stock card value ({stock})? NEXBILL posts one journal of {diff} to Inventory Correction (equity) — Profit & Loss does not change. First make sure system stock matches the physical count and cost prices are filled; flagged products are valued as they are.",
+    ms: "Samakan Inventori di Kunci Kira-kira ({book}) dengan nilai kad stok ({stock})? NEXBILL memposkan satu jurnal sebanyak {diff} ke Pembetulan Inventori (ekuiti) — Untung Rugi tidak berubah. Pastikan dahulu stok sistem sepadan dengan kiraan fizikal dan harga kos diisi; produk bertanda dinilai seadanya.",
+    th: "ปรับสินค้าคงคลังในงบดุล ({book}) ให้เท่ากับมูลค่าบัตรสต็อก ({stock})? NEXBILL จะลงบัญชีหนึ่งรายการ {diff} ไปที่ปรับปรุงสินค้าคงคลัง (ส่วนของเจ้าของ) — งบกำไรขาดทุนไม่เปลี่ยน ตรวจให้แน่ใจก่อนว่าสต็อกในระบบตรงกับการนับจริงและกรอกต้นทุนแล้ว สินค้าที่มีเครื่องหมายจะคิดมูลค่าตามที่เป็นอยู่",
+    fil: "Itugma ang Inventory sa Balance Sheet ({book}) sa halaga ng stock card ({stock})? Magpo-post ang NEXBILL ng isang journal na {diff} sa Inventory Correction (equity) — hindi magbabago ang Profit & Loss. Siguraduhin muna na tugma ang system stock sa aktwal na bilang at may cost price; ang mga may marka ay pinahahalagahan kung ano sila.",
+    vi: "Khớp Hàng tồn kho trên Bảng cân đối ({book}) với giá trị thẻ kho ({stock})? NEXBILL ghi một bút toán {diff} vào Điều chỉnh tồn kho (vốn chủ sở hữu) — Lãi lỗ không đổi. Trước hết hãy chắc chắn tồn hệ thống khớp số đếm thực tế và đã nhập giá vốn; sản phẩm có đánh dấu được định giá như hiện tại.",
+  },
+  "inventory.valuation.synced": { id: "Persediaan di Neraca sudah disamakan dengan nilai kartu stok.", en: "Inventory on the Balance Sheet now matches the stock card value.", ms: "Inventori di Kunci Kira-kira telah disamakan dengan nilai kad stok.", th: "ปรับสินค้าคงคลังในงบดุลให้เท่ากับมูลค่าบัตรสต็อกแล้ว", fil: "Tugma na ang Inventory sa Balance Sheet sa halaga ng stock card.", vi: "Hàng tồn kho trên Bảng cân đối đã khớp giá trị thẻ kho." },
+  "inventory.valuation.explain": {
+    id: "Neraca mencatat Rupiah, kartu stok mencatat jumlah barang. Keduanya sama hanya bila Σ (stok × harga modal) = saldo Persediaan. Selisih biasanya dari: jurnal persediaan yang dihapus tanpa stok ikut kembali, harga modal yang berubah, stok minus, harga modal 0, atau stok awal yang dulu tidak dijurnal.",
+    en: "The Balance Sheet records money, the stock card records quantities. They only match when Σ (stock × cost price) = the Inventory balance. Differences usually come from: inventory journals deleted without the stock coming back, changed cost prices, negative stock, cost price 0, or opening stock that was never journaled.",
+    ms: "Kunci Kira-kira mencatat nilai wang, kad stok mencatat kuantiti. Kedua-duanya sama hanya jika Σ (stok × harga kos) = baki Inventori. Perbezaan biasanya daripada: jurnal inventori yang dipadam tanpa stok kembali, harga kos berubah, stok negatif, harga kos 0, atau stok awal yang tidak pernah dijurnal.",
+    th: "งบดุลบันทึกเป็นเงิน บัตรสต็อกบันทึกเป็นจำนวน ทั้งสองจะตรงกันเมื่อ Σ (สต็อก × ต้นทุน) = ยอดสินค้าคงคลัง ส่วนต่างมักมาจาก: รายการบัญชีสินค้าคงคลังที่ถูกลบแต่สต็อกไม่กลับมา ต้นทุนที่เปลี่ยน สต็อกติดลบ ต้นทุน 0 หรือสต็อกตั้งต้นที่ไม่เคยลงบัญชี",
+    fil: "Pera ang tala ng Balance Sheet, dami ang tala ng stock card. Magkatugma lang sila kapag Σ (stock × cost price) = balanse ng Inventory. Karaniwang dahilan ng pagkakaiba: inventory journal na binura pero hindi bumalik ang stock, nagbagong cost price, negatibong stock, cost price 0, o panimulang stock na hindi na-journal.",
+    vi: "Bảng cân đối ghi số tiền, thẻ kho ghi số lượng. Hai bên chỉ khớp khi Σ (tồn × giá vốn) = số dư Hàng tồn kho. Chênh lệch thường do: bút toán tồn kho bị xóa mà tồn kho không quay lại, giá vốn thay đổi, tồn âm, giá vốn 0, hoặc tồn đầu kỳ chưa từng ghi sổ.",
+  },
+  "inventory.valuation.show": { id: "Rincian per produk ({n} bertanda)", en: "Per-product detail ({n} flagged)", ms: "Butiran setiap produk ({n} bertanda)", th: "รายละเอียดรายสินค้า ({n} รายการมีเครื่องหมาย)", fil: "Detalye bawat produkto ({n} may marka)", vi: "Chi tiết từng sản phẩm ({n} có đánh dấu)" },
+  "inventory.valuation.hide": { id: "Sembunyikan rincian", en: "Hide detail", ms: "Sembunyikan butiran", th: "ซ่อนรายละเอียด", fil: "Itago ang detalye", vi: "Ẩn chi tiết" },
+  "inventory.valuation.sync": { id: "Samakan Neraca dengan kartu stok", en: "Match Balance Sheet to stock card", ms: "Samakan Kunci Kira-kira dengan kad stok", th: "ปรับงบดุลให้ตรงกับบัตรสต็อก", fil: "Itugma ang Balance Sheet sa stock card", vi: "Khớp Bảng cân đối với thẻ kho" },
+  "inventory.valuation.syncing": { id: "Menyamakan…", en: "Matching…", ms: "Menyamakan…", th: "กำลังปรับ…", fil: "Itinutugma…", vi: "Đang khớp…" },
+  "inventory.valuation.onlyFlagged": { id: "Hanya produk bertanda", en: "Flagged products only", ms: "Produk bertanda sahaja", th: "เฉพาะสินค้าที่มีเครื่องหมาย", fil: "Mga produktong may marka lang", vi: "Chỉ sản phẩm có đánh dấu" },
+  "inventory.valuation.colProduct": { id: "Produk", en: "Product", ms: "Produk", th: "สินค้า", fil: "Produkto", vi: "Sản phẩm" },
+  "inventory.valuation.colStock": { id: "Stok sistem", en: "System stock", ms: "Stok sistem", th: "สต็อกในระบบ", fil: "System stock", vi: "Tồn hệ thống" },
+  "inventory.valuation.colCard": { id: "Saldo kartu stok", en: "Stock card balance", ms: "Baki kad stok", th: "ยอดบัตรสต็อก", fil: "Balanse ng stock card", vi: "Số dư thẻ kho" },
+  "inventory.valuation.colLayer": { id: "Qty lapisan FIFO", en: "FIFO layer qty", ms: "Kuantiti lapisan FIFO", th: "จำนวนในชั้น FIFO", fil: "Qty ng FIFO layer", vi: "SL lớp FIFO" },
+  "inventory.valuation.colCost": { id: "Harga modal", en: "Cost price", ms: "Harga kos", th: "ต้นทุน", fil: "Cost price", vi: "Giá vốn" },
+  "inventory.valuation.colValue": { id: "Nilai", en: "Value", ms: "Nilai", th: "มูลค่า", fil: "Halaga", vi: "Giá trị" },
+  "inventory.valuation.colNote": { id: "Catatan", en: "Note", ms: "Catatan", th: "หมายเหตุ", fil: "Tala", vi: "Ghi chú" },
+  "inventory.valuation.totalStock": { id: "Σ nilai kartu stok", en: "Σ stock card value", ms: "Σ nilai kad stok", th: "Σ มูลค่าบัตรสต็อก", fil: "Σ halaga ng stock card", vi: "Σ giá trị thẻ kho" },
+  "inventory.valuation.totalBook": { id: "Persediaan di Neraca", en: "Inventory on Balance Sheet", ms: "Inventori di Kunci Kira-kira", th: "สินค้าคงคลังในงบดุล", fil: "Inventory sa Balance Sheet", vi: "Hàng tồn kho trên Bảng cân đối" },
+  "inventory.valuation.totalDiff": { id: "Selisih (Neraca − kartu stok)", en: "Difference (Balance Sheet − stock card)", ms: "Perbezaan (Kunci Kira-kira − kad stok)", th: "ส่วนต่าง (งบดุล − บัตรสต็อก)", fil: "Pagkakaiba (Balance Sheet − stock card)", vi: "Chênh lệch (Bảng cân đối − thẻ kho)" },
+});
