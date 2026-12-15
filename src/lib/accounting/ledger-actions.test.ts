@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ledgerSourceLink, ledgerVoidPolicy, likelyDuplicateIds, type LedgerLineLike } from "./ledger-actions";
+import { filterLedgerLines, ledgerDescriptionOptions, ledgerSourceLink, ledgerVoidPolicy, likelyDuplicateIds, type LedgerLineLike } from "./ledger-actions";
 
 const line = (p: Partial<LedgerLineLike> & { journalEntryId: string }): LedgerLineLike => ({
   entryDate: "2026-11-11T06:04:36.000Z",
@@ -74,5 +74,31 @@ describe("likelyDuplicateIds", () => {
       line({ journalEntryId: "t3", entryDate: "2026-10-05T07:05:50.000Z", reference: "ADJ-c" }),
     ]);
     expect([...d].sort()).toEqual(["t2", "t3"]);
+  });
+});
+
+describe("filterLedgerLines / ledgerDescriptionOptions", () => {
+  const base = { reference: null, sourceType: "inventory_adjustment", sourceId: null, status: "posted" as const, amount: 1 };
+  const rows = [
+    { ...base, journalEntryId: "a", entryDate: "2026-12-15T02:00:00.000Z", description: "Persediaan berkurang", reference: "OPN-BTL-1" },
+    { ...base, journalEntryId: "b", entryDate: "2026-12-14T16:59:00.000Z", description: "Persediaan bertambah" }, // 14 Des 23.59 WIB
+    { ...base, journalEntryId: "c", entryDate: "2026-11-30T10:00:00.000Z", description: "x", lineDescription: "Persediaan berkurang" },
+    { ...base, journalEntryId: "d", entryDate: "2025-12-15T10:00:00.000Z", description: "Persediaan bertambah" },
+  ];
+  it("per tanggal / bulan / tahun memakai rentang WIB", () => {
+    expect(filterLedgerLines(rows, { range: { start: "2026-12-14T17:00:00.000Z", end: "2026-12-15T17:00:00.000Z" } }).map((r) => r.journalEntryId)).toEqual(["a"]);
+    expect(filterLedgerLines(rows, { range: { start: "2026-11-30T17:00:00.000Z", end: "2026-12-31T17:00:00.000Z" } }).map((r) => r.journalEntryId)).toEqual(["a", "b"]);
+    expect(filterLedgerLines(rows, { range: null }).length).toBe(4);
+  });
+  it("keterangan persis (keterangan baris menang) dan pencarian bebas", () => {
+    expect(filterLedgerLines(rows, { description: "Persediaan berkurang" }).map((r) => r.journalEntryId)).toEqual(["a", "c"]);
+    expect(filterLedgerLines(rows, { query: "opn-btl" }).map((r) => r.journalEntryId)).toEqual(["a"]);
+    expect(filterLedgerLines(rows, { description: "Persediaan bertambah", query: "zzz" })).toEqual([]);
+  });
+  it("opsi keterangan terurut dari yang terbanyak", () => {
+    expect(ledgerDescriptionOptions(rows)).toEqual([
+      { label: "Persediaan berkurang", count: 2 },
+      { label: "Persediaan bertambah", count: 2 },
+    ]);
   });
 });

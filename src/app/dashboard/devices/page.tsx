@@ -1344,7 +1344,7 @@ function DeviceFormFields({
               {/* Almost every outlet has exactly one PC running the agent — only ask when there's a real choice to make. */}
               {relayAgents.length > 1 && (
                 <select className={cls} value={form.relayAgentId} onChange={(e) => setForm({ ...form, relayAgentId: e.target.value })}>
-                  <option value="">{t("devices.form.selectRelayAgent", "— Pilih PC yang terhubung ke TV ini —")}</option>
+                  <option value="">{t("devices.form.selectRelayAgent", "— Pilih PC/HP penghubung untuk TV ini —")}</option>
                   {relayAgents.map((a) => (
                     <option key={a.id} value={a.id}>{a.name} ({a.status === "online" ? t("devices.status.online", "online") : t("devices.status.offline", "offline")})</option>
                   ))}

@@ -31,7 +31,9 @@ import "@/lib/i18n/dict-plan-preview";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { coaAccountName } from "@/lib/accounting/coa-data";
-import { ledgerSourceLink, ledgerVoidPolicy, likelyDuplicateIds } from "@/lib/accounting/ledger-actions";
+import { LEDGER_BULK_VOID_MAX, filterLedgerLines, ledgerDescriptionOptions, ledgerSourceLink, ledgerVoidPolicy, likelyDuplicateIds } from "@/lib/accounting/ledger-actions";
+import { stockCardPeriodRange, type StockCardPeriodKind } from "@/lib/inventory/opname-timing";
+import { outletDateYmd } from "@/lib/time/outlet-time";
 import { useCurrency } from "@/lib/currency/client";
 import "@/lib/i18n/dict-accounting";
 import "@/lib/i18n/dict-coa";
@@ -1628,6 +1630,17 @@ function AccountLedgerModal({
   const [showCancelled, setShowCancelled] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [voidingId, setVoidingId] = useState<string | null>(null);
+  // Filter rincian (di klien, atas baris yang sudah dimuat): periode WIB per tanggal/bulan/tahun,
+  // keterangan persis, dan pencarian bebas. Hapus massal hanya untuk baris yang TERLIHAT.
+  const today = outletDateYmd(new Date());
+  const [periodKind, setPeriodKind] = useState<StockCardPeriodKind>("all");
+  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [year, setYear] = useState(today.slice(0, 4));
+  const [descFilter, setDescFilter] = useState("");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   useEffect(() => {
     const qs = new URLSearchParams({ outletId, accountId, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(showCancelled ? { includeCancelled: "1" } : {}) });
@@ -1640,28 +1653,67 @@ function AccountLedgerModal({
   const duplicateLines = (lines ?? []).filter((l) => duplicates.has(l.journalEntryId) && ledgerVoidPolicy(l) === "journal");
   const duplicateTotal = duplicateLines.reduce((s, l) => s + l.amount, 0);
 
-  const voidEntries = async (entries: AccountLedgerLine[], confirmText: string) => {
+  const range = stockCardPeriodRange(periodKind, periodKind === "day" ? day : periodKind === "month" ? month : year);
+  const filterActive = !!range || !!descFilter || query.trim() !== "";
+  const shown = lines ? filterLedgerLines(lines, { range, description: descFilter, query }) : null;
+  const shownTotal = shown?.reduce((s, l) => s + l.amount, 0) ?? 0;
+  const descOptions = lines ? ledgerDescriptionOptions(lines) : [];
+  const yearOptions = [...new Set([today.slice(0, 4), ...(lines ?? []).map((l) => outletDateYmd(new Date(l.entryDate)).slice(0, 4))])].sort().reverse();
+  // Kandidat hapus massal = baris terlihat yang boleh dibatalkan dari rincian (satu per jurnal).
+  const bulkCandidates = isOwner && shown
+    ? [...new Map(shown.filter((l) => ledgerVoidPolicy(l) === "journal").map((l) => [l.journalEntryId, l] as const)).values()]
+    : [];
+  const selectedLines = bulkCandidates.filter((l) => selected.has(l.journalEntryId));
+  const selectedTotal = selectedLines.reduce((s, l) => s + l.amount, 0);
+  const allSelected = bulkCandidates.length > 0 && selectedLines.length === bulkCandidates.length;
+  const toggleOne = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(bulkCandidates.map((l) => l.journalEntryId)));
+
+  const voidEntries = async (entries: AccountLedgerLine[], confirmText: string, defaultReason?: string) => {
     if (entries.length === 0 || voidingId) return;
+    if (entries.length > LEDGER_BULK_VOID_MAX) {
+      await showAlert(t("accounting.ledger.bulkTooMany", "Maksimal {max} jurnal sekali hapus. Persempit filternya atau kurangi pilihan.").replace("{max}", String(LEDGER_BULK_VOID_MAX)));
+      return;
+    }
     if (!(await showConfirm(confirmText, { tone: "danger" }))) return;
     const reason = await showPrompt(t("accounting.ledger.voidReasonPrompt", "Alasan (tercatat di jurnal & audit log):"), {
       tone: "danger",
       multiline: true,
       required: true,
-      defaultValue: entries.length > 1 || duplicates.has(entries[0].journalEntryId) ? t("accounting.ledger.voidReasonDuplicate", "Jurnal tercatat ganda") : "",
+      defaultValue: defaultReason ?? (duplicates.has(entries[0].journalEntryId) ? t("accounting.ledger.voidReasonDuplicate", "Jurnal tercatat ganda") : ""),
     });
     if (reason === null) return;
     setVoidingId(entries[0].journalEntryId);
+    let done = 0;
+    if (entries.length > 1) setProgress({ done, total: entries.length });
     try {
       for (const e of entries) {
         const res = await fetch("/api/accounting/ledger/void", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ journalEntryId: e.journalEntryId, reason }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
-          await showAlert(data.error ?? res.statusText);
+          await showAlert(
+            entries.length > 1
+              ? t("accounting.ledger.bulkStopped", "Berhenti di jurnal ke-{n} dari {total}: {error}. Jurnal sebelumnya sudah terhapus.")
+                  .replace("{n}", String(done + 1))
+                  .replace("{total}", String(entries.length))
+                  .replace("{error}", data.error ?? res.statusText)
+              : data.error ?? res.statusText
+          );
           break;
         }
+        done += 1;
+        if (entries.length > 1) setProgress({ done, total: entries.length });
       }
     } finally {
       setVoidingId(null);
+      setProgress(null);
+      setSelected(new Set());
       setLines(null);
       setReloadKey((k) => k + 1);
       onChanged?.();
@@ -1710,7 +1762,7 @@ function AccountLedgerModal({
          * versus berapa yang tersisa. Dinyatakan terang-terangan supaya tidak perlu disimpulkan
          * sendiri.
          */}
-        {lines !== null && lines.length > 0 && (() => {
+        {lines !== null && lines.length > 0 && !filterActive && (() => {
           const naik = lines.filter((l) => l.amount > 0).reduce((s, l) => s + l.amount, 0);
           const turun = lines.filter((l) => l.amount < 0).reduce((s, l) => s - l.amount, 0);
           if (naik === 0 || turun === 0) return null;
@@ -1740,7 +1792,8 @@ function AccountLedgerModal({
                     duplicateLines,
                     t("accounting.ledger.voidDuplicatesConfirm", "Hapus {n} jurnal yang ditandai ganda (total {amount})? Jurnal asli (yang tercatat pertama) tetap. Setiap jurnal dibatalkan dengan jurnal pembalik, stok tidak berubah.")
                       .replace("{n}", String(duplicateLines.length))
-                      .replace("{amount}", rupiah(duplicateTotal))
+                      .replace("{amount}", rupiah(duplicateTotal)),
+                    t("accounting.ledger.voidReasonDuplicate", "Jurnal tercatat ganda")
                   )
                 }
                 className="rounded-md border border-amber-400/40 px-2 py-1 font-medium hover:bg-amber-500/20 disabled:opacity-50"
@@ -1751,14 +1804,95 @@ function AccountLedgerModal({
           </div>
         )}
 
-        {lines === null ? (
+        {lines !== null && lines.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+            <select value={periodKind} onChange={(e) => setPeriodKind(e.target.value as StockCardPeriodKind)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1">
+              <option value="all">{t("accounting.ledger.filterAllDates", "Semua tanggal")}</option>
+              <option value="day">{t("accounting.ledger.filterDay", "Per tanggal")}</option>
+              <option value="month">{t("accounting.ledger.filterMonth", "Per bulan")}</option>
+              <option value="year">{t("accounting.ledger.filterYear", "Per tahun")}</option>
+            </select>
+            {periodKind === "day" && <input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1" />}
+            {periodKind === "month" && <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1" />}
+            {periodKind === "year" && (
+              <select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1">
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select value={descFilter} onChange={(e) => setDescFilter(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1 max-w-[14rem]">
+              <option value="">{t("accounting.ledger.filterAllDescriptions", "Semua keterangan")}</option>
+              {descOptions.map((o) => (
+                <option key={o.label} value={o.label}>
+                  {o.label} ({o.count})
+                </option>
+              ))}
+            </select>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("accounting.ledger.filterSearch", "Cari keterangan / referensi…")}
+              className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1 min-w-[10rem] flex-1"
+            />
+            {filterActive && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPeriodKind("all");
+                  setDescFilter("");
+                  setQuery("");
+                }}
+                className="text-sky-400 hover:underline"
+              >
+                {t("accounting.ledger.filterReset", "Reset filter")}
+              </button>
+            )}
+          </div>
+        )}
+
+        {bulkCandidates.length > 0 && (
+          <div className="mb-2 flex flex-wrap items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs">
+            <label className="flex cursor-pointer select-none items-center gap-2 text-neutral-300">
+              <input type="checkbox" checked={allSelected} onChange={toggleAll} disabled={!!voidingId} />
+              {t("accounting.ledger.bulkSelectAll", "Pilih semua yang bisa dihapus ({n})").replace("{n}", String(bulkCandidates.length))}
+            </label>
+            <button
+              type="button"
+              disabled={selectedLines.length === 0 || !!voidingId}
+              onClick={() =>
+                voidEntries(
+                  selectedLines,
+                  t("accounting.ledger.bulkConfirm", "Hapus {n} jurnal terpilih (total {amount})? Setiap jurnal dibatalkan dengan jurnal pembalik bertanggal sama sehingga saldonya kembali — jejaknya tetap di tab Jurnal. Stok barang TIDAK berubah.")
+                    .replace("{n}", String(selectedLines.length))
+                    .replace("{amount}", rupiah(selectedTotal)),
+                  ""
+                )
+              }
+              className="rounded-md border border-red-400/40 px-2 py-1 font-medium text-red-300 hover:bg-red-500/20 disabled:opacity-40"
+            >
+              {progress
+                ? t("accounting.ledger.bulkProgress", "Menghapus {done}/{total}…").replace("{done}", String(progress.done)).replace("{total}", String(progress.total))
+                : t("accounting.ledger.bulkDelete", "Hapus terpilih ({n} · {amount})").replace("{n}", String(selectedLines.length)).replace("{amount}", rupiah(selectedTotal))}
+            </button>
+            <span className="text-neutral-500">{t("accounting.ledger.bulkHint", "Hanya baris yang terlihat sesuai filter. Jurnal penjualan/belanja/aset dibatalkan dari modul asalnya.")}</span>
+          </div>
+        )}
+
+        {lines === null || shown === null ? (
           <p className="text-sm text-neutral-500 py-4 text-center">{t("transactions.loading", "Memuat...")}</p>
         ) : lines.length === 0 ? (
           <p className="text-sm text-neutral-500 py-4 text-center">{t("accounting.pl.drillDownEmpty", "Tidak ada transaksi pada periode ini.")}</p>
+        ) : shown.length === 0 ? (
+          <p className="text-sm text-neutral-500 py-4 text-center">{t("accounting.ledger.filterEmpty", "Tidak ada baris yang cocok dengan filter.")}</p>
         ) : (
           <table className="w-full text-xs">
             <thead>
               <tr className="text-left text-neutral-500 border-b border-neutral-800">
+                {isOwner && <th className="w-6 py-1.5" />}
                 <th className="py-1.5">{t("accounting.pl.drillDown.date", "Tanggal")}</th>
                 <th className="py-1.5">{t("accounting.pl.drillDown.description", "Keterangan")}</th>
                 <th className="py-1.5">{t("accounting.pl.drillDown.reference", "Referensi")}</th>
@@ -1767,7 +1901,7 @@ function AccountLedgerModal({
               </tr>
             </thead>
             <tbody>
-              {lines.map((l, i) => {
+              {shown.map((l, i) => {
                 const link = ledgerSourceLink(l);
                 const policy = ledgerVoidPolicy(l);
                 const isDup = duplicates.has(l.journalEntryId);
@@ -1776,6 +1910,19 @@ function AccountLedgerModal({
                     key={`${l.journalEntryId}-${i}`}
                     className={`border-b border-neutral-900 ${l.status === "void" ? "opacity-40" : ""} ${isDup ? "bg-amber-500/5" : ""}`}
                   >
+                    {isOwner && (
+                      <td className="py-1.5 pr-1 align-top">
+                        {policy === "journal" && (
+                          <input
+                            type="checkbox"
+                            aria-label={t("accounting.ledger.bulkSelectRow", "Pilih baris ini")}
+                            checked={selected.has(l.journalEntryId)}
+                            onChange={() => toggleOne(l.journalEntryId)}
+                            disabled={!!voidingId}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td className="py-1.5 whitespace-nowrap align-top">{new Date(l.entryDate).toLocaleString("id-ID")}</td>
                     <td className="py-1.5 align-top">
                       <span className={l.status === "void" ? "line-through" : ""}>{l.lineDescription || l.description}</span>
@@ -1814,8 +1961,12 @@ function AccountLedgerModal({
             </tbody>
             <tfoot>
               <tr className="font-semibold border-t border-neutral-800">
-                <td colSpan={3} className="py-2">{t("accounting.pl.drillDown.totalLines", "Total baris di atas")}</td>
-                <td className="py-2 text-right">{rupiah(total)}</td>
+                <td colSpan={isOwner ? 4 : 3} className="py-2">
+                  {filterActive
+                    ? t("accounting.ledger.filterTotal", "Total {n} baris sesuai filter").replace("{n}", String(shown.length))
+                    : t("accounting.pl.drillDown.totalLines", "Total baris di atas")}
+                </td>
+                <td className="py-2 text-right">{rupiah(filterActive ? shownTotal : total)}</td>
                 <td />
               </tr>
             </tfoot>

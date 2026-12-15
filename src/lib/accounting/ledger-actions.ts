@@ -119,3 +119,52 @@ export function likelyDuplicateIds(lines: LedgerLineLike[]): Set<string> {
   }
   return dupes;
 }
+
+/* ---------------------------------------------- filter & hapus massal (rincian akun) ---------------------------------------------- */
+
+export interface LedgerLineFilter {
+  /** Rentang [start, end) ISO — dari stockCardPeriodRange (per tanggal / bulan / tahun, WIB). null = semua. */
+  range?: { start: string; end: string } | null;
+  /** Keterangan persis (dropdown "Semua keterangan" = ""/undefined). */
+  description?: string;
+  /** Pencarian bebas: keterangan, referensi, sumber. Tidak peka huruf besar/kecil. */
+  query?: string;
+}
+
+type FilterableLine = Pick<LedgerLineLike, "entryDate" | "description" | "reference" | "sourceType" | "sourceId"> & { lineDescription?: string | null };
+
+/** Teks keterangan yang tampil di baris (keterangan baris jurnal, atau keterangan jurnal). */
+export function ledgerLineLabel(l: Pick<FilterableLine, "description" | "lineDescription">): string {
+  return (l.lineDescription || l.description || "").trim();
+}
+
+export function filterLedgerLines<T extends FilterableLine>(lines: T[], f: LedgerLineFilter): T[] {
+  const start = f.range ? Date.parse(f.range.start) : null;
+  const end = f.range ? Date.parse(f.range.end) : null;
+  const q = (f.query ?? "").trim().toLowerCase();
+  return lines.filter((l) => {
+    if (start !== null && end !== null) {
+      const at = Date.parse(l.entryDate);
+      if (!(at >= start && at < end)) return false;
+    }
+    if (f.description && ledgerLineLabel(l) !== f.description) return false;
+    if (q) {
+      const hay = [ledgerLineLabel(l), l.description, l.reference ?? "", l.sourceType, l.sourceId ?? ""].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+/** Pilihan dropdown keterangan: tiap keterangan berbeda + jumlah barisnya, terbanyak dulu. */
+export function ledgerDescriptionOptions(lines: Pick<FilterableLine, "description" | "lineDescription">[]): { label: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const l of lines) {
+    const k = ledgerLineLabel(l);
+    if (k) counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
+  return [...counts.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/** Batas satu kali hapus massal — tiap jurnal dibatalkan satu per satu (jurnal pembalik + audit log). */
+export const LEDGER_BULK_VOID_MAX = 200;
