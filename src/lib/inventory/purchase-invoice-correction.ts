@@ -314,6 +314,8 @@ export async function editPurchaseInvoiceLines(
   if (!inputLines.length) throw new Error("Invoice harus punya minimal 1 item.");
   for (const l of inputLines) {
     if (!l.productId || !(Number(l.qty) > 0)) throw new Error("Qty item harus lebih dari 0.");
+    // Stok & mutasi stok disimpan bilangan bulat — qty pecahan ditolak, bukan dibulatkan diam-diam.
+    if (!Number.isInteger(Number(l.qty))) throw new Error("Qty item harus bilangan bulat.");
     if (!(Number(l.unitCost) >= 0)) throw new Error("Harga beli tidak boleh negatif.");
   }
   if (additionalCost !== undefined && !(Number(additionalCost) >= 0)) throw new Error("Ongkos tidak boleh negatif.");

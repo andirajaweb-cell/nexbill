@@ -3,14 +3,16 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
-import { showAlert, showConfirm } from "@/lib/ui/dialog";
+import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import "@/lib/i18n/dict-inventory-opname";
 import { useCurrency } from "@/lib/currency/client";
 import type { StockCardRow } from "@/lib/inventory/opname-timing";
 
+type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean };
+
 interface StockCardResponse {
   product: { id: string; name: string; unit: string; stockQty: number };
-  rows: StockCardRow[];
+  rows: CardRow[];
   totalIn: number;
   totalOut: number;
   ledgerBalance: number;
@@ -22,11 +24,35 @@ interface StockCardResponse {
  * transaksi dengan saldo berjalan, Q_akhir = Q_awal + Σ masuk − Σ keluar, lalu dicocokkan dengan stok
  * sistem. Baris yang bertanda tanggal hitung menunjukkan dari mana angka Mode Hitung berasal.
  */
-export function StockCardModal({ productId, countAt, onClose }: { productId: string; countAt: string | null; onClose: () => void }) {
+export function StockCardModal({ productId, countAt, canFix, onClose, onChanged }: { productId: string; countAt: string | null; canFix: boolean; onClose: () => void; onChanged?: () => void }) {
   const { t, lang } = useDashboardLang();
   const locale = DATE_LOCALE[lang] ?? "id-ID";
   const [data, setData] = useState<StockCardResponse | null>(null);
   const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  // Batalkan baris dobel: baris pembalik merujuk baris asli (riwayat tetap utuh, append-only).
+  const reverse = async (r: CardRow) => {
+    const reason = await showPrompt(
+      t("inventory.card.reversePrompt", "Batalkan baris ini ({desc}, {qty})? Stok sistem dikembalikan {back} dan baris pembalik dicatat — baris aslinya tetap terlihat sebagai \"dibatalkan\". Tulis alasannya:")
+        .replace("{desc}", r.note || r.type)
+        .replace("{qty}", r.qty > 0 ? `+${r.qty}` : String(r.qty))
+        .replace("{back}", -r.qty > 0 ? `+${-r.qty}` : String(-r.qty)),
+      { required: true, defaultValue: t("inventory.card.reverseDefault", "Input dobel"), confirmLabel: t("inventory.card.reverse", "Batalkan baris"), tone: "danger" }
+    );
+    if (reason === null) return;
+    setBusyId(r.id);
+    try {
+      const res = await fetch("/api/inventory/stock-card", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reverse", movementId: r.id, reason }) });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) return showAlert(j.error ?? res.statusText);
+      setTick((x) => x + 1);
+      onChanged?.();
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -41,8 +67,14 @@ export function StockCardModal({ productId, countAt, onClose }: { productId: str
     return () => {
       alive = false;
     };
-  }, [productId]);
+  }, [productId, tick]);
 
+  const blockedText = (b: string) =>
+    b === "purchase"
+      ? t("inventory.card.blockedPurchase", "Batalkan lewat tab Belanja Supplier (Edit/Hapus invoice) supaya hutang/kas dan jurnalnya ikut dikoreksi.")
+      : b === "opname"
+        ? t("inventory.card.blockedOpname", "Batalkan lewat Riwayat Stock Opname (Edit/Hapus opname-nya).")
+        : t("inventory.card.blockedOther", "Berasal dari dokumen lain — batalkan lewat dokumen sumbernya.");
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const countMs = countAt ? Date.parse(countAt) : null;
   const atCount = data && countMs !== null ? [...data.rows].reverse().find((r) => Date.parse(r.effectiveAt) <= countMs)?.balance ?? 0 : null;
@@ -91,12 +123,13 @@ export function StockCardModal({ productId, countAt, onClose }: { productId: str
                     <th className="pr-2 text-right">{t("inventory.card.in", "Masuk")}</th>
                     <th className="pr-2 text-right">{t("inventory.card.out", "Keluar")}</th>
                     <th className="text-right">{t("inventory.card.balance", "Saldo")}</th>
+                    {canFix && <th />}
                   </tr>
                 </thead>
                 <tbody>
                   {data.rows.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-3 text-neutral-500">
+                      <td colSpan={canFix ? 6 : 5} className="py-3 text-neutral-500">
                         {t("inventory.card.empty", "Belum ada mutasi tercatat.")}
                       </td>
                     </tr>
@@ -104,17 +137,41 @@ export function StockCardModal({ productId, countAt, onClose }: { productId: str
                   {data.rows.map((r) => {
                     const afterCount = countMs !== null && Date.parse(r.effectiveAt) > countMs;
                     return (
-                      <tr key={r.id} className={`border-b border-neutral-900 align-top ${afterCount ? "bg-sky-500/5" : ""}`}>
+                      <tr key={r.id} className={`border-b border-neutral-900 align-top ${afterCount ? "bg-sky-500/5" : ""} ${r.reversed ? "opacity-50 line-through decoration-neutral-500" : ""}`}>
                         <td className="py-1.5 pr-2 whitespace-nowrap text-neutral-300">
                           {fmt(r.effectiveAt)}
                           {r.effectiveAt !== r.createdAt && Math.abs(Date.parse(r.createdAt) - Date.parse(r.effectiveAt)) > 60_000 && (
                             <div className="text-[10px] text-neutral-600">{t("inventory.card.recordedAt", "dicatat {time}").replace("{time}", fmt(r.createdAt))}</div>
                           )}
                         </td>
-                        <td className="pr-2 text-neutral-400">{r.note || r.type}</td>
+                        <td className="pr-2 text-neutral-400">
+                          {r.note || r.type}
+                          {r.reversed && <span className="ml-1.5 rounded bg-neutral-700/60 px-1 text-[10px] text-neutral-300 no-underline">{t("inventory.card.reversed", "dibatalkan")}</span>}
+                          {r.isReversal && <span className="ml-1.5 rounded bg-sky-500/15 px-1 text-[10px] text-sky-300">{t("inventory.card.reversalTag", "pembatalan")}</span>}
+                          {r.likelyDuplicate && !r.reversed && (
+                            <span className="ml-1.5 rounded bg-amber-500/15 px-1 text-[10px] text-amber-300" title={t("inventory.card.duplicateHint", "Jenis, jumlah, dan dokumen sumbernya sama dengan baris sebelumnya dalam 10 menit. Cek dulu di Transaksi/Belanja sebelum membatalkan.")}>
+                              {t("inventory.card.duplicate", "kemungkinan dobel")}
+                            </span>
+                          )}
+                        </td>
                         <td className="pr-2 text-right text-emerald-300">{r.in ? `+${r.in}` : ""}</td>
                         <td className="pr-2 text-right text-red-300">{r.out ? `−${r.out}` : ""}</td>
                         <td className="text-right font-medium text-neutral-100">{r.balance}</td>
+                        {canFix && (
+                          <td className="pl-2 text-right whitespace-nowrap">
+                            {r.reversible ? (
+                              <button className="text-[11px] text-red-300 hover:underline disabled:opacity-50" disabled={busyId !== null} onClick={() => reverse(r)}>
+                                {t("inventory.card.reverse", "Batalkan baris")}
+                              </button>
+                            ) : (
+                              !r.reversed && !r.isReversal && r.blocked && (
+                                <span className="text-[10px] text-neutral-600" title={blockedText(r.blocked)}>
+                                  {r.blocked === "purchase" ? t("inventory.card.viaPurchase", "via Belanja") : r.blocked === "opname" ? t("inventory.card.viaOpname", "via Opname") : ""}
+                                </span>
+                              )
+                            )}
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

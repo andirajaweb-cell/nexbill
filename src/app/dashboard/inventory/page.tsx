@@ -813,7 +813,7 @@ function ProductTab({ outletId, focusOpnameId = null }: { outletId: string; focu
             </div>
           </div>
         )}
-        {cardFor && <StockCardModal productId={cardFor} countAt={stockAtActive && stockAt?.key === stockAtKey ? stockAt.at : null} onClose={() => setCardFor(null)} />}
+        {cardFor && <StockCardModal productId={cardFor} countAt={stockAtActive && stockAt?.key === stockAtKey ? stockAt.at : null} canFix={canDelete} onClose={() => setCardFor(null)} onChanged={load} />}
         <table className="w-full text-sm">
           <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("inventory.product.table.name", "Produk")}</th><th>{t("inventory.product.table.category", "Kategori")}</th><th>{t("inventory.product.table.price", "Harga")}</th><th>{t("inventory.product.table.cost", "Modal")}<div className="text-[10px] font-normal text-sky-400">{isFifo ? "FIFO" : t("inventory.costMethod.averageShort", "rata-rata tertimbang")}</div></th><th>{t("inventory.product.table.stock", "Stok")}{stockAtActive && <div className="text-[10px] font-normal text-sky-400">{t("inventory.count.stockAtHeader", "pada tanggal hitung")}</div>}</th>{countMode && <th>{t("inventory.count.physical", "Fisik")}</th>}<th>{t("inventory.product.table.supplier", "Supplier Utama")}</th><th></th></tr></thead>
           <tbody>
@@ -1808,10 +1808,18 @@ function SupplierPurchaseTab({ outletId }: { outletId: string }) {
     if (!editing) return;
     setEditing({ ...editing, cart: editing.cart.filter((_, idx) => idx !== i) });
   };
+  // Ubah jumlah/harga satu baris langsung di daftar item (tidak perlu hapus lalu tambah ulang).
+  const updateEditItem = (i: number, patch: Partial<{ qty: number; unitCost: number }>) => {
+    if (!editing) return;
+    setEditing({ ...editing, cart: editing.cart.map((c, idx) => (idx === i ? { ...c, ...patch } : c)) });
+  };
 
   const submitEdit = async () => {
     if (!editing || busyInvoiceId) return;
     if (editing.cart.length === 0) return showAlert(t("inventory.supplierPurchase.needItemAlert", "Tambah minimal 1 item belanja."));
+    // Stok dicatat bilangan bulat — qty pecahan/0 ditolak di sini, bukan dibulatkan diam-diam di server.
+    if (editing.cart.some((c) => !Number.isInteger(c.qty) || c.qty < 1)) return showAlert(t("inventory.supplierPurchase.qtyInvalid", "Qty tiap item harus bilangan bulat 1 atau lebih."));
+    if (editing.cart.some((c) => !Number.isFinite(c.unitCost) || c.unitCost < 0)) return showAlert(t("inventory.supplierPurchase.costInvalid", "Harga beli tiap item harus diisi dan tidak boleh negatif."));
     if (editing.payMode === "paid" && !editing.payAccountId) return showAlert(t("inventory.supplierPurchase.chooseCashBankAlert", "Pilih sumber kas/bank yang dipakai untuk membayar belanja ini."));
     setBusyInvoiceId(editing.invoiceId);
     setOverlay({
@@ -2125,7 +2133,23 @@ function SupplierPurchaseTab({ outletId }: { outletId: string }) {
         <Card className="space-y-2 border-cyan-500/40 text-xs">
           <div className="flex items-center justify-between">
             <h3 className="font-medium text-sm">{t("inventory.supplierPurchase.viewHeading", "Detail Invoice {invoiceNumber}").replace("{invoiceNumber}", viewing.invoice.invoiceNumber ?? viewing.invoice.id.slice(0, 8))}</h3>
-            <button className="text-neutral-500" onClick={() => setViewing(null)}>{t("accounting.common.cancel", "Batal")}</button>
+            <div className="flex items-center gap-3">
+              {canManageHistory && !viewing.isLegacy && viewing.invoice.status !== "cancelled" && (
+                <Button
+                  variant="secondary"
+                  className="text-xs"
+                  disabled={busyInvoiceId !== null}
+                  onClick={() => {
+                    const inv = viewing.invoice;
+                    setViewing(null);
+                    void openEdit(inv.id, inv.invoiceNumber ?? inv.id.slice(0, 8));
+                  }}
+                >
+                  {t("inventory.supplierPurchase.editFromView", "Edit jumlah & harga")}
+                </Button>
+              )}
+              <button className="text-neutral-500" onClick={() => setViewing(null)}>{t("accounting.common.cancel", "Batal")}</button>
+            </div>
           </div>
           {viewing.isLegacy && <div className="text-amber-400">{t("inventory.supplierPurchase.legacyHint", "Invoice lama — rincian item direkonstruksi dari catatan stok, bukan data invoice asli.")}</div>}
           {viewing.isLegacy && viewing.lines.some((l) => l.unitCost == null) && (
@@ -2176,8 +2200,31 @@ function SupplierPurchaseTab({ outletId }: { outletId: string }) {
 
           <div className="rounded-lg border border-neutral-700 p-2 space-y-1">
             {editing.cart.map((c, i) => (
-              <div key={i} className="flex justify-between items-center">
-                <span>{products.find((p) => p.id === c.productId)?.name} x{c.qty} @ {rupiah(c.unitCost)} = {rupiah(c.qty * c.unitCost)}</span>
+              <div key={i} className="flex flex-wrap items-center gap-2 border-b border-neutral-800/70 py-1 last:border-b-0">
+                <span className="min-w-[140px] flex-1">{products.find((p) => p.id === c.productId)?.name ?? c.productId}</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  inputMode="numeric"
+                  aria-label={t("inventory.placeholder.qty", "Qty")}
+                  className={`w-20 rounded-lg bg-neutral-800 border px-2 py-1 ${!Number.isInteger(c.qty) || c.qty < 1 ? "border-red-500/70" : "border-neutral-700"}`}
+                  value={Number.isFinite(c.qty) ? c.qty : ""}
+                  onChange={(e) => updateEditItem(i, { qty: e.target.value === "" ? NaN : Number(e.target.value) })}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
+                <span className="text-neutral-500">×</span>
+                <input
+                  type="number"
+                  min={0}
+                  inputMode="decimal"
+                  aria-label={t("inventory.placeholder.unitCost", "Harga beli/unit")}
+                  className={`w-28 rounded-lg bg-neutral-800 border px-2 py-1 ${!Number.isFinite(c.unitCost) || c.unitCost < 0 ? "border-red-500/70" : "border-neutral-700"}`}
+                  value={Number.isFinite(c.unitCost) ? c.unitCost : ""}
+                  onChange={(e) => updateEditItem(i, { unitCost: e.target.value === "" ? NaN : Number(e.target.value) })}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
+                <span className="w-28 text-right">= {rupiah((Number.isFinite(c.qty) ? c.qty : 0) * (Number.isFinite(c.unitCost) ? c.unitCost : 0))}</span>
                 <button className="text-red-400" onClick={() => removeEditItem(i)}>{t("inventory.cart.removeItem", "Hapus")}</button>
               </div>
             ))}
@@ -2190,7 +2237,7 @@ function SupplierPurchaseTab({ outletId }: { outletId: string }) {
           </div>
           <div className="flex justify-between font-semibold">
             <span>{t("inventory.supplierPurchase.totalLabel", "Total Belanja")}</span>
-            <span>{rupiah(editing.cart.reduce((s, c) => s + c.qty * c.unitCost, 0) + editing.additionalCost)}</span>
+            <span>{rupiah(editing.cart.reduce((s, c) => s + (Number.isFinite(c.qty) ? c.qty : 0) * (Number.isFinite(c.unitCost) ? c.unitCost : 0), 0) + editing.additionalCost)}</span>
           </div>
 
           <div className="space-y-2 rounded-lg border border-neutral-700 p-2">

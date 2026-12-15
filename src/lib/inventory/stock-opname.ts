@@ -10,6 +10,7 @@ import { isPeriodLocked } from "@/lib/accounting/periods";
 import { isStockTracked } from "./stock-tracking-rules";
 import { logAudit } from "@/lib/audit/log";
 import { opnameDateFromCountDate } from "./opname-date";
+import { REVERSAL_NOTE_PREFIX, flagLikelyDuplicates, reversalPolicy } from "./movement-reversal-rules";
 import { buildStockCard, effectiveMovementTime, isValidIdempotencyKey, isoDateKeys, itemCountedAt, legacyOpnameNoteDate, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 // PARALLEL_CHUNK_SIZE used to live here, bounding how many stock updates ran per Promise.all
@@ -174,7 +175,33 @@ export async function getStockCard(outletId: string, productId: string) {
     moves.map((m) => ({ id: m.id, type: m.type, qty: m.qty, note: m.note, createdAt: m.createdAt, effectiveAt: eff.get(m.id) ?? m.createdAt })),
     p.stockQty
   );
-  return { product: p, ...card };
+
+  // Pembatalan baris dobel (movement-reversal-rules.ts): baris mana yang boleh dibatalkan, sudah
+  // dibatalkan, atau tampak dobel.
+  const refIds = [...new Set(moves.map((m) => m.refId).filter((x): x is string => !!x))];
+  const invoiceIds = new Set<string>();
+  const opnameIds = new Set<string>();
+  for (let i = 0; i < refIds.length; i += 500) {
+    const chunk = refIds.slice(i, i + 500);
+    for (const r of await db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, chunk))) invoiceIds.add(r.id);
+    for (const r of await db.select({ id: stockOpnames.id }).from(stockOpnames).where(inArray(stockOpnames.id, chunk))) opnameIds.add(r.id);
+  }
+  const reversedIds = new Set(moves.filter((m) => (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX) && m.refId).map((m) => m.refId as string));
+  const duplicates = flagLikelyDuplicates(moves);
+  const byId = new Map(moves.map((m) => [m.id, m]));
+  const rows = card.rows.map((r) => {
+    const m = byId.get(r.id)!;
+    const policy = reversalPolicy({ type: m.type, note: m.note, refId: m.refId, refIsPurchaseInvoice: !!m.refId && invoiceIds.has(m.refId), refIsOpname: !!m.refId && opnameIds.has(m.refId), alreadyReversed: reversedIds.has(m.id) });
+    return {
+      ...r,
+      reversible: policy.allowed,
+      blocked: policy.allowed ? null : policy.block,
+      reversed: reversedIds.has(m.id),
+      isReversal: (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX),
+      likelyDuplicate: duplicates.has(m.id),
+    };
+  });
+  return { product: p, ...card, rows };
 }
 
 /**
