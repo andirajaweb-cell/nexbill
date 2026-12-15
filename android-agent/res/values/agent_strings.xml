@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Penghubung TV (android-agent). Default = Bahasa Indonesia. Disalin ke proyek Android oleh android-agent/apply.ps1. -->
+<resources>
+    <string name="agent_title">Mode Penghubung TV</string>
+    <string name="agent_intro">HP ini menggantikan NexbillAgent/Termux: TV Android di outlet menyala &amp; mati otomatis mengikuti sesi. Biarkan HP ini tetap di outlet, menyala, dan satu WiFi dengan TV.</string>
+    <string name="agent_status_label">Status</string>
+    <string name="agent_hub_off">Mati</string>
+    <string name="agent_hub_connecting">Menyambung ke NEXBILL…</string>
+    <string name="agent_hub_online">Online — siap menerima perintah dari dashboard</string>
+    <string name="agent_hub_rejected">Token ditolak — tempel token yang benar lalu aktifkan lagi</string>
+    <string name="agent_hub_error">Terputus — mencoba lagi otomatis</string>
+    <string name="agent_token_label">Token Relay Agent</string>
+    <string name="agent_token_hint">Tempel token dari menu Chat dashboard</string>
+    <string name="agent_paste">Tempel</string>
+    <string name="agent_token_help">Belum punya token? Di dashboard buka Kontrol Perangkat › Panduan &amp; Darurat › tab \"Pakai HP Android\" › kotak \"Baru: tanpa Termux\" › Minta token untuk HP. Tokennya dikirim ke menu Chat — salin, lalu tekan Tempel di sini.</string>
+    <string name="agent_enable">Aktifkan Mode Penghubung</string>
+    <string name="agent_disable">Matikan Mode Penghubung</string>
+    <string name="agent_token_invalid">Token tidak valid. Salin ulang dari menu Chat dashboard.</string>
+    <string name="agent_tv_section">TV Android di outlet</string>
+    <string name="agent_tv_help">Di setiap TV: Settings › Device Preferences › About › tekan \"Build\" 7 kali → kembali ke Developer options → nyalakan \"Network debugging\" (ADB over network). Lalu tekan Hubungkan di bawah dan pilih Izinkan di layar TV (centang \"Always allow\").</string>
+    <string name="agent_scan">Cari TV di WiFi ini</string>
+    <string name="agent_scanning">Mencari TV… (±10 detik)</string>
+    <string name="agent_scan_none">Tidak ada TV dengan Network debugging di WiFi ini. Pastikan HP &amp; TV satu WiFi dan Network debugging aktif, atau isi IP TV manual.</string>
+    <string name="agent_no_wifi">HP belum tersambung ke WiFi outlet.</string>
+    <string name="agent_ip_hint">IP TV, mis. 192.168.1.50</string>
+    <string name="agent_connect">Hubungkan</string>
+    <string name="agent_forget">Lupakan</string>
+    <string name="agent_waiting_allow">Lihat layar TV: pilih Izinkan &amp; centang \"Always allow\" (60 detik)…</string>
+    <string name="agent_state_ready">Terhubung</string>
+    <string name="agent_state_unauthorized">Belum diizinkan di TV — tekan Hubungkan</string>
+    <string name="agent_state_offline">Tidak terjangkau</string>
+    <string name="agent_state_found">Ditemukan — tekan Hubungkan</string>
+    <string name="agent_next_step">Langkah terakhir: di dashboard buka Kontrol Perangkat › Tambah Perangkat › TV (Android/Google TV) › isi nama &amp; IP TV → Simpan, lalu tes Nyalakan/Matikan.</string>
+    <string name="agent_open_dashboard">Buka Kontrol Perangkat</string>
+    <string name="agent_battery">Atur baterai aplikasi</string>
+    <string name="agent_battery_help">Supaya Android tidak menghentikan Mode Penghubung: atur Baterai aplikasi NEXBILL ke \"Tidak dibatasi\". Di Xiaomi/Oppo/Vivo/Realme nyalakan juga \"Mulai otomatis\", dan cas HP ini terus.</string>
+    <string name="agent_channel_name">Mode Penghubung TV</string>
+    <string name="agent_notification_title">NEXBILL — Penghubung TV aktif</string>
+    <string name="agent_notification_text">TV menyala &amp; mati otomatis mengikuti sesi. Biarkan HP ini di outlet.</string>
+    <string name="agent_unsupported_tv">TV Samsung/LG belum didukung Mode Penghubung di aplikasi HP — untuk TV ini pakai NexbillAgent di PC.</string>
+    <string name="agent_unsupported_plug">Smart plug CozyLife belum didukung Mode Penghubung di aplikasi HP — pakai NexbillAgent di PC.</string>
+    <string name="agent_ip_invalid">IP TV harus alamat jaringan lokal (192.168.x.x, 10.x.x.x, atau 172.16–31.x.x).</string>
+</resources>

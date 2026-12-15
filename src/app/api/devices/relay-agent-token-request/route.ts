@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { db } from "@/db/client";
 import { outlets, relayAgents, supportThreads, supportMessages } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq, like, notLike } from "drizzle-orm";
 import { getSession } from "@/lib/auth/session";
 import { describeError } from "@/lib/api/error";
 import { forbidUnless } from "@/lib/auth/require-permission";
@@ -23,15 +23,26 @@ import { forbidUnless } from "@/lib/auth/require-permission";
  * "customer service" escape hatch this route's rejection message points outlets toward). An outlet
  * that genuinely needs a second/third agent (e.g. a second PC/TV) still gets one the normal way —
  * platform-admin creating it manually never goes through this one-per-outlet gate at all.
+ *
+ * 2026-12-15 — `{ "kind": "phone" }`: token KEDUA khusus HP Android (Mode Penghubung TV di aplikasi
+ * NEXBILL, android-agent/). Satu token tidak boleh dipakai dua perangkat sekaligus (hub mengganti
+ * koneksi lama), jadi outlet yang sudah punya agent PC tetap bisa menambah satu HP penghubung sendiri.
+ * Juga satu kali per outlet (dikenali dari akhiran nama agent).
  */
-export async function POST() {
+const PHONE_AGENT_SUFFIX = " — HP Android (Mode Penghubung)";
+
+export async function POST(req: Request) {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Belum login." }, { status: 401 });
     const denied = forbidUnless(session, ["manage_devices"], "Role kamu tidak punya izin meminta token Relay Agent.");
     if (denied) return denied;
 
-    const [existing] = await db.select({ id: relayAgents.id }).from(relayAgents).where(eq(relayAgents.outletId, session.outletId)).limit(1);
+    const body = (await req.json().catch(() => ({}))) as { kind?: unknown };
+    const phone = body.kind === "phone";
+    const [existing] = phone
+      ? await db.select({ id: relayAgents.id }).from(relayAgents).where(and(eq(relayAgents.outletId, session.outletId), like(relayAgents.name, `%${PHONE_AGENT_SUFFIX}`))).limit(1)
+      : await db.select({ id: relayAgents.id }).from(relayAgents).where(and(eq(relayAgents.outletId, session.outletId), notLike(relayAgents.name, `%${PHONE_AGENT_SUFFIX}`))).limit(1);
     if (existing) {
       return NextResponse.json(
         {
@@ -46,14 +57,14 @@ export async function POST() {
     if (!outlet) return NextResponse.json({ error: "Outlet tidak ditemukan." }, { status: 404 });
 
     const token = randomBytes(24).toString("hex");
-    const [agent] = await db.insert(relayAgents).values({ outletId: outlet.id, name: `${outlet.name} — Relay Agent`, token }).returning();
+    const [agent] = await db.insert(relayAgents).values({ outletId: outlet.id, name: phone ? `${outlet.name}${PHONE_AGENT_SUFFIX}` : `${outlet.name} — Relay Agent`, token }).returning();
 
     const now = new Date().toISOString();
     const [thread] = await db
       .insert(supportThreads)
       .values({
         outletId: outlet.id,
-        subject: "Token Relay Agent (TV)",
+        subject: phone ? "Token Mode Penghubung TV (HP Android)" : "Token Relay Agent (TV)",
         category: "kendala_teknis",
         status: "resolved", // fulfilled instantly below — nothing left for a human to action
         lastMessageAt: now,
@@ -63,13 +74,17 @@ export async function POST() {
       threadId: thread.id,
       sender: "outlet",
       senderName: session.name,
-      body: "Halo tim NEXBILL, saya ingin mengaktifkan kontrol TV (Android/Google TV) untuk outlet ini. Mohon dibuatkan token Relay Agent-nya. Terima kasih.",
+      body: phone
+        ? "Halo tim NEXBILL, saya ingin memakai HP Android sebagai penghubung TV (Mode Penghubung di aplikasi NEXBILL). Mohon dibuatkan tokennya. Terima kasih."
+        : "Halo tim NEXBILL, saya ingin mengaktifkan kontrol TV (Android/Google TV) untuk outlet ini. Mohon dibuatkan token Relay Agent-nya. Terima kasih.",
     });
     await db.insert(supportMessages).values({
       threadId: thread.id,
       sender: "platform_admin",
       senderName: "NEXBILL (Otomatis)",
-      body: `Token Relay Agent kamu sudah dibuat otomatis:\n\n${token}\n\nLangkah selanjutnya: buka halaman Devices di dashboard, buka panduan "TV (Android/Google TV) via NexbillAgent", lanjut dari Langkah 2 (unduh NexbillAgent.exe) — saat aplikasi minta "Masukkan Agent Token", tempel token di atas. Simpan baik-baik, token ini hanya ditampilkan sekali di sini dan tidak bisa diminta ulang lewat tombol yang sama.`,
+      body: phone
+        ? `Token Mode Penghubung TV untuk HP Android sudah dibuat otomatis:\n\n${token}\n\nLangkah selanjutnya: di HP outlet buka aplikasi Android NEXBILL › Mode Penghubung TV (tombol "Buka Mode Penghubung" di Kontrol Perangkat › Panduan & Darurat › tab "Pakai HP Android"), tekan Tempel lalu Aktifkan, kemudian Cari TV dan Hubungkan. Token ini hanya untuk SATU HP — jangan dipakai juga di NexbillAgent PC.`
+        : `Token Relay Agent kamu sudah dibuat otomatis:\n\n${token}\n\nLangkah selanjutnya: buka halaman Devices di dashboard, buka panduan "TV (Android/Google TV) via NexbillAgent", lanjut dari Langkah 2 (unduh NexbillAgent.exe) — saat aplikasi minta "Masukkan Agent Token", tempel token di atas. Simpan baik-baik, token ini hanya ditampilkan sekali di sini dan tidak bisa diminta ulang lewat tombol yang sama.`,
     });
 
     return NextResponse.json({ ok: true, threadId: thread.id, agentId: agent.id });

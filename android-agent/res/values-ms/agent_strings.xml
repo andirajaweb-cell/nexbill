@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Penghubung TV (android-agent). Default = Bahasa Indonesia. Disalin ke proyek Android oleh android-agent/apply.ps1. -->
+<resources>
+    <string name="agent_title">Mod Penghubung TV</string>
+    <string name="agent_intro">Telefon ini menggantikan NexbillAgent/Termux: TV Android di outlet hidup &amp; mati secara automatik mengikut sesi. Biarkan telefon ini di outlet, hidup, dan satu WiFi dengan TV.</string>
+    <string name="agent_status_label">Status</string>
+    <string name="agent_hub_off">Mati</string>
+    <string name="agent_hub_connecting">Menyambung ke NEXBILL…</string>
+    <string name="agent_hub_online">Dalam talian — sedia menerima arahan dari papan pemuka</string>
+    <string name="agent_hub_rejected">Token ditolak — tampal token yang betul dan aktifkan semula</string>
+    <string name="agent_hub_error">Terputus — mencuba semula secara automatik</string>
+    <string name="agent_token_label">Token Relay Agent</string>
+    <string name="agent_token_hint">Tampal token dari menu Chat papan pemuka</string>
+    <string name="agent_paste">Tampal</string>
+    <string name="agent_token_help">Belum ada token? Di papan pemuka buka Kawalan Peranti › Panduan &amp; Kecemasan › tab \"Guna Telefon Android\" › kotak \"Baharu: tanpa Termux\" › Minta token untuk telefon. Token dihantar ke menu Chat — salin, kemudian tekan Tampal di sini.</string>
+    <string name="agent_enable">Aktifkan Mod Penghubung</string>
+    <string name="agent_disable">Matikan Mod Penghubung</string>
+    <string name="agent_token_invalid">Token tidak sah. Salin semula dari menu Chat papan pemuka.</string>
+    <string name="agent_tv_section">TV Android di outlet</string>
+    <string name="agent_tv_help">Di setiap TV: Settings › Device Preferences › About › tekan \"Build\" 7 kali → kembali ke Developer options → hidupkan \"Network debugging\" (ADB over network). Kemudian tekan Sambung di bawah dan pilih Benarkan di skrin TV (tanda \"Always allow\").</string>
+    <string name="agent_scan">Cari TV di WiFi ini</string>
+    <string name="agent_scanning">Mencari TV… (±10 saat)</string>
+    <string name="agent_scan_none">Tiada TV dengan Network debugging di WiFi ini. Pastikan telefon &amp; TV satu WiFi dan Network debugging hidup, atau isi IP TV secara manual.</string>
+    <string name="agent_no_wifi">Telefon belum bersambung ke WiFi outlet.</string>
+    <string name="agent_ip_hint">IP TV, cth. 192.168.1.50</string>
+    <string name="agent_connect">Sambung</string>
+    <string name="agent_forget">Lupakan</string>
+    <string name="agent_waiting_allow">Lihat skrin TV: pilih Benarkan &amp; tanda \"Always allow\" (60 saat)…</string>
+    <string name="agent_state_ready">Bersambung</string>
+    <string name="agent_state_unauthorized">Belum dibenarkan di TV — tekan Sambung</string>
+    <string name="agent_state_offline">Tidak dapat dicapai</string>
+    <string name="agent_state_found">Ditemui — tekan Sambung</string>
+    <string name="agent_next_step">Langkah terakhir: di papan pemuka buka Kawalan Peranti › Tambah Peranti › TV (Android/Google TV) › isi nama &amp; IP TV → Simpan, kemudian uji Hidup/Mati.</string>
+    <string name="agent_open_dashboard">Buka Kawalan Peranti</string>
+    <string name="agent_battery">Tetapan bateri aplikasi</string>
+    <string name="agent_battery_help">Supaya Android tidak menghentikan Mod Penghubung: tetapkan Bateri aplikasi NEXBILL kepada \"Tidak terhad\". Di Xiaomi/Oppo/Vivo/Realme hidupkan juga \"Mula automatik\", dan cas telefon ini sentiasa.</string>
+    <string name="agent_channel_name">Mod Penghubung TV</string>
+    <string name="agent_notification_title">NEXBILL — Penghubung TV aktif</string>
+    <string name="agent_notification_text">TV hidup &amp; mati mengikut sesi. Biarkan telefon ini di outlet.</string>
+    <string name="agent_unsupported_tv">TV Samsung/LG belum disokong Mod Penghubung di aplikasi telefon — gunakan NexbillAgent di PC untuk TV ini.</string>
+    <string name="agent_unsupported_plug">Smart plug CozyLife belum disokong Mod Penghubung di aplikasi telefon — gunakan NexbillAgent di PC.</string>
+    <string name="agent_ip_invalid">IP TV mesti alamat rangkaian setempat (192.168.x.x, 10.x.x.x, atau 172.16–31.x.x).</string>
+</resources>

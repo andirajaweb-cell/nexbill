@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Penghubung TV (android-agent). Default = Bahasa Indonesia. Disalin ke proyek Android oleh android-agent/apply.ps1. -->
+<resources>
+    <string name="agent_title">โหมดเชื่อมต่อทีวี</string>
+    <string name="agent_intro">มือถือเครื่องนี้ใช้แทน NexbillAgent/Termux: ทีวี Android ในร้านเปิดปิดอัตโนมัติตามเซสชัน วางมือถือไว้ที่ร้าน เปิดเครื่อง และใช้ WiFi เดียวกับทีวี</string>
+    <string name="agent_status_label">สถานะ</string>
+    <string name="agent_hub_off">ปิดอยู่</string>
+    <string name="agent_hub_connecting">กำลังเชื่อมต่อ NEXBILL…</string>
+    <string name="agent_hub_online">ออนไลน์ — พร้อมรับคำสั่งจากแดชบอร์ด</string>
+    <string name="agent_hub_rejected">โทเคนถูกปฏิเสธ — วางโทเคนที่ถูกต้องแล้วเปิดใช้อีกครั้ง</string>
+    <string name="agent_hub_error">การเชื่อมต่อขาด — กำลังลองใหม่อัตโนมัติ</string>
+    <string name="agent_token_label">โทเคน Relay Agent</string>
+    <string name="agent_token_hint">วางโทเคนจากเมนูแชทในแดชบอร์ด</string>
+    <string name="agent_paste">วาง</string>
+    <string name="agent_token_help">ยังไม่มีโทเคน? ในแดชบอร์ดเปิด ควบคุมอุปกรณ์ › คู่มือและเหตุฉุกเฉิน › แท็บ \"ใช้มือถือ Android\" › กล่อง \"ใหม่: ไม่ต้องใช้ Termux\" › ขอโทเค็นสำหรับมือถือ โทเคนจะส่งไปที่เมนูแชท — คัดลอกแล้วกดวางที่นี่</string>
+    <string name="agent_enable">เปิดโหมดเชื่อมต่อ</string>
+    <string name="agent_disable">ปิดโหมดเชื่อมต่อ</string>
+    <string name="agent_token_invalid">โทเคนไม่ถูกต้อง คัดลอกใหม่จากเมนูแชทในแดชบอร์ด</string>
+    <string name="agent_tv_section">ทีวี Android ในร้าน</string>
+    <string name="agent_tv_help">ที่ทีวีทุกเครื่อง: Settings › Device Preferences › About › กด \"Build\" 7 ครั้ง → กลับไปที่ Developer options → เปิด \"Network debugging\" (ADB over network) แล้วกดเชื่อมต่อด้านล่าง และเลือกอนุญาตบนจอทีวี (ติ๊ก \"Always allow\")</string>
+    <string name="agent_scan">ค้นหาทีวีใน WiFi นี้</string>
+    <string name="agent_scanning">กำลังค้นหา… (ประมาณ 10 วินาที)</string>
+    <string name="agent_scan_none">ไม่พบทีวีที่เปิด Network debugging ใน WiFi นี้ ตรวจสอบว่ามือถือและทีวีใช้ WiFi เดียวกันและเปิด Network debugging แล้ว หรือใส่ IP ทีวีเอง</string>
+    <string name="agent_no_wifi">มือถือยังไม่ได้เชื่อมต่อ WiFi ของร้าน</string>
+    <string name="agent_ip_hint">IP ทีวี เช่น 192.168.1.50</string>
+    <string name="agent_connect">เชื่อมต่อ</string>
+    <string name="agent_forget">ลืม</string>
+    <string name="agent_waiting_allow">ดูที่จอทีวี: เลือกอนุญาตและติ๊ก \"Always allow\" (60 วินาที)…</string>
+    <string name="agent_state_ready">เชื่อมต่อแล้ว</string>
+    <string name="agent_state_unauthorized">ยังไม่ได้อนุญาตบนทีวี — กดเชื่อมต่อ</string>
+    <string name="agent_state_offline">เข้าถึงไม่ได้</string>
+    <string name="agent_state_found">พบแล้ว — กดเชื่อมต่อ</string>
+    <string name="agent_next_step">ขั้นสุดท้าย: ในแดชบอร์ดเปิด ควบคุมอุปกรณ์ › เพิ่มอุปกรณ์ › ทีวี (Android/Google TV) › ใส่ชื่อและ IP ทีวี → บันทึก แล้วทดสอบเปิด/ปิด</string>
+    <string name="agent_open_dashboard">เปิดควบคุมอุปกรณ์</string>
+    <string name="agent_battery">ตั้งค่าแบตเตอรี่ของแอป</string>
+    <string name="agent_battery_help">เพื่อไม่ให้ Android หยุดโหมดเชื่อมต่อ: ตั้งแบตเตอรี่ของแอป NEXBILL เป็น \"ไม่จำกัด\" ใน Xiaomi/Oppo/Vivo/Realme ให้เปิด \"เริ่มอัตโนมัติ\" ด้วย และเสียบชาร์จมือถือไว้</string>
+    <string name="agent_channel_name">โหมดเชื่อมต่อทีวี</string>
+    <string name="agent_notification_title">NEXBILL — การเชื่อมต่อทีวีทำงานอยู่</string>
+    <string name="agent_notification_text">ทีวีเปิดปิดตามเซสชัน วางมือถือไว้ที่ร้าน</string>
+    <string name="agent_unsupported_tv">โหมดเชื่อมต่อในแอปมือถือยังไม่รองรับทีวี Samsung/LG — ใช้ NexbillAgent บนพีซีสำหรับทีวีนี้</string>
+    <string name="agent_unsupported_plug">โหมดเชื่อมต่อในแอปมือถือยังไม่รองรับปลั๊ก CozyLife — ใช้ NexbillAgent บนพีซี</string>
+    <string name="agent_ip_invalid">IP ทีวีต้องเป็นที่อยู่เครือข่ายภายใน (192.168.x.x, 10.x.x.x หรือ 172.16–31.x.x)</string>
+</resources>

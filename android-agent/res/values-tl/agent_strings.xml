@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Penghubung TV (android-agent). Default = Bahasa Indonesia. Disalin ke proyek Android oleh android-agent/apply.ps1. -->
+<resources>
+    <string name="agent_title">TV Bridge Mode</string>
+    <string name="agent_intro">Pinapalitan ng phone na ito ang NexbillAgent/Termux: awtomatikong bumubukas at namamatay ang mga Android TV ayon sa session. Iwan ang phone sa outlet, naka-on, at nasa parehong WiFi ng mga TV.</string>
+    <string name="agent_status_label">Status</string>
+    <string name="agent_hub_off">Naka-off</string>
+    <string name="agent_hub_connecting">Kumokonekta sa NEXBILL…</string>
+    <string name="agent_hub_online">Online — handa sa mga utos mula sa dashboard</string>
+    <string name="agent_hub_rejected">Tinanggihan ang token — i-paste ang tamang token at i-enable ulit</string>
+    <string name="agent_hub_error">Nadiskonekta — awtomatikong sumusubok ulit</string>
+    <string name="agent_token_label">Relay Agent token</string>
+    <string name="agent_token_hint">I-paste ang token mula sa Chat ng dashboard</string>
+    <string name="agent_paste">I-paste</string>
+    <string name="agent_token_help">Wala pang token? Sa dashboard buksan ang Device Control › Gabay at Emergency › tab na \"Gamitin ang Android phone\" › kahong \"Bago: walang Termux\" › Humiling ng token para sa phone. Darating ito sa Chat — kopyahin, tapos pindutin ang I-paste dito.</string>
+    <string name="agent_enable">I-enable ang Bridge Mode</string>
+    <string name="agent_disable">I-off ang Bridge Mode</string>
+    <string name="agent_token_invalid">Hindi wastong token. Kopyahin ulit mula sa Chat ng dashboard.</string>
+    <string name="agent_tv_section">Mga Android TV sa outlet</string>
+    <string name="agent_tv_help">Sa bawat TV: Settings › Device Preferences › About › pindutin ang \"Build\" nang 7 beses → bumalik sa Developer options → i-on ang \"Network debugging\" (ADB over network). Pagkatapos pindutin ang Ikonekta sa ibaba at piliin ang Allow sa TV (i-tsek ang \"Always allow\").</string>
+    <string name="agent_scan">Hanapin ang mga TV sa WiFi na ito</string>
+    <string name="agent_scanning">Naghahanap… (mga 10 segundo)</string>
+    <string name="agent_scan_none">Walang TV na may Network debugging sa WiFi na ito. Siguraduhing parehong WiFi ang phone at TV at naka-on ang Network debugging, o ilagay ang IP ng TV.</string>
+    <string name="agent_no_wifi">Hindi pa nakakonekta ang phone sa WiFi ng outlet.</string>
+    <string name="agent_ip_hint">IP ng TV, hal. 192.168.1.50</string>
+    <string name="agent_connect">Ikonekta</string>
+    <string name="agent_forget">Kalimutan</string>
+    <string name="agent_waiting_allow">Tingnan ang TV: piliin ang Allow at i-tsek ang \"Always allow\" (60 segundo)…</string>
+    <string name="agent_state_ready">Nakakonekta</string>
+    <string name="agent_state_unauthorized">Hindi pa pinapayagan sa TV — pindutin ang Ikonekta</string>
+    <string name="agent_state_offline">Hindi maabot</string>
+    <string name="agent_state_found">Nahanap — pindutin ang Ikonekta</string>
+    <string name="agent_next_step">Huling hakbang: sa dashboard buksan ang Device Control › Add Device › TV (Android/Google TV) › ilagay ang pangalan at IP ng TV → Save, tapos subukan ang On/Off.</string>
+    <string name="agent_open_dashboard">Buksan ang Device Control</string>
+    <string name="agent_battery">Battery settings ng app</string>
+    <string name="agent_battery_help">Para hindi ihinto ng Android ang Bridge Mode: itakda ang Battery ng NEXBILL app sa \"Unrestricted\". Sa Xiaomi/Oppo/Vivo/Realme i-on din ang \"Autostart\", at panatilihing naka-charge ang phone.</string>
+    <string name="agent_channel_name">TV Bridge Mode</string>
+    <string name="agent_notification_title">NEXBILL — aktibo ang TV bridge</string>
+    <string name="agent_notification_text">Bumubukas at namamatay ang TV ayon sa session. Iwan ang phone sa outlet.</string>
+    <string name="agent_unsupported_tv">Hindi pa suportado ng Bridge Mode sa phone ang Samsung/LG TV — gamitin ang NexbillAgent sa PC para sa TV na ito.</string>
+    <string name="agent_unsupported_plug">Hindi pa suportado ng Bridge Mode sa phone ang CozyLife smart plug — gamitin ang NexbillAgent sa PC.</string>
+    <string name="agent_ip_invalid">Dapat lokal na network address ang IP ng TV (192.168.x.x, 10.x.x.x, o 172.16–31.x.x).</string>
+</resources>

@@ -21,8 +21,8 @@
     "path": "./nexbill-upload.keystore",
     "alias": "nexbill"
   },
-  "appVersionName": "1.0.2",
-  "appVersionCode": 3,
+  "appVersionName": "1.1.0",
+  "appVersionCode": 4,
   "shortcuts": [
     {
       "name": "Rental PS",
@@ -58,5 +58,5 @@
   "fingerprints": [],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
-  "appVersion": "1.0.2"
+  "appVersion": "1.1.0"
 }

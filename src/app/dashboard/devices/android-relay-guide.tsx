@@ -6,8 +6,12 @@ import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-devices-guide";
 import "@/lib/i18n/dict-devices-guide-detail";
 import "@/lib/i18n/dict-devices-guide-levels";
+import "@/lib/i18n/dict-devices-phone-app";
 import { RelayIllustration, relayIllustrationLang, type RelayIllustrationKind } from "@/components/devices/AndroidRelayIllustrations";
 import { ANDROID_GUIDE_URL } from "@/components/devices/AndroidRelayVisualGuide";
+import { showAlert } from "@/lib/ui/dialog";
+import { SITE_URL } from "@/lib/site-config";
+import { ANDROID_BETA_PATH, ANDROID_PACKAGE } from "@/lib/android-beta";
 
 /**
  * Panduan memasang Relay Agent di HP ANDROID (bukan PC) untuk outlet yang awam teknologi.
@@ -24,6 +28,79 @@ export const ANDROID_INSTALL_COMMAND =
   "apt update && yes | apt full-upgrade && apt install -y curl && curl -fsSL https://www.nexbill.id/downloads/nexbill-agent/android/install.sh | bash";
 const TERMUX_URL = "https://f-droid.org/packages/com.termux/";
 const TERMUX_BOOT_URL = "https://f-droid.org/packages/com.termux.boot/";
+
+/**
+ * Membuka layar Mode Penghubung TV di aplikasi Android NEXBILL (android-agent/, deep link nexbill://agent).
+ * Belum terpasang → halaman pendaftaran uji tertutup Android.
+ */
+const PHONE_AGENT_INTENT = `intent://agent#Intent;scheme=nexbill;package=${ANDROID_PACKAGE};S.browser_fallback_url=${encodeURIComponent(`${SITE_URL}${ANDROID_BETA_PATH}`)};end`;
+
+/**
+ * Mode Penghubung TV di aplikasi Android NEXBILL (2026-12-15): HP outlet menggantikan NexbillAgent/Termux
+ * untuk TV Android/Google TV — tempel token, cari TV, hubungkan. Samsung/LG menyusul (tetap PC).
+ */
+function PhoneAppBridgeCard() {
+  const { t } = useDashboardLang();
+  const [requesting, setRequesting] = useState(false);
+  const requestPhoneToken = async () => {
+    setRequesting(true);
+    try {
+      const res = await fetch("/api/devices/relay-agent-token-request", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "phone" }) });
+      const data = await res.json().catch(() => ({}));
+      await showAlert(res.ok ? t("devices.guide.phoneApp.tokenSent", "Token untuk HP sudah dibuat dan dikirim ke menu Chat/Bantuan. Buka menu Chat di HP outlet, salin tokennya, lalu tekan \"Buka Mode Penghubung\".") : (data.error ?? res.statusText));
+    } finally {
+      setRequesting(false);
+    }
+  };
+  const steps = [
+    <>
+      {t("devices.guide.phoneApp.s1", "Pasang atau perbarui aplikasi Android NEXBILL (versi 1.1.0 ke atas) di HP yang selalu di outlet. Aplikasinya masih uji tertutup — daftar dulu lewat halaman Android Beta.")}
+      <div className="mt-1.5">
+        <a className={linkButtonCls} href={`${SITE_URL}${ANDROID_BETA_PATH}`} target="_blank" rel="noopener noreferrer">
+          {t("devices.guide.phoneApp.betaLink", "Daftar uji Android")}
+        </a>
+      </div>
+    </>,
+    <>
+      {t("devices.guide.phoneApp.s2", "Minta token khusus HP — dikirim ke menu Chat/Bantuan. Satu token hanya untuk satu perangkat, jadi HP ini tidak memakai token NexbillAgent PC.")}
+      <div className="mt-1.5">
+        <Button className="text-xs" onClick={requestPhoneToken} disabled={requesting}>
+          {requesting ? t("devices.guide.tv.requesting", "Mengirim...") : t("devices.guide.phoneApp.requestToken", "Minta token untuk HP")}
+        </Button>
+      </div>
+    </>,
+    <>
+      {t("devices.guide.phoneApp.s3", "Di HP outlet, buka halaman ini lalu tekan tombol di bawah — layar Mode Penghubung TV terbuka di aplikasi NEXBILL.")}
+      <div className="mt-1.5">
+        <a className={linkButtonCls} href={PHONE_AGENT_INTENT}>
+          {t("devices.guide.phoneApp.open", "Buka Mode Penghubung")}
+        </a>
+      </div>
+    </>,
+    t("devices.guide.phoneApp.s4", "Tekan Tempel (token dari Chat) → Aktifkan Mode Penghubung → status jadi Online."),
+    t("devices.guide.phoneApp.s5", "Di setiap TV nyalakan Network debugging (Developer options). Di HP tekan Cari TV → Hubungkan → di TV pilih Izinkan dan centang \"Always allow\"."),
+    t("devices.guide.phoneApp.s6", "Kontrol Perangkat › Tambah Perangkat › TV (Android/Google TV) › isi nama & IP TV → Simpan → tes Nyalakan/Matikan. Atur baterai aplikasi NEXBILL ke \"Tidak dibatasi\" supaya tidak dihentikan Android."),
+  ];
+  return (
+    <div className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold text-emerald-200">{t("devices.guide.phoneApp.title", "Baru: tanpa Termux — Mode Penghubung di aplikasi Android NEXBILL")}</span>
+        <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">{t("devices.guide.phoneApp.badge", "Android TV / Google TV")}</span>
+      </div>
+      <p className="text-neutral-300">
+        {t("devices.guide.phoneApp.intro", "HP Android di outlet bisa langsung jadi penghubung TV dari aplikasi NEXBILL: tempel token, cari TV, hubungkan — tanpa Termux dan tanpa mengetik perintah. Untuk sementara khusus TV Android/Google TV; TV Samsung/LG tetap lewat NexbillAgent di PC. Cara Termux di bawah tetap bisa dipakai.")}
+      </p>
+      <ol className="space-y-1.5">
+        {steps.map((row, i) => (
+          <li key={i} className="flex gap-2.5">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-300">{i + 1}</span>
+            <span className="min-w-0 flex-1">{row}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 const linkButtonCls =
   "inline-block rounded-lg px-3 py-2 text-xs font-medium transition bg-white/5 border border-white/10 text-neutral-100 hover:bg-white/10 hover:border-cyan-400/40";
@@ -130,6 +207,7 @@ export function AndroidRelayGuide({
     ];
     return (
       <div className="space-y-3">
+        <PhoneAppBridgeCard />
         <ol className="space-y-2">
           {rows.map((row, i) => (
             <li key={i} className="flex gap-2.5 rounded-lg border border-neutral-800 bg-white/[0.015] p-2.5">
@@ -144,6 +222,7 @@ export function AndroidRelayGuide({
   }
   return (
     <div className="space-y-4">
+      <PhoneAppBridgeCard />
       <p>
         {t(
           "devices.guide.android.intro",

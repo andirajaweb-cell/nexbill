@@ -149,6 +149,10 @@ try {
     }
   }
 
+  # 3b) Mode Penghubung TV (..\android-agent): kode Java + manifest dipasang ulang SETIAP build,
+  #     karena bubblewrap update menghapus semua tambahan di proyek Android.
+  & (Join-Path $PSScriptRoot "..\android-agent\apply.ps1") -AndroidDir $PSScriptRoot
+
   # 4) Build AAB (Play Store) + APK (uji). Bubblewrap menanyakan password keystore & key -
   #    keduanya sama dengan yang dibuat di langkah 2. Build pertama mengunduh Gradle (lama).
   Ensure-Jdk64

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Penghubung TV (android-agent). Default = Bahasa Indonesia. Disalin ke proyek Android oleh android-agent/apply.ps1. -->
+<resources>
+    <string name="agent_title">TV Bridge Mode</string>
+    <string name="agent_intro">This phone replaces NexbillAgent/Termux: Android TVs in the outlet turn on &amp; off automatically with each session. Keep this phone in the outlet, switched on, and on the same WiFi as the TVs.</string>
+    <string name="agent_status_label">Status</string>
+    <string name="agent_hub_off">Off</string>
+    <string name="agent_hub_connecting">Connecting to NEXBILL…</string>
+    <string name="agent_hub_online">Online — ready for commands from the dashboard</string>
+    <string name="agent_hub_rejected">Token rejected — paste the correct token and enable again</string>
+    <string name="agent_hub_error">Disconnected — retrying automatically</string>
+    <string name="agent_token_label">Relay Agent token</string>
+    <string name="agent_token_hint">Paste the token from the dashboard Chat</string>
+    <string name="agent_paste">Paste</string>
+    <string name="agent_token_help">No token yet? In the dashboard open Device Control › Guide &amp; Emergency › \"Use an Android phone\" tab › \"New: no Termux\" box › Request phone token. It arrives in the Chat menu — copy it, then tap Paste here.</string>
+    <string name="agent_enable">Enable Bridge Mode</string>
+    <string name="agent_disable">Turn off Bridge Mode</string>
+    <string name="agent_token_invalid">Invalid token. Copy it again from the dashboard Chat.</string>
+    <string name="agent_tv_section">Android TVs in the outlet</string>
+    <string name="agent_tv_help">On every TV: Settings › Device Preferences › About › press \"Build\" 7 times → go back to Developer options → turn on \"Network debugging\" (ADB over network). Then tap Connect below and choose Allow on the TV screen (tick \"Always allow\").</string>
+    <string name="agent_scan">Find TVs on this WiFi</string>
+    <string name="agent_scanning">Searching… (about 10 seconds)</string>
+    <string name="agent_scan_none">No TV with Network debugging found on this WiFi. Make sure the phone &amp; TV share the WiFi and Network debugging is on, or enter the TV IP manually.</string>
+    <string name="agent_no_wifi">This phone isn\'t connected to the outlet WiFi.</string>
+    <string name="agent_ip_hint">TV IP, e.g. 192.168.1.50</string>
+    <string name="agent_connect">Connect</string>
+    <string name="agent_forget">Forget</string>
+    <string name="agent_waiting_allow">Look at the TV: choose Allow &amp; tick \"Always allow\" (60 seconds)…</string>
+    <string name="agent_state_ready">Connected</string>
+    <string name="agent_state_unauthorized">Not allowed on the TV yet — tap Connect</string>
+    <string name="agent_state_offline">Unreachable</string>
+    <string name="agent_state_found">Found — tap Connect</string>
+    <string name="agent_next_step">Last step: in the dashboard open Device Control › Add Device › TV (Android/Google TV) › enter name &amp; TV IP → Save, then test On/Off.</string>
+    <string name="agent_open_dashboard">Open Device Control</string>
+    <string name="agent_battery">Battery settings for the app</string>
+    <string name="agent_battery_help">So Android doesn\'t stop Bridge Mode: set the NEXBILL app\'s Battery to \"Unrestricted\". On Xiaomi/Oppo/Vivo/Realme also enable \"Autostart\", and keep this phone charging.</string>
+    <string name="agent_channel_name">TV Bridge Mode</string>
+    <string name="agent_notification_title">NEXBILL — TV bridge active</string>
+    <string name="agent_notification_text">TVs switch on &amp; off with each session. Keep this phone in the outlet.</string>
+    <string name="agent_unsupported_tv">Samsung/LG TVs aren\'t supported by the phone app\'s Bridge Mode yet — use NexbillAgent on a PC for this TV.</string>
+    <string name="agent_unsupported_plug">CozyLife smart plugs aren\'t supported by the phone app\'s Bridge Mode yet — use NexbillAgent on a PC.</string>
+    <string name="agent_ip_invalid">The TV IP must be a local network address (192.168.x.x, 10.x.x.x, or 172.16–31.x.x).</string>
+</resources>

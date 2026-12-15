@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mode Penghubung TV (android-agent). Default = Bahasa Indonesia. Disalin ke proyek Android oleh android-agent/apply.ps1. -->
+<resources>
+    <string name="agent_title">Chế độ kết nối TV</string>
+    <string name="agent_intro">Điện thoại này thay cho NexbillAgent/Termux: TV Android ở cửa hàng tự bật/tắt theo phiên chơi. Để điện thoại ở cửa hàng, luôn bật và cùng WiFi với TV.</string>
+    <string name="agent_status_label">Trạng thái</string>
+    <string name="agent_hub_off">Đang tắt</string>
+    <string name="agent_hub_connecting">Đang kết nối NEXBILL…</string>
+    <string name="agent_hub_online">Trực tuyến — sẵn sàng nhận lệnh từ dashboard</string>
+    <string name="agent_hub_rejected">Token bị từ chối — dán đúng token rồi bật lại</string>
+    <string name="agent_hub_error">Mất kết nối — đang tự thử lại</string>
+    <string name="agent_token_label">Token Relay Agent</string>
+    <string name="agent_token_hint">Dán token từ mục Chat trên dashboard</string>
+    <string name="agent_paste">Dán</string>
+    <string name="agent_token_help">Chưa có token? Trên dashboard mở Điều khiển thiết bị › Hướng dẫn &amp; Khẩn cấp › tab \"Dùng điện thoại Android\" › ô \"Mới: không cần Termux\" › Yêu cầu token cho điện thoại. Token gửi vào mục Chat — sao chép rồi bấm Dán ở đây.</string>
+    <string name="agent_enable">Bật chế độ kết nối</string>
+    <string name="agent_disable">Tắt chế độ kết nối</string>
+    <string name="agent_token_invalid">Token không hợp lệ. Sao chép lại từ mục Chat.</string>
+    <string name="agent_tv_section">TV Android tại cửa hàng</string>
+    <string name="agent_tv_help">Trên mỗi TV: Settings › Device Preferences › About › bấm \"Build\" 7 lần → quay lại Developer options → bật \"Network debugging\" (ADB over network). Sau đó bấm Kết nối bên dưới và chọn Cho phép trên TV (đánh dấu \"Always allow\").</string>
+    <string name="agent_scan">Tìm TV trong WiFi này</string>
+    <string name="agent_scanning">Đang tìm… (khoảng 10 giây)</string>
+    <string name="agent_scan_none">Không thấy TV bật Network debugging trong WiFi này. Kiểm tra điện thoại &amp; TV cùng WiFi và đã bật Network debugging, hoặc nhập IP TV thủ công.</string>
+    <string name="agent_no_wifi">Điện thoại chưa kết nối WiFi của cửa hàng.</string>
+    <string name="agent_ip_hint">IP TV, vd. 192.168.1.50</string>
+    <string name="agent_connect">Kết nối</string>
+    <string name="agent_forget">Quên</string>
+    <string name="agent_waiting_allow">Xem màn hình TV: chọn Cho phép &amp; đánh dấu \"Always allow\" (60 giây)…</string>
+    <string name="agent_state_ready">Đã kết nối</string>
+    <string name="agent_state_unauthorized">Chưa được cho phép trên TV — bấm Kết nối</string>
+    <string name="agent_state_offline">Không kết nối được</string>
+    <string name="agent_state_found">Đã tìm thấy — bấm Kết nối</string>
+    <string name="agent_next_step">Bước cuối: trên dashboard mở Điều khiển thiết bị › Thêm thiết bị › TV (Android/Google TV) › nhập tên &amp; IP TV → Lưu, rồi thử Bật/Tắt.</string>
+    <string name="agent_open_dashboard">Mở Điều khiển thiết bị</string>
+    <string name="agent_battery">Cài đặt pin của ứng dụng</string>
+    <string name="agent_battery_help">Để Android không dừng chế độ kết nối: đặt Pin của ứng dụng NEXBILL thành \"Không hạn chế\". Trên Xiaomi/Oppo/Vivo/Realme bật thêm \"Tự khởi động\", và luôn sạc điện thoại.</string>
+    <string name="agent_channel_name">Chế độ kết nối TV</string>
+    <string name="agent_notification_title">NEXBILL — Kết nối TV đang chạy</string>
+    <string name="agent_notification_text">TV tự bật/tắt theo phiên. Để điện thoại ở cửa hàng.</string>
+    <string name="agent_unsupported_tv">Chế độ kết nối trên điện thoại chưa hỗ trợ TV Samsung/LG — dùng NexbillAgent trên PC cho TV này.</string>
+    <string name="agent_unsupported_plug">Chế độ kết nối trên điện thoại chưa hỗ trợ ổ cắm CozyLife — dùng NexbillAgent trên PC.</string>
+    <string name="agent_ip_invalid">IP TV phải là địa chỉ mạng nội bộ (192.168.x.x, 10.x.x.x hoặc 172.16–31.x.x).</string>
+</resources>
