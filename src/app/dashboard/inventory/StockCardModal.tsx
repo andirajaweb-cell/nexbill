@@ -6,7 +6,8 @@ import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import "@/lib/i18n/dict-inventory-opname";
 import { useCurrency } from "@/lib/currency/client";
-import type { StockCardRow } from "@/lib/inventory/opname-timing";
+import { stockCardForPeriod, stockCardPeriodRange, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
+import { outletDateYmd } from "@/lib/time/outlet-time";
 
 type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean };
 
@@ -31,6 +32,12 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const [error, setError] = useState("");
   const [tick, setTick] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
+  // Filter periode (WIB): semua / per tanggal / per bulan / per tahun.
+  const today = outletDateYmd(new Date());
+  const [periodKind, setPeriodKind] = useState<StockCardPeriodKind>("all");
+  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [year, setYear] = useState(today.slice(0, 4));
 
   // Batalkan baris dobel: baris pembalik merujuk baris asli (riwayat tetap utuh, append-only).
   const reverse = async (r: CardRow) => {
@@ -39,7 +46,7 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
         .replace("{desc}", r.note || r.type)
         .replace("{qty}", r.qty > 0 ? `+${r.qty}` : String(r.qty))
         .replace("{back}", -r.qty > 0 ? `+${-r.qty}` : String(-r.qty)),
-      { required: true, defaultValue: t("inventory.card.reverseDefault", "Input dobel"), confirmLabel: t("inventory.card.reverse", "Batalkan baris"), tone: "danger" }
+      { required: true, defaultValue: /stock opname/i.test(r.note ?? "") ? t("inventory.card.reverseDefaultOpname", "Opname salah hitung") : t("inventory.card.reverseDefault", "Input dobel"), confirmLabel: t("inventory.card.reverse", "Batalkan baris"), tone: "danger" }
     );
     if (reason === null) return;
     setBusyId(r.id);
@@ -72,11 +79,12 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const blockedText = (b: string) =>
     b === "purchase"
       ? t("inventory.card.blockedPurchase", "Batalkan lewat tab Belanja Supplier (Edit/Hapus invoice) supaya hutang/kas dan jurnalnya ikut dikoreksi.")
-      : b === "opname"
-        ? t("inventory.card.blockedOpname", "Batalkan lewat Riwayat Stock Opname (Edit/Hapus opname-nya).")
-        : t("inventory.card.blockedOther", "Berasal dari dokumen lain — batalkan lewat dokumen sumbernya.");
+      : t("inventory.card.blockedOther", "Berasal dari dokumen lain — batalkan lewat dokumen sumbernya.");
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const countMs = countAt ? Date.parse(countAt) : null;
+  const range = stockCardPeriodRange(periodKind, periodKind === "day" ? day : periodKind === "month" ? month : year);
+  const period = data ? stockCardForPeriod(data.rows, range) : null;
+  const yearOptions = Array.from({ length: 6 }, (_, i) => String(Number(today.slice(0, 4)) - i));
   const atCount = data && countMs !== null ? [...data.rows].reverse().find((r) => Date.parse(r.effectiveAt) <= countMs)?.balance ?? 0 : null;
 
   return (
@@ -115,6 +123,36 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                   {t("inventory.card.atCount", "Saldo kartu stok pada jam hitung ({time}): {qty} {unit}").replace("{time}", fmt(countAt!)).replace("{qty}", String(atCount + data.gap)).replace("{unit}", data.product.unit)}
                 </p>
               )}
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="text-neutral-400">{t("inventory.card.period", "Periode")}</span>
+                <select value={periodKind} onChange={(e) => setPeriodKind(e.target.value as StockCardPeriodKind)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1">
+                  <option value="all">{t("inventory.card.periodAll", "Semua")}</option>
+                  <option value="day">{t("inventory.card.periodDay", "Per tanggal")}</option>
+                  <option value="month">{t("inventory.card.periodMonth", "Per bulan")}</option>
+                  <option value="year">{t("inventory.card.periodYear", "Per tahun")}</option>
+                </select>
+                {periodKind === "day" && <input type="date" value={day} max={today} onChange={(e) => setDay(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1" />}
+                {periodKind === "month" && <input type="month" value={month} max={today.slice(0, 7)} onChange={(e) => setMonth(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1" />}
+                {periodKind === "year" && (
+                  <select value={year} onChange={(e) => setYear(e.target.value)} className="rounded-lg border border-neutral-700 bg-neutral-800 px-2 py-1">
+                    {yearOptions.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              {range && period && (
+                <p className="mb-2 rounded-lg border border-neutral-800 bg-black/30 p-2 text-neutral-300">
+                  {t("inventory.card.periodLine", "Saldo awal periode {open} + masuk {in} − keluar {out} = saldo akhir periode {close} {unit}")
+                    .replace("{open}", String(period.opening))
+                    .replace("{in}", String(period.totalIn))
+                    .replace("{out}", String(period.totalOut))
+                    .replace("{close}", String(period.closing))
+                    .replace("{unit}", data.product.unit)}
+                </p>
+              )}
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-neutral-800 text-left text-neutral-500">
@@ -127,14 +165,14 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                   </tr>
                 </thead>
                 <tbody>
-                  {data.rows.length === 0 && (
+                  {(period?.rows.length ?? 0) === 0 && (
                     <tr>
                       <td colSpan={canFix ? 6 : 5} className="py-3 text-neutral-500">
-                        {t("inventory.card.empty", "Belum ada mutasi tercatat.")}
+                        {range ? t("inventory.card.emptyPeriod", "Tidak ada mutasi pada periode ini.") : t("inventory.card.empty", "Belum ada mutasi tercatat.")}
                       </td>
                     </tr>
                   )}
-                  {data.rows.map((r) => {
+                  {(period?.rows ?? []).map((r) => {
                     const afterCount = countMs !== null && Date.parse(r.effectiveAt) > countMs;
                     return (
                       <tr key={r.id} className={`border-b border-neutral-900 align-top ${afterCount ? "bg-sky-500/5" : ""} ${r.reversed ? "opacity-50 line-through decoration-neutral-500" : ""}`}>
@@ -166,7 +204,7 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                             ) : (
                               !r.reversed && !r.isReversal && r.blocked && (
                                 <span className="text-[10px] text-neutral-600" title={blockedText(r.blocked)}>
-                                  {r.blocked === "purchase" ? t("inventory.card.viaPurchase", "via Belanja") : r.blocked === "opname" ? t("inventory.card.viaOpname", "via Opname") : ""}
+                                  {r.blocked === "purchase" ? t("inventory.card.viaPurchase", "via Belanja") : t("inventory.card.viaSource", "via dokumen")}
                                 </span>
                               )
                             )}

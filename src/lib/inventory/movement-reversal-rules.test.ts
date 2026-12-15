@@ -10,11 +10,13 @@ describe("pembatalan baris kartu stok", () => {
     expect(reversalPolicy({ ...base, type: "waste" })).toEqual({ allowed: true, kind: "adjustment" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Saldo awal kartu stok (rekonsiliasi)" })).toEqual({ allowed: true, kind: "ledger_only" });
   });
-  it("baris berdokumen dibatalkan lewat dokumennya", () => {
+  it("baris berdokumen (belanja, void, retur) dibatalkan lewat dokumennya", () => {
     expect(reversalPolicy({ ...base, type: "purchase_in", refId: "inv", refIsPurchaseInvoice: true })).toEqual({ allowed: false, block: "purchase" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Pembatalan/koreksi invoice pembelian X", refId: "inv", refIsPurchaseInvoice: true })).toEqual({ allowed: false, block: "purchase" });
-    expect(reversalPolicy({ ...base, type: "adjustment", note: "Stock opname 9/12/2026" })).toEqual({ allowed: false, block: "opname" });
-    expect(reversalPolicy({ ...base, type: "adjustment", refId: "opn", refIsOpname: true })).toEqual({ allowed: false, block: "opname" });
+    // Stock opname = penyesuaian, bukan kejadian — boleh dibatalkan per baris dari kartu stok.
+    expect(reversalPolicy({ ...base, type: "adjustment", note: "Stock opname 9/12/2026" })).toEqual({ allowed: true, kind: "opname" });
+    expect(reversalPolicy({ ...base, type: "adjustment", note: "Koreksi stock opname 9/12/2026" })).toEqual({ allowed: true, kind: "opname" });
+    expect(reversalPolicy({ ...base, type: "adjustment", refId: "opn", refIsOpname: true })).toEqual({ allowed: true, kind: "opname" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Void/refund item (order 1234)", refId: "order-1" })).toEqual({ allowed: false, block: "source_document" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Stok awal" })).toEqual({ allowed: false, block: "system" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Retur pembelian: rusak" })).toEqual({ allowed: false, block: "system" });

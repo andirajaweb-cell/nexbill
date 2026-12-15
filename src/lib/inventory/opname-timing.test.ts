@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildStockCard, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
+import { stockCardForPeriod, stockCardPeriodRange, buildStockCard, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 const now = Date.parse("2026-12-13T10:00:00.000Z");
 
@@ -108,5 +108,24 @@ describe("kunci idempoten Mode Hitung", () => {
     expect(isValidIdempotencyKey("short")).toBe(false);
     expect(isValidIdempotencyKey("idem'; drop table--")).toBe(false);
     expect(isValidIdempotencyKey(123)).toBe(false);
+  });
+});
+
+describe("filter periode kartu stok", () => {
+  it("rentang WIB untuk tanggal, bulan, tahun", () => {
+    expect(stockCardPeriodRange("day", "2026-10-20")).toEqual({ start: "2026-10-19T17:00:00.000Z", end: "2026-10-20T17:00:00.000Z" });
+    expect(stockCardPeriodRange("month", "2026-12")).toEqual({ start: "2026-11-30T17:00:00.000Z", end: "2026-12-31T17:00:00.000Z" });
+    expect(stockCardPeriodRange("year", "2026")).toEqual({ start: "2025-12-31T17:00:00.000Z", end: "2026-12-31T17:00:00.000Z" });
+    expect(stockCardPeriodRange("month", "2026-1")).toBeNull();
+    expect(stockCardPeriodRange("all", "")).toBeNull();
+  });
+  it("saldo awal periode + Σ masuk − Σ keluar = saldo akhir periode", () => {
+    const m = (id: string, qty: number, at: string) => ({ id, type: "x", qty, note: null, effectiveAt: at, createdAt: at });
+    const card = buildStockCard([m("a", 12, "2026-09-24T05:00:00Z"), m("b", -1, "2026-10-18T04:00:00Z"), m("c", 12, "2026-10-20T05:00:00Z"), m("d", -2, "2026-11-02T05:00:00Z")], 21);
+    const oct = stockCardForPeriod(card.rows, stockCardPeriodRange("month", "2026-10"));
+    expect(oct.opening).toBe(12);
+    expect([oct.totalIn, oct.totalOut, oct.closing]).toEqual([12, 1, 23]);
+    expect(oct.rows.map((r) => r.id)).toEqual(["b", "c"]);
+    expect(stockCardForPeriod(card.rows, null).closing).toBe(21);
   });
 });

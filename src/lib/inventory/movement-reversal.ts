@@ -1,6 +1,8 @@
 import { and, eq, like, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { journalEntries, products, purchaseInvoices, stockMovements, stockOpnames } from "@/db/schema";
+import { journalEntries, products, purchaseInvoices, stockMovements, stockOpnameItems, stockOpnames } from "@/db/schema";
+import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
+import { isoDateKeys, legacyOpnameNoteDate } from "./opname-timing";
 import { lockEntity, voidJournal } from "@/lib/accounting/journal";
 import { logAudit } from "@/lib/audit/log";
 import { onStockIn, onStockOut } from "./costing";
@@ -8,7 +10,6 @@ import { REVERSAL_NOTE_PREFIX, reversalPolicy } from "./movement-reversal-rules"
 
 const BLOCK_MESSAGE: Record<string, string> = {
   purchase: "Baris belanja supplier dibatalkan lewat tab Belanja Supplier (Edit atau Hapus invoice-nya), supaya hutang/kas dan jurnalnya ikut dikoreksi.",
-  opname: "Baris stock opname dibatalkan lewat Riwayat Stock Opname (Edit atau Hapus opname-nya).",
   source_document: "Baris ini berasal dari dokumen lain (pembatalan penjualan, sparepart, koreksi invoice) — batalkan lewat dokumen sumbernya.",
   system: "Baris buatan sistem ini tidak bisa dibatalkan dari kartu stok.",
   already_reversed: "Baris ini sudah dibatalkan.",
@@ -32,7 +33,7 @@ export async function reverseStockMovement(input: { outletId: string; movementId
     if (!p || p.outletId !== input.outletId) throw Object.assign(new Error("Baris kartu stok tidak ditemukan."), { status: 404 });
 
     const [inv] = m.refOrderId ? await tx.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(eq(purchaseInvoices.id, m.refOrderId)).limit(1) : [];
-    const [opn] = m.refOrderId ? await tx.select({ id: stockOpnames.id }).from(stockOpnames).where(eq(stockOpnames.id, m.refOrderId)).limit(1) : [];
+    const [opn] = m.refOrderId ? await tx.select({ id: stockOpnames.id, opnameDate: stockOpnames.opnameDate }).from(stockOpnames).where(eq(stockOpnames.id, m.refOrderId)).limit(1) : [];
     const [rev] = await tx
       .select({ id: stockMovements.id })
       .from(stockMovements)
@@ -43,6 +44,22 @@ export async function reverseStockMovement(input: { outletId: string; movementId
 
     const delta = -m.qty;
     const now = new Date().toISOString();
+
+    // Opname: cari opname-nya (ref baru, atau catatan "Stock opname d/m/yyyy" untuk baris lama)
+    // supaya tanggal transaksi pembalik = jam hitung opname dan rinciannya ikut diperbarui.
+    let opname: { id: string; opnameDate: string } | null = opn ?? null;
+    if (policy.kind === "opname" && !opname) {
+      const day = legacyOpnameNoteDate(m.note);
+      if (day) {
+        const cands = await tx
+          .select({ id: stockOpnames.id, opnameDate: stockOpnames.opnameDate })
+          .from(stockOpnameItems)
+          .innerJoin(stockOpnames, eq(stockOpnames.id, stockOpnameItems.stockOpnameId))
+          .where(and(eq(stockOpnameItems.productId, m.productId), eq(stockOpnames.outletId, input.outletId), eq(stockOpnames.status, "completed")));
+        opname = cands.filter((c) => isoDateKeys(c.opnameDate).includes(day) && Date.parse(c.opnameDate) <= Date.parse(m.createdAt)).sort((a, b) => Date.parse(b.opnameDate) - Date.parse(a.opnameDate))[0] ?? null;
+      }
+    }
+    const effectiveAt = opname && Date.parse(opname.opnameDate) < Date.parse(m.createdAt) ? opname.opnameDate : m.createdAt;
     const [row] = await tx
       .insert(stockMovements)
       .values({
@@ -55,16 +72,19 @@ export async function reverseStockMovement(input: { outletId: string; movementId
         staffUserId: input.staffUserId ?? null,
         // Tanggal transaksi = baris aslinya: baris dobel dianggap tidak pernah terjadi, jadi stok pada
         // tanggal mana pun (Mode Hitung) ikut benar. Waktu pembatalan ada di updated_at.
-        createdAt: m.createdAt,
+        createdAt: effectiveAt,
         updatedAt: now,
       })
       .returning();
 
     if (policy.kind !== "ledger_only") {
       await tx.update(products).set({ stockQty: sql`${products.stockQty} + ${delta}` }).where(eq(products.id, m.productId));
-      // FIFO: lapisan biaya mengikuti arah pembalikan (no-op di outlet rata-rata).
-      if (delta > 0) await onStockIn(tx, { productId: m.productId, qty: delta, unitCost: m.unitCost, source: "restock", refId: m.id, stockBefore: p.stockQty });
-      else if (delta < 0) await onStockOut(tx, { productId: m.productId, qty: -delta });
+      // FIFO: lapisan biaya mengikuti arah pembalikan (no-op di outlet rata-rata). Untuk opname,
+      // postInventoryAdjustmentJournal di bawah yang menggeser lapisannya.
+      if (policy.kind !== "opname") {
+        if (delta > 0) await onStockIn(tx, { productId: m.productId, qty: delta, unitCost: m.unitCost, source: "restock", refId: m.id, stockBefore: p.stockQty });
+        else if (delta < 0) await onStockOut(tx, { productId: m.productId, qty: -delta });
+      }
     }
     let voidedJournal: string | null = null;
     if (policy.kind === "adjustment") {
@@ -76,6 +96,26 @@ export async function reverseStockMovement(input: { outletId: string; movementId
       if (j) {
         await voidJournal(j.id, `${REVERSAL_NOTE_PREFIX}: ${reason}`, tx);
         voidedJournal = j.id;
+      }
+    }
+    if (policy.kind === "opname") {
+      // Jurnal opname satu untuk semua produk — dibalik khusus baris ini (Koreksi Persediaan, ekuitas).
+      voidedJournal = await postInventoryAdjustmentJournal(
+        {
+          outletId: input.outletId,
+          reason: "opname",
+          lines: [{ productId: m.productId, qtyDelta: delta }],
+          reference: `OPN-BTL-${m.id.slice(0, 8)}`,
+          description: `${REVERSAL_NOTE_PREFIX}: ${m.note || "stock opname"} — ${p.name} (${delta > 0 ? "+" : ""}${delta})`,
+          sourceId: opname?.id ?? m.id,
+          staffUserId: input.staffUserId,
+        },
+        tx
+      );
+      // Rincian opname ikut disesuaikan agar Riwayat Stock Opname sama dengan kartu stok.
+      if (opname) {
+        const [item] = await tx.select().from(stockOpnameItems).where(and(eq(stockOpnameItems.stockOpnameId, opname.id), eq(stockOpnameItems.productId, m.productId))).limit(1);
+        if (item) await tx.update(stockOpnameItems).set({ actualQty: item.actualQty + delta, differenceQty: item.differenceQty + delta }).where(eq(stockOpnameItems.id, item.id));
       }
     }
     return { original: m, reversal: row, product: p, kind: policy.kind, voidedJournal };

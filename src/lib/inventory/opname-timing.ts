@@ -158,3 +158,54 @@ export function isValidCountTime(v: unknown): v is string {
 
 /** Kunci idempoten sesi Mode Hitung (UUID dari klien) — huruf/angka/_/-, 8–80 karakter. */
 export const isValidIdempotencyKey = (v: unknown): v is string => typeof v === "string" && /^[\w-]{8,80}$/.test(v);
+
+export type StockCardPeriodKind = "all" | "day" | "month" | "year";
+
+/**
+ * Rentang periode kartu stok dalam WIB (+07:00) → [start, end) ISO. value: "YYYY-MM-DD" (day),
+ * "YYYY-MM" (month), "YYYY" (year). null = semua / isian tidak valid.
+ */
+export function stockCardPeriodRange(kind: StockCardPeriodKind, value: string): { start: string; end: string } | null {
+  const wib = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d) - 7 * 3600_000).toISOString();
+  if (kind === "day") {
+    const m = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return null;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    return { start: wib(y, mo, d), end: wib(y, mo, d + 1) };
+  }
+  if (kind === "month") {
+    const m = value.match(/^(\d{4})-(\d{2})$/);
+    if (!m) return null;
+    const [y, mo] = [Number(m[1]), Number(m[2])];
+    return { start: wib(y, mo, 1), end: wib(y, mo + 1, 1) };
+  }
+  if (kind === "year") {
+    if (!/^\d{4}$/.test(value)) return null;
+    const y = Number(value);
+    return { start: wib(y, 1, 1), end: wib(y + 1, 1, 1) };
+  }
+  return null;
+}
+
+/**
+ * Kartu stok satu periode: saldo awal periode = saldo berjalan baris terakhir SEBELUM periode,
+ * lalu baris dalam periode, Σ masuk/keluar periode, dan saldo akhir = saldo awal + Σ masuk − Σ keluar.
+ */
+export function stockCardForPeriod<T extends StockCardRow>(rows: T[], range: { start: string; end: string } | null) {
+  if (!range) {
+    const totalIn = rows.reduce((s, r) => s + r.in, 0);
+    const totalOut = rows.reduce((s, r) => s + r.out, 0);
+    return { opening: 0, rows, totalIn, totalOut, closing: rows.length ? rows[rows.length - 1].balance : 0 };
+  }
+  const s = Date.parse(range.start);
+  const e = Date.parse(range.end);
+  const before = rows.filter((r) => Date.parse(r.effectiveAt) < s);
+  const inside = rows.filter((r) => {
+    const t = Date.parse(r.effectiveAt);
+    return t >= s && t < e;
+  });
+  const opening = before.length ? before[before.length - 1].balance : 0;
+  const totalIn = inside.reduce((x, r) => x + r.in, 0);
+  const totalOut = inside.reduce((x, r) => x + r.out, 0);
+  return { opening, rows: inside, totalIn, totalOut, closing: opening + totalIn - totalOut };
+}
