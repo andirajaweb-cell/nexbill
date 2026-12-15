@@ -78,9 +78,15 @@ export function ledgerSourceLink(l: Pick<LedgerLineLike, "sourceType" | "sourceI
 export const LEDGER_VOIDABLE_SOURCES = ["manual", "inventory_adjustment"] as const;
 
 export type LedgerVoidPolicy = "journal" | "source" | "none";
-export function ledgerVoidPolicy(l: Pick<LedgerLineLike, "sourceType" | "status" | "isReversal">): LedgerVoidPolicy {
+export function ledgerVoidPolicy(l: Pick<LedgerLineLike, "sourceType" | "status" | "isReversal">, opts: { isDuplicate?: boolean } = {}): LedgerVoidPolicy {
   if (l.status !== "posted" || l.isReversal) return "none";
-  return (LEDGER_VOIDABLE_SOURCES as readonly string[]).includes(l.sourceType) ? "journal" : "source";
+  if (!(LEDGER_VOIDABLE_SOURCES as readonly string[]).includes(l.sourceType)) return "source";
+  // Jurnal persediaan mengikuti perubahan stok (opname, penyesuaian, pembatalan baris kartu stok
+  // "OPN-BTL", revaluasi harga modal, audit). Membatalkan jurnalnya saja membuat stok × harga modal ≠
+  // saldo Persediaan di Neraca (bug 2026-12-15). Dari rincian hanya yang GANDA (jurnal kedua untuk
+  // satu perubahan stok); yang lain dibatalkan dari Kartu Stok / Riwayat Stock Opname agar stok ikut.
+  if (l.sourceType === "inventory_adjustment" && !opts.isDuplicate) return "source";
+  return "journal";
 }
 
 /** Jarak maksimum antar dua jurnal kembar yang dianggap klik ganda. */

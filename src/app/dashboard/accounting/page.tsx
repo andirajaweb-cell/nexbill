@@ -1650,7 +1650,7 @@ function AccountLedgerModal({
   const total = lines?.reduce((s, l) => s + l.amount, 0) ?? 0;
   // Jurnal yang kemungkinan tercatat ganda (opname terposting dua kali / penyesuaian terkirim dua kali).
   const duplicates = lines ? likelyDuplicateIds(lines) : new Set<string>();
-  const duplicateLines = (lines ?? []).filter((l) => duplicates.has(l.journalEntryId) && ledgerVoidPolicy(l) === "journal");
+  const duplicateLines = (lines ?? []).filter((l) => duplicates.has(l.journalEntryId) && ledgerVoidPolicy(l, { isDuplicate: true }) === "journal");
   const duplicateTotal = duplicateLines.reduce((s, l) => s + l.amount, 0);
 
   const range = stockCardPeriodRange(periodKind, periodKind === "day" ? day : periodKind === "month" ? month : year);
@@ -1661,7 +1661,7 @@ function AccountLedgerModal({
   const yearOptions = [...new Set([today.slice(0, 4), ...(lines ?? []).map((l) => outletDateYmd(new Date(l.entryDate)).slice(0, 4))])].sort().reverse();
   // Kandidat hapus massal = baris terlihat yang boleh dibatalkan dari rincian (satu per jurnal).
   const bulkCandidates = isOwner && shown
-    ? [...new Map(shown.filter((l) => ledgerVoidPolicy(l) === "journal").map((l) => [l.journalEntryId, l] as const)).values()]
+    ? [...new Map(shown.filter((l) => ledgerVoidPolicy(l, { isDuplicate: duplicates.has(l.journalEntryId) }) === "journal").map((l) => [l.journalEntryId, l] as const)).values()]
     : [];
   const selectedLines = bulkCandidates.filter((l) => selected.has(l.journalEntryId));
   const selectedTotal = selectedLines.reduce((s, l) => s + l.amount, 0);
@@ -1878,7 +1878,7 @@ function AccountLedgerModal({
                 ? t("accounting.ledger.bulkProgress", "Menghapus {done}/{total}…").replace("{done}", String(progress.done)).replace("{total}", String(progress.total))
                 : t("accounting.ledger.bulkDelete", "Hapus terpilih ({n} · {amount})").replace("{n}", String(selectedLines.length)).replace("{amount}", rupiah(selectedTotal))}
             </button>
-            <span className="text-neutral-500">{t("accounting.ledger.bulkHint", "Hanya baris yang terlihat sesuai filter. Jurnal penjualan/belanja/aset dibatalkan dari modul asalnya.")}</span>
+            <span className="text-neutral-500">{t("accounting.ledger.bulkHint2", "Hanya baris yang terlihat sesuai filter: jurnal manual dan jurnal persediaan yang tercatat ganda. Jurnal persediaan lain dibatalkan dari Kartu Stok supaya stok dan Neraca tetap sama.")}</span>
           </div>
         )}
 
@@ -1903,7 +1903,7 @@ function AccountLedgerModal({
             <tbody>
               {shown.map((l, i) => {
                 const link = ledgerSourceLink(l);
-                const policy = ledgerVoidPolicy(l);
+                const policy = ledgerVoidPolicy(l, { isDuplicate: duplicates.has(l.journalEntryId) });
                 const isDup = duplicates.has(l.journalEntryId);
                 return (
                   <tr

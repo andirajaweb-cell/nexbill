@@ -29,7 +29,8 @@ describe("ledgerSourceLink", () => {
 
 describe("ledgerVoidPolicy", () => {
   it("koreksi persediaan & jurnal manual boleh dibatalkan langsung; lainnya lewat modul asal", () => {
-    expect(ledgerVoidPolicy({ sourceType: "inventory_adjustment", status: "posted" })).toBe("journal");
+    expect(ledgerVoidPolicy({ sourceType: "inventory_adjustment", status: "posted" })).toBe("source");
+    expect(ledgerVoidPolicy({ sourceType: "inventory_adjustment", status: "posted" }, { isDuplicate: true })).toBe("journal");
     expect(ledgerVoidPolicy({ sourceType: "manual", status: "posted" })).toBe("journal");
     expect(ledgerVoidPolicy({ sourceType: "pos", status: "posted" })).toBe("source");
   });
