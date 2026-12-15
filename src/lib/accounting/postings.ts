@@ -21,6 +21,7 @@ import { eq, and, sql } from "drizzle-orm";
 import { postJournal, JournalLineInput } from "./journal";
 import { getMappedAccountId, getCashBankAccountIdForPaymentMethod } from "./account-mapping";
 import { isPeriodLocked } from "./periods";
+import { allocateByDay, splitIntervalByDay, wibDay, wibDayEndIso } from "@/lib/rental/day-split";
 import { orderUnitCost } from "@/lib/inventory/costing";
 import { isStockTracked } from "@/lib/inventory/stock-tracking-rules";
 
@@ -334,6 +335,8 @@ export async function postSalesJournal(orderId: string) {
     const revenueByAccount: Record<string, number> = {};
     const cogsByAccount: Record<string, number> = {};
     let cogsTotal = 0;
+    // Baris pendapatan rental (sewa + aksesori per jam) untuk pembagian sesi lintas tengah malam.
+    const rentalLines: { accountId: string; amount: number; sessionId: string | null }[] = [];
 
     for (const item of items) {
       let category: string | undefined;
@@ -343,6 +346,7 @@ export async function postSalesJournal(orderId: string) {
       }
       const accountId = await revenueAccountIdForItem(order.outletId, item.itemType, item.description, category, rentalConsoleType, isMember, tx);
       revenueByAccount[accountId] = (revenueByAccount[accountId] ?? 0) + item.lineTotal;
+      if (item.itemType === "rental" || item.itemType === "accessory") rentalLines.push({ accountId, amount: item.lineTotal, sessionId: item.rentalSessionId ?? order.rentalSessionId ?? null });
 
       if (item.itemType === "product") {
         const cogsAccountId = await cogsAccountIdForCategory(order.outletId, category ?? "", tx);
@@ -477,6 +481,11 @@ export async function postSalesJournal(orderId: string) {
       tx
     );
 
+    // Sesi lintas tengah malam (lib/rental/day-split.ts): porsi pendapatan rental milik tanggal
+    // sebelumnya dipindahkan ke tanggal itu. Hanya bila jurnal utama memakai Business Date-nya sendiri
+    // (bukan jatuh ke hari ini karena periode terkunci).
+    if (entryDate === businessDate) await postCrossDayRentalSplit(tx, order, rentalLines, businessDate);
+
     if (shortfall > 0) {
       await tx.insert(receivables).values({
         outletId: order.outletId,
@@ -517,6 +526,90 @@ export async function postSalesJournal(orderId: string) {
       );
     }
   });
+}
+
+/**
+ * Sesi rental yang melewati tengah malam (mis. 14 Des 23.30 – 15 Des 01.00): pendapatan rentalnya
+ * dibagi per menit ke tiap tanggal (lib/rental/day-split.ts). Jurnal penjualan utama tetap utuh di
+ * Business Date (hari sesi selesai, saat kas diterima); untuk setiap tanggal SEBELUMNYA dipasang
+ * sepasang jurnal pemindahan:
+ *   [tanggal D, 23.59] Dr Piutang lain-lain (pendapatan rental belum ditagih) / Cr Pendapatan rental  = porsi D
+ *   [Business Date]    Dr Pendapatan rental / Cr Piutang lain-lain                                  = porsi D
+ * Hasilnya Laba Rugi per hari sama dengan pembagian menit, piutang sementara kembali nol di hari
+ * selesai, dan total pendapatan order tidak berubah. Reference `ORDER-{id8}-SPLIT-{tanggal}` (+ "-R");
+ * sourceType & sourceId sama dengan jurnal penjualan, jadi void/koreksi order ikut membatalkannya.
+ * Tanggal yang periodenya sudah ditutup dilewati (porsinya tetap di hari selesai).
+ */
+async function postCrossDayRentalSplit(
+  tx: DbOrTx,
+  order: typeof orders.$inferSelect,
+  lines: { accountId: string; amount: number; sessionId: string | null }[],
+  businessDate: string
+) {
+  const withSession = lines.filter((l) => l.sessionId && l.amount > 0);
+  if (!withSession.length) return;
+  const sessionIds = [...new Set(withSession.map((l) => l.sessionId as string))];
+  const sessions = new Map<string, { startedAt: string; endedAt: string | null }>();
+  for (const id of sessionIds) {
+    const [s] = await tx.select({ startedAt: rentalSessions.startedAt, endedAt: rentalSessions.endedAt }).from(rentalSessions).where(eq(rentalSessions.id, id)).limit(1);
+    if (s) sessions.set(id, s);
+  }
+  const endDay = wibDay(Date.parse(businessDate));
+  const byDay = new Map<string, Map<string, number>>();
+  for (const l of withSession) {
+    const s = sessions.get(l.sessionId as string);
+    if (!s) continue;
+    const end = s.endedAt && Date.parse(s.endedAt) <= Date.parse(businessDate) ? s.endedAt : businessDate;
+    for (const a of allocateByDay(l.amount, splitIntervalByDay(s.startedAt, end))) {
+      if (a.day >= endDay || a.amount <= 0) continue;
+      const m = byDay.get(a.day) ?? new Map<string, number>();
+      m.set(l.accountId, (m.get(l.accountId) ?? 0) + a.amount);
+      byDay.set(a.day, m);
+    }
+  }
+  if (!byDay.size) return;
+  const accrualAccountId = await getMappedAccountId(order.outletId, "other", "rental_cross_day", "1142", tx);
+  const id8 = order.id.slice(0, 8);
+  for (const [day, perAccount] of [...byDay].sort(([a], [b]) => a.localeCompare(b))) {
+    const dayEnd = wibDayEndIso(day);
+    if (await isPeriodLocked(order.outletId, dayEnd, tx)) continue;
+    const total = round([...perAccount.values()].reduce((s, v) => s + v, 0));
+    if (total < 1) continue;
+    const revenueLines = [...perAccount].map(([accountId, amount]) => ({ accountId, amount: round(amount) }));
+    const sourceType = order.rentalSessionId ? ("rental" as const) : ("pos" as const);
+    await postJournal(
+      {
+        outletId: order.outletId,
+        entryDate: dayEnd,
+        reference: `ORDER-${id8}-SPLIT-${day}`,
+        description: `Pendapatan rental ${day} — sesi lintas tengah malam (order ${id8})`,
+        sourceType,
+        sourceId: order.id,
+        staffUserId: order.staffUserId ?? undefined,
+        lines: [
+          { accountId: accrualAccountId, debit: total, credit: 0, description: "Pendapatan rental belum ditagih (lintas hari)" },
+          ...revenueLines.map((r) => ({ accountId: r.accountId, debit: 0, credit: r.amount, description: `Pendapatan rental ${day}` })),
+        ],
+      },
+      tx
+    );
+    await postJournal(
+      {
+        outletId: order.outletId,
+        entryDate: businessDate,
+        reference: `ORDER-${id8}-SPLIT-${day}-R`,
+        description: `Pemindahan pendapatan rental ke ${day} — sesi lintas tengah malam (order ${id8})`,
+        sourceType,
+        sourceId: order.id,
+        staffUserId: order.staffUserId ?? undefined,
+        lines: [
+          ...revenueLines.map((r) => ({ accountId: r.accountId, debit: r.amount, credit: 0, description: `Porsi pendapatan rental milik ${day}` })),
+          { accountId: accrualAccountId, debit: 0, credit: total, description: "Pendapatan rental belum ditagih (lintas hari)" },
+        ],
+      },
+      tx
+    );
+  }
 }
 
 /**

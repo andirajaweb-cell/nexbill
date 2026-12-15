@@ -91,7 +91,8 @@ describe("pesan masuk", () => {
     expect(parseMenuChoice("1")).toBe("price");
     expect(parseMenuChoice(" 4. ")).toBe("human");
     expect(parseMenuChoice("5")).toBe("customer");
-    expect(parseMenuChoice("6")).toBeNull();
+    expect(parseMenuChoice("6")).toBe("install");
+    expect(parseMenuChoice("7")).toBeNull();
     expect(parseMenuChoice("10 unit")).toBeNull();
   });
 

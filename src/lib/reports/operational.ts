@@ -4,6 +4,7 @@ import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { computeItemCogs } from "@/lib/accounting/postings";
 import { computeProfitLoss } from "@/lib/accounting/reports";
 import { outletDateYmd } from "@/lib/time/outlet-time";
+import { billedMinutesInRange, overlapShare } from "@/lib/rental/day-split";
 
 /*
  * Laporan operasional (Laporan & Analitik). Aturan yang dipakai SAMA dengan Transaction Center dan
@@ -133,13 +134,17 @@ export async function computeSalesReport(outletId: string, from?: string, to?: s
 /** Rental report: per-unit revenue/session-count/avg-duration + overall utilization for a period. */
 export async function computeRentalReport(outletId: string, from?: string, to?: string) {
   const units = await db.select().from(rentalUnits).where(eq(rentalUnits.outletId, outletId));
-  // A session belongs to the day it ENDED (when it was billed), not when it started — same as the
-  // order's Business Date. Sessions whose bill was voided/cancelled are excluded.
+  // Jumlah sesi dihitung di hari sesi SELESAI (Business Date order-nya). Menit & pendapatan sesi yang
+  // melewati tengah malam dibagi per menit ke tiap tanggal (lib/rental/day-split.ts) — sama dengan
+  // Transaction Center dan jurnal Laba Rugi. Sesi yang tagihannya dibatalkan tidak dihitung.
   const endedExpr = sql`COALESCE(${rentalSessions.endedAt}, ${rentalSessions.startedAt})`;
+  const overlapConds: SQL[] = [];
+  if (from) overlapConds.push(sql`${endedExpr} >= ${from}`);
+  if (to) overlapConds.push(sql`${rentalSessions.startedAt} <= ${to}`);
   const sessionsAll = await db
     .select()
     .from(rentalSessions)
-    .where(and(eq(rentalSessions.outletId, outletId), eq(rentalSessions.status, "finished"), ...rangeConditions(endedExpr, from, to)));
+    .where(and(eq(rentalSessions.outletId, outletId), eq(rentalSessions.status, "finished"), ...overlapConds));
   const sessionIds = sessionsAll.map((s) => s.id);
   const cancelledSessionIds = new Set(
     sessionIds.length
@@ -149,19 +154,40 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
   const sessions = sessionsAll.filter((s) => !cancelledSessionIds.has(s.id));
 
   const unitById = new Map(units.map((u) => [u.id, u]));
-  const perUnitMap = new Map<string, { unitName: string; consoleType: string; sessionsCount: number; revenue: number; totalMinutes: number }>();
+  const perUnitMap = new Map<string, { unitName: string; consoleType: string; sessionsCount: number; revenue: number; totalMinutes: number; endedMinutes: number }>();
   const minutesOf = (s: (typeof sessions)[number]) => {
     const start = new Date(s.startedAt).getTime();
     const end = s.endedAt ? new Date(s.endedAt).getTime() : start;
     return Math.max(0, (end - start - s.accumulatedPauseMs) / 60000);
   };
+  const endIso = (s: (typeof sessions)[number]) => s.endedAt ?? s.startedAt;
+  const endsInRange = (s: (typeof sessions)[number]) => (!from || endIso(s) >= from) && (!to || endIso(s) <= to);
+  /** Menit tagihan sesi yang jatuh di periode ini (sesi lintas tengah malam dibagi per menit). */
+  const minutesIn = (s: (typeof sessions)[number]) => (s.endedAt ? billedMinutesInRange(s.startedAt, s.endedAt, s.accumulatedPauseMs, from, to) : 0);
+  const shareIn = (s: (typeof sessions)[number]) => (s.endedAt ? overlapShare(s.startedAt, s.endedAt, from, to) : endsInRange(s) ? 1 : 0);
 
+  let totalRevenue = 0;
+  let totalSessions = 0;
+  let totalMinutes = 0;
+  let endedMinutes = 0;
   for (const s of sessions) {
+    const share = shareIn(s);
+    const ended = endsInRange(s);
+    if (share <= 0 && !ended) continue;
     const unit = unitById.get(s.rentalUnitId);
-    const cur = perUnitMap.get(s.rentalUnitId) ?? { unitName: unit?.name ?? "?", consoleType: unit?.consoleType ?? "?", sessionsCount: 0, revenue: 0, totalMinutes: 0 };
-    cur.sessionsCount += 1;
-    cur.revenue += s.totalAmount ?? 0;
-    cur.totalMinutes += minutesOf(s);
+    const cur = perUnitMap.get(s.rentalUnitId) ?? { unitName: unit?.name ?? "?", consoleType: unit?.consoleType ?? "?", sessionsCount: 0, revenue: 0, totalMinutes: 0, endedMinutes: 0 };
+    const revenue = (s.totalAmount ?? 0) * share;
+    const minutes = minutesIn(s);
+    cur.revenue += revenue;
+    cur.totalMinutes += minutes;
+    totalRevenue += revenue;
+    totalMinutes += minutes;
+    if (ended) {
+      cur.sessionsCount += 1;
+      cur.endedMinutes += minutesOf(s);
+      totalSessions += 1;
+      endedMinutes += minutesOf(s);
+    }
     perUnitMap.set(s.rentalUnitId, cur);
   }
 
@@ -171,18 +197,15 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
       unitName: v.unitName,
       consoleType: v.consoleType,
       sessionsCount: v.sessionsCount,
-      revenue: v.revenue,
+      revenue: Math.round(v.revenue * 100) / 100,
       totalMinutes: Math.round(v.totalMinutes),
-      avgDurationMinutes: v.sessionsCount ? Math.round(v.totalMinutes / v.sessionsCount) : 0,
+      avgDurationMinutes: v.sessionsCount ? Math.round(v.endedMinutes / v.sessionsCount) : 0,
     }))
     .sort((a, b) => b.revenue - a.revenue);
 
-  const totalRevenue = sessions.reduce((s, sess) => s + (sess.totalAmount ?? 0), 0);
-  const totalSessions = sessions.length;
-  const totalMinutes = sessions.reduce((s, sess) => s + minutesOf(sess), 0);
-  const avgDurationMinutes = totalSessions ? Math.round(totalMinutes / totalSessions) : 0;
+  const avgDurationMinutes = totalSessions ? Math.round(endedMinutes / totalSessions) : 0;
 
-  return { from, to, unitCount: units.length, totalSessions, totalRevenue, totalMinutes: Math.round(totalMinutes), avgDurationMinutes, excludedCancelled: cancelledSessionIds.size, perUnit };
+  return { from, to, unitCount: units.length, totalSessions, totalRevenue: Math.round(totalRevenue * 100) / 100, totalMinutes: Math.round(totalMinutes), avgDurationMinutes, excludedCancelled: cancelledSessionIds.size, perUnit };
 }
 
 /**

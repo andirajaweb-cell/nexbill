@@ -61,6 +61,11 @@ const PRESET_KEY: Record<PeriodPreset, string> = {
 /** Same as row.businessDate/createdAt formatting elsewhere on this page, but including seconds —
  * a cashier double-entering the same sale typically does so within seconds of the first, so the
  * default minute-precision display can make two genuinely distinct transactions look identical. */
+/** "2026-12-14" → "14 Des" (bahasa dashboard). */
+function formatDay(ymd: string, lang: LangCode): string {
+  return new Date(`${ymd}T12:00:00+07:00`).toLocaleDateString(DATE_LOCALE[lang] ?? "id-ID", { day: "numeric", month: "short" });
+}
+
 function formatDateTimeWithSeconds(iso: string, lang: LangCode): string {
   return new Date(iso).toLocaleString(DATE_LOCALE[lang], {
     year: "numeric", month: "2-digit", day: "2-digit",
@@ -415,6 +420,31 @@ function TransactionListTab({ outletId }: { outletId: string }) {
             </Card>
           ))}
         </div>
+        {s.crossDay && (s.crossDay.movedOut !== 0 || s.crossDay.movedIn !== 0) && (
+          <div className="max-w-5xl rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-sky-200 space-y-1.5">
+            <div className="font-medium">{t("transactions.crossDay.title", "Sesi lintas tengah malam — dibagi per menit")}</div>
+            <div>
+              {t("transactions.crossDay.summary", "Gross Sales = total baris tabel {table} − porsi menit di luar periode {out} + porsi sesi yang selesai sesudah periode {in} = {gross}. Rental Revenue ikut disesuaikan, sama dengan Laba Rugi.")
+                .replace("{table}", rupiah(s.crossDay.tableGrossSales))
+                .replace("{out}", rupiah(s.crossDay.movedOut))
+                .replace("{in}", rupiah(s.crossDay.movedIn))
+                .replace("{gross}", rupiah(s.grossSales))}
+            </div>
+            {s.crossDay.carriedIn?.length > 0 && (
+              <div>
+                <div className="text-sky-300/80">{t("transactions.crossDay.carriedInTitle", "Sesi yang berjalan di periode ini tetapi selesai sesudahnya (transaksinya tampil di tanggal selesai):")}</div>
+                <ul className="mt-1 space-y-0.5">
+                  {s.crossDay.carriedIn.map((c: { orderId: string; unitName: string | null; startedAt: string; endedAt: string; minutesInPeriod: number; amountInPeriod: number }) => (
+                    <li key={c.orderId} className="font-mono text-[11px]">
+                      #{c.orderId.slice(0, 8)} · {c.unitName ?? "-"} · {formatDateTimeWithSeconds(c.startedAt, lang)} → {formatDateTimeWithSeconds(c.endedAt, lang)} ·{" "}
+                      {t("transactions.crossDay.inPeriod", "Dihitung di periode ini: {amount} ({n} mnt)").replace("{amount}", rupiah(c.amountInPeriod)).replace("{n}", String(c.minutesInPeriod))}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
         </div>
       )}
 
@@ -445,7 +475,23 @@ function TransactionListTab({ outletId }: { outletId: string }) {
                   <td>{row.staffName}</td>
                   <td><Badge status="unknown">{typeLabel(t, row.type)}</Badge></td>
                   <td>{row.customerName ?? "-"}{row.memberTier ? ` (${row.memberTier})` : ""}</td>
-                  <td>{row.unitName ?? "-"}</td>
+                  <td>
+                    {row.unitName ?? "-"}
+                    {row.crossDay && (
+                      // Sesi lintas tengah malam: menit per tanggal + porsi yang dihitung di periode ini.
+                      <div
+                        className="mt-1 inline-block rounded-md border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] leading-snug text-sky-300"
+                        title={t("transactions.crossDay.rowHint", "Sesi melewati tengah malam: pendapatan rentalnya dibagi per menit ke tiap tanggal (sama dengan Laba Rugi). Transaksinya tetap satu, di hari sesi selesai.")}
+                      >
+                        {row.crossDay.days.map((d: { day: string; minutes: number }) => `${formatDay(d.day, lang)} ${t("transactions.crossDay.minutes", "{n} mnt").replace("{n}", String(d.minutes))}`).join(" · ")}
+                        <div>
+                          {t("transactions.crossDay.inPeriod", "Dihitung di periode ini: {amount} ({n} mnt)")
+                            .replace("{amount}", rupiah(row.crossDay.amountInPeriod))
+                            .replace("{n}", String(row.crossDay.minutesInPeriod))}
+                        </div>
+                      </div>
+                    )}
+                  </td>
                   <td className="max-w-[260px] text-xs text-neutral-400">
                     {row.items.length === 0 ? "-" : (
                       <ul className="space-y-0.5">

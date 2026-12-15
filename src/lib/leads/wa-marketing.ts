@@ -36,8 +36,21 @@ import { addLeadActivity } from "./service";
 import { leadsForPhone, recordInbound } from "./wa-bot";
 import { startOfTodayWibIso } from "./wa-bot-rules";
 import {
+  advanceInstall,
+  installActive,
+  installLangOf,
+  installReminder,
+  isInstallRequest,
+  latestInstallState,
+  serializeInstallState,
+  startInstall,
+  type InstallMove,
+  type InstallState,
+} from "./wa-install-rules";
+import {
   BOT_REPLY_PREFIX,
   botMayReply,
+  botSwitchedOff,
   conversationTurns,
   countryOfPhone,
   guessLang,
@@ -352,6 +365,73 @@ async function n8nReply(
   return true;
 }
 
+/* ------------------------------------------------------------------ panduan instalasi ------------------------------------------------------------------ */
+
+/** Batas balasan panduan per jam (lebih longgar dari menu: satu langkah = satu pesan). */
+const INSTALL_MAX_REPLIES_PER_HOUR = 40;
+
+/**
+ * Panduan boleh berjalan di status apa pun selain "tidak tertarik"/"tutup" — justru dipakai prospek
+ * yang sudah daftar trial — dan tidak boleh bila bot dimatikan untuk lead ini atau chat dibanjiri.
+ */
+function installMayReply(lead: LeadRow, activities: LeadActivityLite[], now: Date): boolean {
+  if (lead.source !== "whatsapp" || lead.status === "tidak_tertarik" || lead.status === "tutup") return false;
+  if (botSwitchedOff(activities)) return false;
+  const hour = now.getTime() - 3600_000;
+  return activities.filter((a) => a.createdByName === MARKETING_BOT_NAME && a.type === "whatsapp" && Date.parse(a.createdAt) >= hour).length < INSTALL_MAX_REPLIES_PER_HOUR;
+}
+
+async function applyInstallMove(out: MarketingSender, lead: LeadRow, msg: MarketingIncoming, move: InstallMove, installLang: "id" | "en") {
+  for (const m of move.messages) await reply(out, lead, m, { phone: msg.phone });
+  if (move.state) await saveInstallState(lead, move.state, installLang);
+  if (move.handoff) {
+    await patchLead(lead.id, { temperature: "hot", nextAction: `Bantu panduan instalasi — ${move.handoff}`, inboundUnread: true });
+    await addLeadActivity(lead.id, "status", `${HANDOFF_NOTE}: ${move.handoff}`, BOT_REF);
+    await notifyOnCall(handoffNotice({ leadName: lead.name, phone628: msg.phone, reason: move.handoff, lastMessage: msg.text, adminUrl: LEADS_URL })).catch(() => 0);
+  }
+  if (move.finished) {
+    await patchLead(lead.id, { temperature: "hot", nextAction: "Prospek menyelesaikan panduan instalasi — follow up berlangganan" });
+    await notifyOnCall(`✅ Prospek menyelesaikan panduan instalasi — ${lead.name} (${localPhone(msg.phone)})\n${LEADS_URL}`).catch(() => 0);
+  }
+}
+
+async function saveInstallState(lead: LeadRow, state: InstallState, installLang: "id" | "en") {
+  await addLeadActivity(lead.id, "catatan", serializeInstallState(state, installLang), BOT_REF);
+  if (state.stage === "step") await patchLead(lead.id, { temperature: "hot", nextAction: `Panduan instalasi: langkah ${state.step + 1} — pantau, bantu bila macet` });
+}
+
+/**
+ * Panduan instalasi bertahap (wa-install-rules.ts). Dijalankan SEBELUM menu angka & AI: selama
+ * panduan berjalan, "1"/"2"/"3"/"0" adalah jawaban panduan, bukan pilihan menu harga/fitur.
+ * Mengembalikan "handled" bila pesan sudah dijawab panduan; "reminder" berisi pengingat untuk
+ * ditempel setelah jawaban AI bila pelanggan bertanya hal lain di tengah langkah.
+ */
+async function handleInstallGuide(
+  out: MarketingSender,
+  lead: LeadRow,
+  msg: MarketingIncoming,
+  ctx: { text: string; lang: MarketingLang; activities: LeadActivityLite[]; now: Date; menuChoice: MenuChoice | null; trialDays: number }
+): Promise<{ handled: boolean; reminder: string | null }> {
+  const state = latestInstallState(ctx.activities);
+  const active = installActive(state, ctx.now);
+  const wantsGuide = ctx.menuChoice === "install" || isInstallRequest(ctx.text);
+  if (!active && !wantsGuide) return { handled: false, reminder: null };
+  if (!installMayReply(lead, ctx.activities, ctx.now)) return { handled: active, reminder: null };
+  const il = installLangOf(ctx.lang);
+
+  let move: InstallMove | null = null;
+  if (active && state) {
+    move = advanceInstall(state, ctx.text, il, ctx.now, ctx.trialDays);
+    // Minta panduan lagi saat sedang berjalan → kirim ulang langkah sekarang / lanjutkan yang dijeda.
+    if (!move && wantsGuide) move = advanceInstall(state, state.stage === "paused" ? "lanjut" : "ulang", il, ctx.now, ctx.trialDays) ?? startInstall(il, ctx.now);
+  } else if (wantsGuide) {
+    move = startInstall(il, ctx.now);
+  }
+  if (!move) return { handled: false, reminder: active && state ? installReminder(state, il) : null };
+  await applyInstallMove(out, lead, msg, move, il);
+  return { handled: true, reminder: null };
+}
+
 /* ------------------------------------------------------------------ pintu masuk ------------------------------------------------------------------ */
 
 /**
@@ -384,6 +464,20 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
   const now = new Date();
   const menuFresh = lastBotOffersMenu(activities, now) || now.getTime() - (menuShownAt.get(msg.phone) ?? 0) < MENU_FRESH_MS;
   const choice = menuFresh ? parseMenuChoice(text) : null;
+
+  // Panduan instalasi bertahap: didahulukan dari menu & AI (lihat handleInstallGuide).
+  const userTextEarly = activities.filter((a) => a.type === "whatsapp" && a.content.startsWith("↩")).map((a) => a.content).join(" ");
+  const langEarly = guessLang(text, guessLang(userTextEarly, countryOfPhone(msg.phone).lang));
+  let installNudge: string | null = null;
+  if (!msg.mediaOnly && !isOptOut(text)) {
+    try {
+      const g = await handleInstallGuide(out, lead, msg, { text, lang: langEarly, activities, now, menuChoice: choice, trialDays: TRIAL_DAYS });
+      if (g.handled) return "handled";
+      installNudge = g.reminder;
+    } catch (err) {
+      await recordBotError("panduan instalasi WhatsApp", err).catch(() => undefined);
+    }
+  }
   // Menu angka & "mau bicara dengan admin" selalu ditanggapi, walau admin sempat membalas manual.
   const may = botMayReply({ source: lead.source, status: lead.status, activities, now, takeoverHours: TAKEOVER_HOURS, menuChoice: !!choice || wantsHuman(text) });
   if (!may.ok) return "handled";
@@ -414,7 +508,7 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
       await customerNotice(out, lead, msg.phone, lang);
       return "handled";
     }
-    if (choice) {
+    if (choice && choice !== "install") {
       await reply(out, lead, menuReply(choice, lang, facts), { phone: msg.phone, menu: true });
       if (choice === "trial") await patchLead(lead.id, { temperature: "hot", nextAction: "Cek apakah prospek sudah daftar trial" });
       return "handled";
@@ -432,7 +526,11 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
       if (registered) await patchLead(lead.id, { temperature: "hot", nextAction: "Prospek bilang sudah daftar — cek akun trial & bantu setup" });
       return "handled";
     }
-    if (await aiReply(out, lead, msg, lang, activities, facts)) return "handled";
+    if (await aiReply(out, lead, msg, lang, activities, facts)) {
+      // Bertanya hal lain di tengah panduan → ingatkan posisi langkahnya.
+      if (installNudge) await reply(out, lead, installNudge, { phone: msg.phone });
+      return "handled";
+    }
     // Cadangan tanpa AI: pertanyaan lanjutan / setelah disambut → tanya kebutuhannya; selain itu menu sambutan.
     const fallback = isFollowUpNudge(text) || lastBotOffersMenu(activities, now) ? "clarify" : "welcome";
     await reply(out, lead, mkText(lang, fallback, factVars(facts, lang)), { phone: msg.phone, menu: fallback === "welcome" });

@@ -126,6 +126,9 @@ export async function GET(req: NextRequest) {
     // the ones it silently excluded while the GL still counted them here.
     const orphanConditions = [eq(journalEntries.outletId, outletId), inArray(journalEntries.sourceType, ["rental", "pos"]), gte(journalEntries.entryDate, from), lte(journalEntries.entryDate, to)];
     if (orderIds.length) orphanConditions.push(notInArray(journalEntries.sourceId, orderIds));
+    // Jurnal pemindahan pendapatan sesi lintas tengah malam (postings.ts › postCrossDayRentalSplit)
+    // sengaja bertanggal hari sebelum Business Date order-nya — bukan yatim.
+    orphanConditions.push(sql`${journalEntries.reference} not like '%-SPLIT-%'`);
     const orphanRows = await db
       .select({
         orderId: journalEntries.sourceId,

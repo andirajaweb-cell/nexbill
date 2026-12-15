@@ -4,6 +4,7 @@ import {
   rentalSessions, rentalUnits, products, membershipTiers, ppobTransactions,
 } from "@/db/schema";
 import { sql, inArray, eq } from "drizzle-orm";
+import { overlapShare, billedMinutesInRange, splitIntervalByDay } from "@/lib/rental/day-split";
 // Shared with the accounting engine instead of a hand-copied category list — see that constant's
 // own doc comment for the bug this used to cause (coffee/dessert sales misclassified here).
 import { FNB_CATEGORIES } from "@/lib/accounting/postings";
@@ -294,6 +295,115 @@ export async function computeTransactionList(filters: TransactionFilters) {
   const totalDiscount = validTransactions.reduce((s, t) => s + t.discount, 0);
   const totalTax = validTransactions.reduce((s, t) => s + t.tax, 0);
 
+  /*
+   * Sesi lintas tengah malam (lib/rental/day-split.ts) — pendapatan RENTAL dibagi per menit ke tiap
+   * tanggal, sama dengan jurnal Laba Rugi (postings.ts › postCrossDayRentalSplit). Baris transaksi
+   * tetap satu (di hari sesi selesai); kartu ringkasan disesuaikan:
+   *  - movedOut: porsi transaksi di tabel ini yang menitnya jatuh SEBELUM periode (mis. tampilan
+   *    "Hari Ini" untuk sesi 23.30–01.00 → 30 menit milik kemarin dikeluarkan);
+   *  - movedIn : porsi sesi yang berjalan di periode ini tetapi selesai SESUDAHNYA (tampilan
+   *    "Kemarin" → 30 menit sesi tadi ikut dihitung).
+   */
+  const round2 = (n: number) => Math.round(n * 100) / 100;
+  const orderSessionId = new Map(orderRows.map((o) => [o.id, o.rentalSessionId]));
+  const missingSessionIds = [...new Set(items.map((it) => it.rentalSessionId).filter((id): id is string => !!id && !sessionById.has(id)))];
+  if (missingSessionIds.length) for (const s of await db.select().from(rentalSessions).where(inArray(rentalSessions.id, missingSessionIds))) sessionById.set(s.id, s);
+  const crossDayRows = new Map<string, { days: { day: string; minutes: number }[]; minutesInPeriod: number; amountInPeriod: number; rentalAmount: number }>();
+  let movedOut = 0;
+  for (const t of validTransactions) {
+    const isMember = !!t.memberTier;
+    for (const it of itemsByOrder.get(t.id) ?? []) {
+      if (it.itemType !== "rental" && it.itemType !== "accessory") continue;
+      const sid = it.rentalSessionId ?? orderSessionId.get(t.id) ?? null;
+      const s = sid ? sessionById.get(sid) : undefined;
+      if (!s?.endedAt) continue;
+      const parts = splitIntervalByDay(s.startedAt, s.endedAt);
+      if (parts.length < 2) continue;
+      const share = overlapShare(s.startedAt, s.endedAt, from, to);
+      const info = crossDayRows.get(t.id) ?? { days: [], minutesInPeriod: 0, amountInPeriod: 0, rentalAmount: 0 };
+      if (!info.days.length) {
+        const billedRatio = Math.max(0, parts.reduce((x, p) => x + p.ms, 0) - (s.accumulatedPauseMs ?? 0)) / parts.reduce((x, p) => x + p.ms, 0);
+        info.days = parts.map((p) => ({ day: p.day, minutes: Math.round((p.ms * billedRatio) / 60000) }));
+        info.minutesInPeriod = Math.round(billedMinutesInRange(s.startedAt, s.endedAt, s.accumulatedPauseMs ?? 0, from, to));
+      }
+      info.rentalAmount = round2(info.rentalAmount + it.lineTotal);
+      info.amountInPeriod = round2(info.amountInPeriod + it.lineTotal * share);
+      crossDayRows.set(t.id, info);
+      const out = it.lineTotal * (1 - share);
+      if (Math.abs(out) < 0.005) continue;
+      movedOut += out;
+      revenueByType.rental -= out;
+      const sub = rentalRevenueSubBucket(it.itemType, isMember);
+      if (sub) rentalSub[sub] -= out;
+    }
+  }
+  for (const t of transactions) {
+    const info = crossDayRows.get(t.id);
+    if (info) (t as typeof t & { crossDay?: typeof info }).crossDay = info;
+  }
+
+  // Sesi yang berjalan di periode ini tetapi selesai (Business Date) sesudah `to`.
+  let movedIn = 0;
+  const carriedIn: { orderId: string; unitName: string | null; startedAt: string; endedAt: string; businessDate: string; minutesInPeriod: number; amountInPeriod: number }[] = [];
+  const carryAllowed = !!to && (!filters.type || filters.type === "rental") && !filters.paymentMethodGroup && filters.minTotal === undefined && filters.maxTotal === undefined;
+  if (carryAllowed) {
+    const later = await db
+      .select()
+      .from(rentalSessions)
+      .where(sql`${rentalSessions.outletId} = ${outletId} AND ${rentalSessions.status} = 'finished' AND ${rentalSessions.startedAt} <= ${to} AND ${rentalSessions.endedAt} > ${to}${from ? sql` AND ${rentalSessions.endedAt} >= ${from}` : sql``}`);
+    if (later.length) {
+      const laterIds = later.map((s) => s.id);
+      const laterById = new Map(later.map((s) => [s.id, s]));
+      const laterItems = await db.select().from(orderItems).where(inArray(orderItems.rentalSessionId, laterIds));
+      const ordersBySession = await db.select().from(orders).where(inArray(orders.rentalSessionId, laterIds));
+      const candidateOrderIds = [...new Set([...laterItems.map((i) => i.orderId), ...ordersBySession.map((o) => o.id)])];
+      const outConds = [sql`${orders.outletId} = ${outletId}`, sql`${orders.status} <> 'cancelled'`, sql`${orderBusinessDateExpr} > ${to}`];
+      if (filters.staffUserId) outConds.push(sql`${orders.staffUserId} = ${filters.staffUserId}`);
+      if (filters.status) outConds.push(sql`${orders.status} = ${filters.status}`);
+      if (filters.customerId) outConds.push(sql`${orders.customerId} = ${filters.customerId}`);
+      if (filters.shiftId) outConds.push(sql`${orders.shiftId} = ${filters.shiftId}`);
+      const outOrders = candidateOrderIds.length ? await db.select().from(orders).where(sql`${inArray(orders.id, candidateOrderIds)} AND ${sql.join(outConds, sql` AND `)}`) : [];
+      const outOrderById = new Map(outOrders.map((o) => [o.id, o]));
+      const outItems = outOrders.length ? await db.select().from(orderItems).where(inArray(orderItems.orderId, outOrders.map((o) => o.id))) : [];
+      const outCustomerIds = [...new Set(outOrders.map((o) => o.customerId).filter((x): x is string => !!x))];
+      const memberCustomers = new Set(
+        outCustomerIds.length ? (await db.select({ id: customers.id, tier: customers.membershipTierId }).from(customers).where(inArray(customers.id, outCustomerIds))).filter((c) => !!c.tier).map((c) => c.id) : []
+      );
+      const unitIdsOut = [...new Set(later.map((s) => s.rentalUnitId))];
+      const unitNameOut = new Map(unitIdsOut.length ? (await db.select({ id: rentalUnits.id, name: rentalUnits.name }).from(rentalUnits).where(inArray(rentalUnits.id, unitIdsOut))).map((u) => [u.id, u.name]) : []);
+      const perOrder = new Map<string, (typeof carriedIn)[number]>();
+      for (const it of outItems) {
+        if (it.itemType !== "rental" && it.itemType !== "accessory") continue;
+        const o = outOrderById.get(it.orderId);
+        const sid = it.rentalSessionId ?? o?.rentalSessionId ?? null;
+        const s = sid ? laterById.get(sid) : undefined;
+        if (!o || !s?.endedAt) continue;
+        const share = overlapShare(s.startedAt, s.endedAt, from, to);
+        const amount = it.lineTotal * share;
+        if (Math.abs(amount) < 0.005) continue;
+        movedIn += amount;
+        revenueByType.rental += amount;
+        const sub = rentalRevenueSubBucket(it.itemType, !!o.customerId && memberCustomers.has(o.customerId));
+        if (sub) rentalSub[sub] += amount;
+        const row = perOrder.get(o.id) ?? {
+          orderId: o.id,
+          unitName: unitNameOut.get(s.rentalUnitId) ?? null,
+          startedAt: s.startedAt,
+          endedAt: s.endedAt,
+          businessDate: o.businessDate ?? o.createdAt,
+          minutesInPeriod: Math.round(billedMinutesInRange(s.startedAt, s.endedAt, s.accumulatedPauseMs ?? 0, from, to)),
+          amountInPeriod: 0,
+        };
+        row.amountInPeriod = round2(row.amountInPeriod + amount);
+        perOrder.set(o.id, row);
+      }
+      carriedIn.push(...perOrder.values());
+    }
+  }
+  movedOut = round2(movedOut);
+  movedIn = round2(movedIn);
+  revenueByType.rental = round2(revenueByType.rental);
+
   // PPOB is architecturally a separate module/table (ppobTransactions) that never produces rows in
   // this orders-based table — so its revenue is sourced directly from ppobTransactions, scoped to
   // the SAME outlet + [from, to] window on ITS OWN createdAt (never entryDate/GL), and explicitly
@@ -329,7 +439,12 @@ export async function computeTransactionList(filters: TransactionFilters) {
 
   // Gross Sales / Net Sales reconciliation — see reconcileSales' doc comment for the exact
   // contract and the documented, deliberate deviation (no second discount subtraction).
-  const { grossSales, netSales, isReconciled } = reconcileSales(validTransactions.map((t) => t.total), refundedAmount);
+  const reconciled = reconcileSales(validTransactions.map((t) => t.total), refundedAmount);
+  const { isReconciled } = reconciled;
+  // Gross/Net Sales ikut penyesuaian lintas hari (pendapatan rental per menit, sama dengan Laba Rugi).
+  const crossDayNet = round2(movedIn - movedOut);
+  const grossSales = round2(reconciled.grossSales + crossDayNet);
+  const netSales = round2(reconciled.netSales + crossDayNet);
   if (!isReconciled && process.env.NODE_ENV !== "production") {
     // Defensive tripwire only — reconcileSales computes both figures from the same inputs, so this
     // should be unreachable; a failure here means someone changed reconcileSales' own arithmetic.
@@ -359,6 +474,8 @@ export async function computeTransactionList(filters: TransactionFilters) {
     netSales,
     isReconciled,
     byPaymentMethod: Array.from(byPaymentMethodMap.entries()).map(([method, amount]) => ({ method, amount })),
+    // Sesi lintas tengah malam: Gross Sales = Σ total baris tabel + crossDay.net.
+    crossDay: { movedOut, movedIn, net: crossDayNet, tableGrossSales: reconciled.grossSales, carriedIn },
   };
 
   return { transactions, summary };

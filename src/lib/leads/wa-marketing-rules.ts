@@ -185,11 +185,11 @@ export function wantsHuman(text: string): boolean {
   return /(bicara|ngobrol|chat|bicaranya|sambung(kan)?|hubungkan|minta)\s+(dengan|sama|ke)?\s*(admin|orang|manusia|cs|sales|tim)\b|telepon saya|telpon saya|hubungi saya|call me|(talk|speak|chat) (to|with) (a |an |the |your )?(real )?(human|person|admin|agent|someone|sales|team|staff|representative)|real person|customer service|contact (sales|admin|support)|not a bot|bukan bot/.test(s);
 }
 
-export type MenuChoice = "price" | "features" | "trial" | "human" | "customer";
-const MENU_ORDER: MenuChoice[] = ["price", "features", "trial", "human", "customer"];
+export type MenuChoice = "price" | "features" | "trial" | "human" | "customer" | "install";
+const MENU_ORDER: MenuChoice[] = ["price", "features", "trial", "human", "customer", "install"];
 
 export function parseMenuChoice(text: string): MenuChoice | null {
-  const m = text.trim().match(/^([1-5])[.)]?$/);
+  const m = text.trim().match(/^([1-6])[.)]?$/);
   return m ? MENU_ORDER[Number(m[1]) - 1] : null;
 }
 
@@ -208,8 +208,8 @@ export function lastBotOffersMenu(activities: LeadActivityLite[], now: Date, fre
   const last = bots[bots.length - 1];
   if (!last || now.getTime() - Date.parse(last.createdAt) > freshMs) return false;
   const body = last.content.slice(BOT_REPLY_PREFIX.length);
-  const numbered = (body.match(/^\s*[1-5][ .)]/gm) ?? []).length;
-  return numbered >= 3 || /^\s*(💰|🎮|🚀)/u.test(body) || /\b(balas|reply|i-reply|ตอบ|trả lời)\s+(angka\s+|nombor\s+|ang\s+)?[1-5]\b/i.test(body);
+  const numbered = (body.match(/^\s*[1-6][ .)]/gm) ?? []).length;
+  return numbered >= 3 || /^\s*(💰|🎮|🚀)/u.test(body) || /\b(balas|reply|i-reply|ตอบ|trả lời)\s+(angka\s+|nombor\s+|ang\s+)?[1-6]\b/i.test(body);
 }
 
 /* ------------------------------------------------------------------ siapa boleh dibalas ------------------------------------------------------------------ */
@@ -349,6 +349,7 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     "KONTROL PERANGKAT (untuk menjawab \"bagaimana TV mati-nyala otomatis?\"):",
     "- Android TV / Google TV: aplikasi NEXBILL TV di TV (tanpa PC). TV Samsung/LG: lewat NexbillAgent di PC kasir, TV masuk standby tanpa diputus listriknya. TV lain: smart plug (Tuya/Smart Life, smart plug NEXBILL, Tasmota). Bisa digabung dengan jalur cadangan otomatis.",
     "- Saat coba gratis: kontrol TV bisa dicoba di semua TV outlet; smart plug belum bisa dipakai dan terbuka setelah berlangganan. Panduan setup langkah demi langkah tersedia di dashboard dan dibantu tim lewat chat.",
+    "- Bila prospek bertanya cara pasang/instalasi/setup: jangan jelaskan semuanya sekaligus — ajak membalas angka *6* (atau kata *pasang*) untuk panduan pemasangan bertahap yang menanyakan jenis TV & perangkat kasir lalu memandu satu langkah per pesan.",
     "",
     "ATURAN:",
     "- Balas dalam bahasa yang dipakai pelanggan. Maksimal sekitar 80 kata, boleh *tebal* WhatsApp, tanpa judul markdown/tabel.",
@@ -475,12 +476,12 @@ type T6 = Record<MarketingLang, string>;
 
 export const MK_TEXT = {
   welcome: {
-    id: "Halo Kak, makasih banyak sudah chat NEXBILL! 👋😊 Senang bisa kenalan.\n\nBiar cepat, Kakak bisa balas angka:\n1 Harga paket\n2 Fitur lengkap\n3 Coba gratis {trial} hari\n4 Ngobrol langsung dengan admin\n5 Saya sudah pakai NEXBILL\n\nAtau cerita aja kebutuhan outletnya, aku bantu jelasin 🙌",
-    en: "Hi there, thanks so much for messaging NEXBILL! 👋😊 Great to meet you.\n\nFor a quick start, reply with a number:\n1 Plan prices\n2 All features\n3 Free {trial}-day trial\n4 Chat with an admin\n5 I already use NEXBILL\n\nOr just tell me about your outlet — happy to help 🙌",
-    ms: "Hai, terima kasih banyak kerana chat NEXBILL! 👋😊 Gembira berkenalan.\n\nUntuk cepat, balas nombor:\n1 Harga pakej\n2 Semua ciri\n3 Cuba percuma {trial} hari\n4 Sembang terus dengan admin\n5 Saya sudah guna NEXBILL\n\nAtau ceritakan sahaja keperluan outlet anda, saya bantu terangkan 🙌",
-    th: "สวัสดีค่ะ ขอบคุณมากที่ทักมาหา NEXBILL! 👋😊 ยินดีที่ได้รู้จักนะคะ\n\nตอบตัวเลขเพื่อเริ่มได้เลย:\n1 ราคาแพ็กเกจ\n2 ฟีเจอร์ทั้งหมด\n3 ทดลองใช้ฟรี {trial} วัน\n4 คุยกับแอดมินโดยตรง\n5 ใช้ NEXBILL อยู่แล้ว\n\nหรือเล่าเรื่องร้านมาได้เลย ยินดีช่วยค่ะ 🙌",
-    vi: "Chào bạn, cảm ơn bạn đã nhắn NEXBILL! 👋😊 Rất vui được làm quen.\n\nĐể nhanh, bạn trả lời bằng số:\n1 Giá các gói\n2 Tất cả tính năng\n3 Dùng thử miễn phí {trial} ngày\n4 Trò chuyện trực tiếp với admin\n5 Tôi đang dùng NEXBILL\n\nHoặc cứ kể về cửa hàng, mình sẵn lòng giúp 🙌",
-    fil: "Hi, maraming salamat sa pag-message sa NEXBILL! 👋😊 Nice to meet you.\n\nPara mabilis, i-reply ang numero:\n1 Presyo ng plano\n2 Lahat ng features\n3 Libreng {trial}-araw na trial\n4 Makipag-chat sa admin\n5 Gumagamit na ako ng NEXBILL\n\nO ikuwento lang ang outlet mo, tutulong ako 🙌",
+    id: "Halo Kak, makasih banyak sudah chat NEXBILL! 👋😊 Senang bisa kenalan.\n\nBiar cepat, Kakak bisa balas angka:\n1 Harga paket\n2 Fitur lengkap\n3 Coba gratis {trial} hari\n4 Ngobrol langsung dengan admin\n5 Saya sudah pakai NEXBILL\n6 Panduan cara pemasangan\n\nAtau cerita aja kebutuhan outletnya, aku bantu jelasin 🙌",
+    en: "Hi there, thanks so much for messaging NEXBILL! 👋😊 Great to meet you.\n\nFor a quick start, reply with a number:\n1 Plan prices\n2 All features\n3 Free {trial}-day trial\n4 Chat with an admin\n5 I already use NEXBILL\n6 Installation guide\n\nOr just tell me about your outlet — happy to help 🙌",
+    ms: "Hai, terima kasih banyak kerana chat NEXBILL! 👋😊 Gembira berkenalan.\n\nUntuk cepat, balas nombor:\n1 Harga pakej\n2 Semua ciri\n3 Cuba percuma {trial} hari\n4 Sembang terus dengan admin\n5 Saya sudah guna NEXBILL\n6 Panduan pemasangan\n\nAtau ceritakan sahaja keperluan outlet anda, saya bantu terangkan 🙌",
+    th: "สวัสดีค่ะ ขอบคุณมากที่ทักมาหา NEXBILL! 👋😊 ยินดีที่ได้รู้จักนะคะ\n\nตอบตัวเลขเพื่อเริ่มได้เลย:\n1 ราคาแพ็กเกจ\n2 ฟีเจอร์ทั้งหมด\n3 ทดลองใช้ฟรี {trial} วัน\n4 คุยกับแอดมินโดยตรง\n5 ใช้ NEXBILL อยู่แล้ว\n6 คู่มือการติดตั้ง\n\nหรือเล่าเรื่องร้านมาได้เลย ยินดีช่วยค่ะ 🙌",
+    vi: "Chào bạn, cảm ơn bạn đã nhắn NEXBILL! 👋😊 Rất vui được làm quen.\n\nĐể nhanh, bạn trả lời bằng số:\n1 Giá các gói\n2 Tất cả tính năng\n3 Dùng thử miễn phí {trial} ngày\n4 Trò chuyện trực tiếp với admin\n5 Tôi đang dùng NEXBILL\n6 Hướng dẫn lắp đặt\n\nHoặc cứ kể về cửa hàng, mình sẵn lòng giúp 🙌",
+    fil: "Hi, maraming salamat sa pag-message sa NEXBILL! 👋😊 Nice to meet you.\n\nPara mabilis, i-reply ang numero:\n1 Presyo ng plano\n2 Lahat ng features\n3 Libreng {trial}-araw na trial\n4 Makipag-chat sa admin\n5 Gumagamit na ako ng NEXBILL\n6 Gabay sa pag-install\n\nO ikuwento lang ang outlet mo, tutulong ako 🙌",
   },
   price: {
     id: "💰 *Harga NEXBILL*\n• *Starter*: {starter}/unit/bulan, min. {min} unit ({starterMin}/bulan)\n• *Pro*: {pro}/outlet/bulan — unit tak terbatas + asisten AI. Cabang ke-2 dst. diskon {pct}%\n• Bayar tahunan: bayar {charged} bulan, aktif {granted} bulan\n• Coba gratis {trial} hari\n\nDetail: {harga}\nBerapa unit PS di outlet Kakak? Saya bantu hitung paket yang paling hemat 🙂",
@@ -588,7 +589,7 @@ export function factVars(f: MarketingFacts, lang: MarketingLang = "id"): Record<
 }
 
 /** Jawaban menu angka tanpa AI. "customer" ditangani pemanggil (teks cara menautkan akun support). */
-export function menuReply(choice: Exclude<MenuChoice, "customer" | "human">, lang: MarketingLang, f: MarketingFacts): string {
+export function menuReply(choice: Exclude<MenuChoice, "customer" | "human" | "install">, lang: MarketingLang, f: MarketingFacts): string {
   const key: MkTextKey = choice === "price" ? "price" : choice === "features" ? "features" : "trial";
   return mkText(lang, key, factVars(f, lang));
 }
