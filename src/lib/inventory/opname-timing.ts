@@ -209,3 +209,23 @@ export function stockCardForPeriod<T extends StockCardRow>(rows: T[], range: { s
   const totalOut = inside.reduce((x, r) => x + r.out, 0);
   return { opening, rows: inside, totalIn, totalOut, closing: opening + totalIn - totalOut };
 }
+
+/**
+ * Kartu stok tanpa baris yang saling menutup (pasangan dibatalkan + pembatalannya, riwayat edit
+ * invoice): saldo berjalan dihitung ulang dari baris yang tersisa. Karena yang disembunyikan selalu
+ * berjumlah nol, saldo akhir tetap sama dengan kartu stok lengkap.
+ */
+export function withoutHiddenRows<T extends StockCardRow>(rows: T[], hidden: (r: T) => boolean): { rows: T[]; totalIn: number; totalOut: number } {
+  let balance = 0;
+  let totalIn = 0;
+  let totalOut = 0;
+  const out: T[] = [];
+  for (const r of rows) {
+    if (hidden(r)) continue;
+    balance += r.in - r.out;
+    totalIn += r.in;
+    totalOut += r.out;
+    out.push({ ...r, balance });
+  }
+  return { rows: out, totalIn, totalOut };
+}

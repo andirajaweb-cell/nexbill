@@ -7,10 +7,10 @@ import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import "@/lib/i18n/dict-inventory-opname";
 import "@/lib/i18n/dict-inventory-valuation";
 import { useCurrency } from "@/lib/currency/client";
-import { stockCardForPeriod, stockCardPeriodRange, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
+import { stockCardForPeriod, stockCardPeriodRange, withoutHiddenRows, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 
-type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean };
+type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean; cancelledPair?: boolean };
 
 interface StockCardResponse {
   product: { id: string; name: string; unit: string; stockQty: number };
@@ -39,7 +39,8 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [year, setYear] = useState(today.slice(0, 4));
-  // Riwayat koreksi invoice Belanja Supplier (batal + catat ulang tiap edit) — disembunyikan secara bawaan.
+  // Baris yang saling menutup — pasangan dibatalkan + pembatalannya, dan riwayat edit invoice Belanja
+  // Supplier (batal + catat ulang) — disembunyikan secara bawaan; datanya tetap ada untuk audit.
   const [showInvoiceHistory, setShowInvoiceHistory] = useState(false);
 
   // Batalkan baris dobel: baris pembalik merujuk baris asli (riwayat tetap utuh, append-only).
@@ -86,9 +87,12 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const countMs = countAt ? Date.parse(countAt) : null;
   const range = stockCardPeriodRange(periodKind, periodKind === "day" ? day : periodKind === "month" ? month : year);
-  const period = data ? stockCardForPeriod(data.rows, range) : null;
-  const hiddenHistory = (period?.rows ?? []).filter((r) => r.superseded).length;
-  const visibleRows = (period?.rows ?? []).filter((r) => showInvoiceHistory || !r.superseded);
+  const isHidden = (r: CardRow) => !!(r.superseded || r.cancelledPair);
+  // Saldo berjalan dihitung ulang tanpa baris tersembunyi (jumlahnya nol → saldo akhir tetap sama).
+  const clean = data ? (showInvoiceHistory ? { rows: data.rows, totalIn: data.totalIn, totalOut: data.totalOut } : withoutHiddenRows(data.rows, isHidden)) : null;
+  const period = clean ? stockCardForPeriod(clean.rows, range) : null;
+  const hiddenHistory = data ? (range ? stockCardForPeriod(data.rows, range).rows : data.rows).filter(isHidden).length : 0;
+  const visibleRows = period?.rows ?? [];
   const yearOptions = Array.from({ length: 6 }, (_, i) => String(Number(today.slice(0, 4)) - i));
   const atCount = data && countMs !== null ? [...data.rows].reverse().find((r) => Date.parse(r.effectiveAt) <= countMs)?.balance ?? 0 : null;
 
@@ -113,8 +117,8 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
           {data && (
             <>
               <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Stat label={t("inventory.card.totalIn", "Σ Masuk")} value={`+${data.totalIn}`} tone="text-emerald-300" />
-                <Stat label={t("inventory.card.totalOut", "Σ Keluar")} value={`−${data.totalOut}`} tone="text-red-300" />
+                <Stat label={t("inventory.card.totalIn", "Σ Masuk")} value={`+${clean?.totalIn ?? data.totalIn}`} tone="text-emerald-300" />
+                <Stat label={t("inventory.card.totalOut", "Σ Keluar")} value={`−${clean?.totalOut ?? data.totalOut}`} tone="text-red-300" />
                 <Stat label={t("inventory.card.ledger", "Saldo kartu stok")} value={`${data.ledgerBalance} ${data.product.unit}`} />
                 <Stat label={t("inventory.card.system", "Stok sistem")} value={`${data.product.stockQty} ${data.product.unit}`} tone={data.gap ? "text-amber-300" : undefined} />
               </div>
@@ -148,9 +152,9 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                   </select>
                 )}
                 {hiddenHistory > 0 || showInvoiceHistory ? (
-                  <label className="ml-auto flex cursor-pointer select-none items-center gap-1.5 text-neutral-400" title={t("inventory.card.invoiceHistoryHint", "Setiap kali invoice Belanja Supplier diedit, barisnya dibatalkan lalu dicatat ulang. Riwayat itu saling menutup (jumlahnya nol), jadi bukan belanja dobel.")}>
+                  <label className="ml-auto flex cursor-pointer select-none items-center gap-1.5 text-neutral-400" title={t("inventory.card.hiddenHint", "Baris yang dibatalkan beserta baris pembatalannya, dan riwayat edit invoice Belanja Supplier, saling menutup (jumlahnya nol) sehingga disembunyikan. Stok per tanggal/jam tidak berubah; datanya tetap tersimpan untuk audit.")}>
                     <input type="checkbox" checked={showInvoiceHistory} onChange={(e) => setShowInvoiceHistory(e.target.checked)} />
-                    {t("inventory.card.showInvoiceHistory", "Tampilkan riwayat edit belanja ({n} baris)").replace("{n}", String(hiddenHistory))}
+                    {t("inventory.card.showHidden", "Tampilkan baris dibatalkan & riwayat edit ({n} baris)").replace("{n}", String(hiddenHistory))}
                   </label>
                 ) : null}
               </div>

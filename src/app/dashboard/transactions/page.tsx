@@ -10,6 +10,7 @@ import { useApi } from "@/lib/api/use-api";
 import { useAuth } from "@/lib/auth/client";
 import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
+import { isoToWibLocal } from "@/lib/transactions/order-date-rules";
 import { DATE_LOCALE, useDashboardLang, type LangCode } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-transactions";
 
@@ -577,6 +578,11 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
   const [rentalAmountInput, setRentalAmountInput] = useState("");
   const [savingRentalAmount, setSavingRentalAmount] = useState(false);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
+  // Koreksi tanggal transaksi (Owner/Superuser) — input jam WIB "YYYY-MM-DDTHH:mm".
+  const [editingDate, setEditingDate] = useState(false);
+  const [dateInput, setDateInput] = useState("");
+  const [dateReason, setDateReason] = useState("");
+  const [savingDate, setSavingDate] = useState(false);
 
   const loadDetail = () => fetchJsonObject(`/api/transactions/${id}`).then(setDetail);
   useEffect(() => { loadDetail(); }, [id]);
@@ -663,6 +669,40 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
     }
   };
 
+  const startEditDate = () => {
+    if (!detail) return;
+    setDateInput(isoToWibLocal(detail.order.businessDate ?? detail.order.createdAt));
+    setDateReason("");
+    setEditingDate(true);
+  };
+  const saveDate = async () => {
+    if (!dateInput) return showAlert(t("transactions.date.required", "Isi tanggal & jam yang benar."));
+    if (dateReason.trim().length < 3) return showAlert(t("transactions.date.reasonRequired", "Tulis alasan koreksi tanggal."));
+    if (!(await showConfirm(t("transactions.date.confirm", "Pindahkan transaksi ini ke {date}? Pendapatan, HPP, jam sesi rental, dan kartu stok order ini ikut pindah tanggal; jurnalnya dibatalkan & diposting ulang. Waktu pembayaran dan shift kasir tidak berubah. Tercatat di log audit.").replace("{date}", dateInput.replace("T", " "))))) return;
+    setSavingDate(true);
+    setSaveProgressLabel(t("transactions.date.progress", "Memindahkan tanggal & memposting ulang jurnal..."));
+    setSaveProgress(0);
+    const stopProgress = startFakeProgress(setSaveProgress);
+    try {
+      const res = await fetch(`/api/transactions/${id}/date`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date: dateInput, reason: dateReason }) });
+      const out = await res.json().catch(() => ({ error: t("transactions.error.nonJsonResponse", "Server merespons status {status} tanpa isi JSON (kemungkinan endpoint belum ter-deploy atau error server) — coba refresh halaman, dan jika masih gagal, hubungi tim teknis.").replace("{status}", String(res.status)) }));
+      if (!res.ok) return showAlert(out.error ?? t("transactions.error.genericFailStatus", "Gagal (status {status}).").replace("{status}", String(res.status)));
+      stopProgress();
+      setSaveProgress(100);
+      await sleep(300);
+      setEditingDate(false);
+      await loadDetail();
+      onChanged();
+      showAlert(t("transactions.date.success", "Tanggal transaksi berhasil dikoreksi."));
+    } catch (err: any) {
+      showAlert(t("transactions.error.networkSavePayment", "Gagal menyimpan koreksi: {msg}. Cek koneksi internet lalu coba lagi.").replace("{msg}", err?.message ?? t("transactions.error.unknownError", "kesalahan tidak diketahui")));
+    } finally {
+      stopProgress();
+      setSavingDate(false);
+      setSaveProgress(null);
+    }
+  };
+
   const deleteItem = async (item: { id: string; description: string; lineTotal: number }) => {
     if (!await showConfirm(t("transactions.item.confirmDelete", "Hapus item \"{desc}\" ({amount}) dari transaksi ini? Sistem otomatis membatalkan & memposting ulang jurnal penjualan order ini tanpa item ini. Tidak bisa dibatalkan.").replace("{desc}", item.description).replace("{amount}", rupiah(item.lineTotal)))) return;
     setDeletingItemId(item.id);
@@ -706,9 +746,39 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
               <div>{t("transactions.detail.status", "Status:")} <span className="text-neutral-200">{statusLabel(t, detail.order.status)}</span></div>
               <div>{t("transactions.detail.cashier", "Kasir:")} <span className="text-neutral-200">{detail.staff?.name ?? "-"}</span></div>
               <div>{t("transactions.detail.customer", "Customer:")} <span className="text-neutral-200">{detail.customer?.name ?? detail.customer?.phone ?? "-"}</span></div>
-              <div>{t("transactions.detail.time", "Waktu:")} <span className="text-neutral-200">{new Date(detail.order.createdAt).toLocaleString("id-ID")}</span></div>
+              <div>
+                {t("transactions.detail.txDate", "Tanggal transaksi:")} <span className="text-neutral-200">{new Date(detail.order.businessDate ?? detail.order.createdAt).toLocaleString("id-ID")}</span>
+                {canEditPayment && !editingDate && (detail.order.status === "paid" || detail.order.status === "partial") && (
+                  <button className="ml-2 text-cyan-400 hover:text-cyan-300 underline decoration-dotted" onClick={startEditDate}>
+                    {t("transactions.date.edit", "Koreksi tanggal")}
+                  </button>
+                )}
+              </div>
               <div>{t("transactions.detail.source", "Sumber:")} <span className="text-neutral-200">{detail.order.source}</span></div>
+              {detail.order.businessDate && detail.order.businessDate !== detail.order.createdAt && (
+                <div className="col-span-2">{t("transactions.detail.recordedAt", "Dicatat sistem:")} <span className="text-neutral-200">{new Date(detail.order.createdAt).toLocaleString("id-ID")}</span></div>
+              )}
             </div>
+            {editingDate && (
+              <div className="rounded-lg bg-neutral-800/60 p-2 space-y-1.5 text-xs">
+                <p className="text-[11px] text-neutral-500">{t("transactions.date.hint", "Untuk transaksi yang tercatat di tanggal salah (mis. jam HP kasir keliru atau diinput belakangan). Pendapatan, HPP, jam sesi rental, dan kartu stok order ini ikut pindah. Waktu pembayaran & shift kasir tidak berubah.")}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input type="datetime-local" className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1" value={dateInput} onChange={(e) => setDateInput(e.target.value)} />
+                  <input
+                    className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 flex-1 min-w-[10rem]"
+                    placeholder={t("transactions.date.reasonPlaceholder", "Alasan (mis. jam HP kasir salah)")}
+                    value={dateReason}
+                    onChange={(e) => setDateReason(e.target.value)}
+                  />
+                  <Button className="text-xs" disabled={savingDate} onClick={saveDate}>
+                    {t("transactions.payment.saveMethod", "Simpan")}
+                  </Button>
+                  <Button variant="ghost" className="text-xs" onClick={() => setEditingDate(false)}>
+                    {t("transactions.payment.cancelEdit", "Batal")}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <div>
               <h3 className="text-xs uppercase text-neutral-500 mb-1">{t("transactions.col.item", "Item")}</h3>

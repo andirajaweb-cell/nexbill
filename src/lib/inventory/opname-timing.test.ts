@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stockCardForPeriod, stockCardPeriodRange, buildStockCard, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
+import { stockCardForPeriod, stockCardPeriodRange, buildStockCard, withoutHiddenRows, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 const now = Date.parse("2026-12-13T10:00:00.000Z");
 
@@ -127,5 +127,25 @@ describe("filter periode kartu stok", () => {
     expect([oct.totalIn, oct.totalOut, oct.closing]).toEqual([12, 1, 23]);
     expect(oct.rows.map((r) => r.id)).toEqual(["b", "c"]);
     expect(stockCardForPeriod(card.rows, null).closing).toBe(21);
+  });
+});
+
+describe("withoutHiddenRows (kartu stok bersih)", () => {
+  it("pasangan dibatalkan + pembatalannya disembunyikan, saldo dihitung ulang, saldo akhir sama", () => {
+    const at = "2026-11-11T00:06:00.000Z";
+    const card = buildStockCard(
+      [
+        { id: "a", type: "adjustment", qty: -10, note: "Stock opname 10/11/2026", createdAt: at, effectiveAt: at },
+        { id: "b", type: "adjustment", qty: 7, note: "Stock opname 10/11/2026", createdAt: at, effectiveAt: at },
+        { id: "c", type: "adjustment", qty: -7, note: "Pembatalan baris dobel: Stock opname", createdAt: at, effectiveAt: at },
+        { id: "d", type: "purchase_in", qty: 12, note: "Belanja", createdAt: "2026-11-13T05:00:00.000Z", effectiveAt: "2026-11-13T05:00:00.000Z" },
+      ],
+      -1
+    );
+    const clean = withoutHiddenRows(card.rows, (r) => r.id === "b" || r.id === "c");
+    expect(clean.rows.map((r) => [r.id, r.balance])).toEqual([["a", -10], ["d", 2]]);
+    expect(clean.rows.at(-1)!.balance).toBe(card.ledgerBalance);
+    expect(clean.totalIn).toBe(12);
+    expect(clean.totalOut).toBe(10);
   });
 });

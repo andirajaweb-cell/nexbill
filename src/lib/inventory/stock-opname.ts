@@ -203,6 +203,11 @@ export async function getStockCard(outletId: string, productId: string) {
       likelyDuplicate: duplicates.has(m.id) && !invoiceHistory.corrected.has(m.id),
       /** Baris riwayat koreksi invoice yang sudah tergantikan (Σ nol) — disembunyikan secara bawaan. */
       superseded: invoiceHistory.superseded.has(m.id),
+      /**
+       * Pasangan "baris asli yang dibatalkan + baris pembatalannya" (jumlahnya nol, tanggal transaksi
+       * sama) — disembunyikan secara bawaan supaya kartu stok bersih; datanya tetap ada untuk audit.
+       */
+      cancelledPair: reversedIds.has(m.id) || ((m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX) && !!m.refId && byId.has(m.refId)),
     };
   });
   return { product: p, ...card, rows };
