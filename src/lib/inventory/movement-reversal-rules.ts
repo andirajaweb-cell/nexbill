@@ -16,6 +16,11 @@
  *                    seperti belanja/penjualan, hanya penyesuaian stok — boleh dibatalkan per baris;
  *                    jurnal Koreksi Persediaan dibalik dan rincian opname-nya ikut diperbarui.
  *  - "ledger_only" : baris "Saldo awal kartu stok" hasil rekonsiliasi (tidak mengubah stok).
+ *  - "deleted_order": baris "Hapus transaksi (Owner)" — stok yang dikembalikan saat transaksi dihapus
+ *                    permanen. Ordernya sudah tidak ada, jadi pembatalannya langsung di kartu stok: stok
+ *                    turun lagi dan Persediaan ikut turun (lawan Koreksi Persediaan, ekuitas) — 2026-12-16.
+ *  - "opening"     : baris "Stok awal" saat produk dibuat (form Produk / impor Excel) — stok dikurangi
+ *                    dan jurnal Stok Awal (Persediaan ↔ Ekuitas Saldo Awal 3400) dibalik (2026-12-16).
  */
 
 export const REVERSAL_NOTE_PREFIX = "Pembatalan baris dobel";
@@ -24,7 +29,7 @@ const RECONCILE_NOTE = "Saldo awal kartu stok (rekonsiliasi)";
 /** Catatan baris buatan sistem (tanpa ref) yang punya dokumen/aturan sendiri — tidak dibatalkan di sini. */
 const SYSTEM_NOTE = /^(stock opname|koreksi stock opname|pembatalan stock opname|stok awal|retur pembelian|lacak stok dimatikan|pembatalan baris dobel|dipakai untuk perbaikan|batal pakai sparepart)/i;
 
-export type ReversalKind = "sale" | "adjustment" | "opname" | "ledger_only";
+export type ReversalKind = "sale" | "adjustment" | "opname" | "ledger_only" | "opening" | "deleted_order";
 export type ReversalBlock = "purchase" | "source_document" | "system" | "already_reversed" | "is_reversal";
 
 export interface ReversalCandidate {
@@ -34,7 +39,12 @@ export interface ReversalCandidate {
   refIsPurchaseInvoice: boolean;
   refIsOpname: boolean;
   alreadyReversed: boolean;
+  /** Ref menunjuk order yang sudah dihapus permanen (tidak ada lagi di tabel orders). */
+  refIsDeletedOrder?: boolean;
 }
+
+/** Awal catatan baris stok yang dikembalikan saat transaksi dihapus permanen (lib/pos/void.ts hardDeleteOrder). */
+export const DELETED_ORDER_NOTE_PREFIX = "Hapus transaksi (Owner)";
 
 export function reversalPolicy(m: ReversalCandidate): { allowed: true; kind: ReversalKind } | { allowed: false; block: ReversalBlock } {
   if ((m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX)) return { allowed: false, block: "is_reversal" };
@@ -43,7 +53,9 @@ export function reversalPolicy(m: ReversalCandidate): { allowed: true; kind: Rev
   if (m.refIsOpname || /^(koreksi |pembatalan )?stock opname/i.test(m.note ?? "")) return { allowed: true, kind: "opname" };
   if (m.type === "sale_out") return { allowed: true, kind: "sale" };
   if ((m.note ?? "") === RECONCILE_NOTE && !m.refId) return { allowed: true, kind: "ledger_only" };
+  if (m.refId && m.refIsDeletedOrder && (m.note ?? "").startsWith(DELETED_ORDER_NOTE_PREFIX)) return { allowed: true, kind: "deleted_order" };
   if (m.refId) return { allowed: false, block: "source_document" };
+  if (m.type === "adjustment" && /^stok awal$/i.test((m.note ?? "").trim())) return { allowed: true, kind: "opening" };
   if (SYSTEM_NOTE.test(m.note ?? "")) return { allowed: false, block: "system" };
   if (m.type === "adjustment" || m.type === "waste") return { allowed: true, kind: "adjustment" };
   return { allowed: false, block: "system" };

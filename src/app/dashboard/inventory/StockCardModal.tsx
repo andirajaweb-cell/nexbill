@@ -10,7 +10,7 @@ import { useCurrency } from "@/lib/currency/client";
 import { stockCardForPeriod, stockCardPeriodRange, withoutHiddenRows, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 
-type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean; cancelledPair?: boolean };
+type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean; cancelledPair?: boolean; reversalKind?: string | null };
 
 interface StockCardResponse {
   product: { id: string; name: string; unit: string; stockQty: number };
@@ -45,12 +45,30 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
 
   // Batalkan baris dobel: baris pembalik merujuk baris asli (riwayat tetap utuh, append-only).
   const reverse = async (r: CardRow) => {
+    const opening = r.reversalKind === "opening";
     const reason = await showPrompt(
-      t("inventory.card.reversePrompt", "Batalkan baris ini ({desc}, {qty})? Stok sistem dikembalikan {back} dan baris pembalik dicatat — baris aslinya tetap terlihat sebagai \"dibatalkan\". Tulis alasannya:")
+      opening
+        ? t("inventory.card.deleteOpeningPrompt", "Hapus stok awal {qty}? Stok sistem dikurangi {qty} dan nilai Persediaan di Neraca ikut turun (jurnal Stok Awal dibalik ke Ekuitas Saldo Awal). Baris ini lalu disembunyikan dari kartu stok. Tulis alasannya:").replaceAll("{qty}", String(r.qty))
+        : r.reversalKind === "deleted_order"
+          ? t("inventory.card.deletedOrderPrompt", "Batalkan pengembalian stok dari transaksi yang dihapus ({desc})? Stok sistem dikurangi lagi {qty} dan Persediaan di Neraca ikut turun (Koreksi Persediaan, ekuitas). Transaksinya sendiri tidak bisa dipulihkan karena sudah dihapus permanen — bila penjualannya memang terjadi, catat ulang lewat Kasir tanpa memotong stok lagi. Tulis alasannya:")
+              .replace("{desc}", r.note || r.type)
+              .replace("{qty}", String(r.qty))
+          : t("inventory.card.reversePrompt", "Batalkan baris ini ({desc}, {qty})? Stok sistem dikembalikan {back} dan baris pembalik dicatat — baris aslinya tetap terlihat sebagai \"dibatalkan\". Tulis alasannya:")
         .replace("{desc}", r.note || r.type)
         .replace("{qty}", r.qty > 0 ? `+${r.qty}` : String(r.qty))
         .replace("{back}", -r.qty > 0 ? `+${-r.qty}` : String(-r.qty)),
-      { required: true, defaultValue: /stock opname/i.test(r.note ?? "") ? t("inventory.card.reverseDefaultOpname", "Opname salah hitung") : t("inventory.card.reverseDefault", "Input dobel"), confirmLabel: t("inventory.card.reverse", "Batalkan baris"), tone: "danger" }
+      {
+        required: true,
+        defaultValue: opening
+          ? t("inventory.card.deleteOpeningDefault", "Stok awal salah input")
+          : r.reversalKind === "deleted_order"
+            ? t("inventory.card.deletedOrderDefault", "Transaksi terhapus tidak sengaja — barang memang sudah keluar")
+            : /stock opname/i.test(r.note ?? "")
+            ? t("inventory.card.reverseDefaultOpname", "Opname salah hitung")
+            : t("inventory.card.reverseDefault", "Input dobel"),
+        confirmLabel: opening ? t("inventory.card.deleteOpening", "Hapus stok awal") : t("inventory.card.reverse", "Batalkan baris"),
+        tone: "danger",
+      }
     );
     if (reason === null) return;
     setBusyId(r.id);
@@ -215,7 +233,7 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                           <td className="pl-2 text-right whitespace-nowrap">
                             {r.reversible ? (
                               <button className="text-[11px] text-red-300 hover:underline disabled:opacity-50" disabled={busyId !== null} onClick={() => reverse(r)}>
-                                {t("inventory.card.reverse", "Batalkan baris")}
+                                {r.reversalKind === "opening" ? t("inventory.card.deleteOpening", "Hapus stok awal") : t("inventory.card.reverse", "Batalkan baris")}
                               </button>
                             ) : (
                               !r.reversed && !r.isReversal && r.blocked && (

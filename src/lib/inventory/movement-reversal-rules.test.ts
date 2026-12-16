@@ -18,8 +18,13 @@ describe("pembatalan baris kartu stok", () => {
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Koreksi stock opname 9/12/2026" })).toEqual({ allowed: true, kind: "opname" });
     expect(reversalPolicy({ ...base, type: "adjustment", refId: "opn", refIsOpname: true })).toEqual({ allowed: true, kind: "opname" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Void/refund item (order 1234)", refId: "order-1" })).toEqual({ allowed: false, block: "source_document" });
-    expect(reversalPolicy({ ...base, type: "adjustment", note: "Stok awal" })).toEqual({ allowed: false, block: "system" });
+    // Stok awal produk boleh dihapus dari kartu stok (jurnal Stok Awal dibalik) — sejak 2026-12-16.
+    expect(reversalPolicy({ ...base, type: "adjustment", note: "Stok awal" })).toEqual({ allowed: true, kind: "opening" });
+    expect(reversalPolicy({ ...base, type: "adjustment", note: "Stok awal", alreadyReversed: true })).toEqual({ allowed: false, block: "already_reversed" });
     expect(reversalPolicy({ ...base, type: "adjustment", note: "Retur pembelian: rusak" })).toEqual({ allowed: false, block: "system" });
+    // Stok kembali dari transaksi yang dihapus permanen: ordernya sudah tidak ada → boleh dibatalkan di kartu stok.
+    expect(reversalPolicy({ ...base, type: "adjustment", note: "Hapus transaksi (Owner) (order 54d2621d)", refId: "54d2621d-x", refIsDeletedOrder: true })).toEqual({ allowed: true, kind: "deleted_order" });
+    expect(reversalPolicy({ ...base, type: "adjustment", note: "Hapus transaksi (Owner) (order 54d2621d)", refId: "54d2621d-x" })).toEqual({ allowed: false, block: "source_document" });
   });
   it("tidak bisa dibatalkan dua kali, pembalik tidak bisa dibalik", () => {
     expect(reversalPolicy({ ...base, type: "sale_out", alreadyReversed: true })).toEqual({ allowed: false, block: "already_reversed" });

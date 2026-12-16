@@ -1,5 +1,5 @@
 import { db } from "@/db/client";
-import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices, recipes } from "@/db/schema";
+import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices, recipes, orders } from "@/db/schema";
 import { and, eq, sql, inArray, isNull, gt } from "drizzle-orm";
 import { autoFillLowStockPurchaseOrders } from "@/lib/inventory/auto-po";
 import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
@@ -181,10 +181,12 @@ export async function getStockCard(outletId: string, productId: string) {
   const refIds = [...new Set(moves.map((m) => m.refId).filter((x): x is string => !!x))];
   const invoiceIds = new Set<string>();
   const opnameIds = new Set<string>();
+  const orderIds = new Set<string>();
   for (let i = 0; i < refIds.length; i += 500) {
     const chunk = refIds.slice(i, i + 500);
     for (const r of await db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, chunk))) invoiceIds.add(r.id);
     for (const r of await db.select({ id: stockOpnames.id }).from(stockOpnames).where(inArray(stockOpnames.id, chunk))) opnameIds.add(r.id);
+    for (const r of await db.select({ id: orders.id }).from(orders).where(inArray(orders.id, chunk))) orderIds.add(r.id);
   }
   const reversedIds = new Set(moves.filter((m) => (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX) && m.refId).map((m) => m.refId as string));
   const duplicates = flagLikelyDuplicates(moves);
@@ -193,10 +195,11 @@ export async function getStockCard(outletId: string, productId: string) {
   const byId = new Map(moves.map((m) => [m.id, m]));
   const rows = card.rows.map((r) => {
     const m = byId.get(r.id)!;
-    const policy = reversalPolicy({ type: m.type, note: m.note, refId: m.refId, refIsPurchaseInvoice: !!m.refId && invoiceIds.has(m.refId), refIsOpname: !!m.refId && opnameIds.has(m.refId), alreadyReversed: reversedIds.has(m.id) });
+    const policy = reversalPolicy({ type: m.type, note: m.note, refId: m.refId, refIsPurchaseInvoice: !!m.refId && invoiceIds.has(m.refId), refIsOpname: !!m.refId && opnameIds.has(m.refId), alreadyReversed: reversedIds.has(m.id), refIsDeletedOrder: !!m.refId && !invoiceIds.has(m.refId) && !opnameIds.has(m.refId) && !orderIds.has(m.refId) });
     return {
       ...r,
       reversible: policy.allowed,
+      reversalKind: policy.allowed ? policy.kind : null,
       blocked: policy.allowed ? null : policy.block,
       reversed: reversedIds.has(m.id),
       isReversal: (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX),

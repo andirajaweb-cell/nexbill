@@ -1,6 +1,6 @@
 import { and, eq, isNull, like, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { journalEntries, products, purchaseInvoices, stockMovements, stockOpnameItems, stockOpnames } from "@/db/schema";
+import { journalEntries, orders, products, purchaseInvoices, stockMovements, stockOpnameItems, stockOpnames } from "@/db/schema";
 import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
 import { isoDateKeys, legacyOpnameNoteDate } from "./opname-timing";
 import { lockEntity, voidJournal } from "@/lib/accounting/journal";
@@ -39,7 +39,8 @@ export async function reverseStockMovement(input: { outletId: string; movementId
       .from(stockMovements)
       .where(and(eq(stockMovements.refOrderId, m.id), like(stockMovements.note, `${REVERSAL_NOTE_PREFIX}%`)))
       .limit(1);
-    const policy = reversalPolicy({ type: m.type, note: m.note, refId: m.refOrderId, refIsPurchaseInvoice: !!inv, refIsOpname: !!opn, alreadyReversed: !!rev });
+    const [ord] = m.refOrderId ? await tx.select({ id: orders.id }).from(orders).where(eq(orders.id, m.refOrderId)).limit(1) : [];
+    const policy = reversalPolicy({ type: m.type, note: m.note, refId: m.refOrderId, refIsPurchaseInvoice: !!inv, refIsOpname: !!opn, alreadyReversed: !!rev, refIsDeletedOrder: !!m.refOrderId && !inv && !opn && !ord });
     if (!policy.allowed) throw Object.assign(new Error(BLOCK_MESSAGE[policy.block]), { status: 400 });
 
     const delta = -m.qty;
@@ -81,7 +82,7 @@ export async function reverseStockMovement(input: { outletId: string; movementId
       await tx.update(products).set({ stockQty: sql`${products.stockQty} + ${delta}` }).where(eq(products.id, m.productId));
       // FIFO: lapisan biaya mengikuti arah pembalikan (no-op di outlet rata-rata). Untuk opname,
       // postInventoryAdjustmentJournal di bawah yang menggeser lapisannya.
-      if (policy.kind !== "opname") {
+      if (policy.kind !== "opname" && policy.kind !== "opening" && policy.kind !== "deleted_order") {
         if (delta > 0) await onStockIn(tx, { productId: m.productId, qty: delta, unitCost: m.unitCost, source: "restock", refId: m.id, stockBefore: p.stockQty });
         else if (delta < 0) await onStockOut(tx, { productId: m.productId, qty: -delta });
       }
@@ -108,6 +109,39 @@ export async function reverseStockMovement(input: { outletId: string; movementId
         await voidJournal(j.id, `${REVERSAL_NOTE_PREFIX}: ${reason}`, tx);
         voidedJournal = j.id;
       }
+    }
+    if (policy.kind === "deleted_order") {
+      // Stok yang dikembalikan saat transaksi dihapus permanen, dibatalkan: stok turun lagi dan
+      // Persediaan ikut turun supaya Neraca = kartu stok. Penjualannya sendiri tidak bisa dipulihkan
+      // (order, item, pembayaran, jurnalnya sudah terhapus) — lawannya Koreksi Persediaan (ekuitas).
+      voidedJournal = await postInventoryAdjustmentJournal(
+        {
+          outletId: input.outletId,
+          reason: "adjustment",
+          lines: [{ productId: m.productId, qtyDelta: delta }],
+          reference: `HAPUS-TRX-BTL-${m.id.slice(0, 8)}`,
+          description: `${REVERSAL_NOTE_PREFIX}: ${m.note} — ${p.name} (${delta > 0 ? "+" : ""}${delta})`,
+          sourceId: m.id,
+          staffUserId: input.staffUserId,
+        },
+        tx
+      );
+    }
+    if (policy.kind === "opening") {
+      // Stok awal dihapus: jurnal Stok Awal dibalik (Ekuitas Saldo Awal ↔ Persediaan). Lapisan FIFO
+      // ikut digeser di dalam postInventoryAdjustmentJournal.
+      voidedJournal = await postInventoryAdjustmentJournal(
+        {
+          outletId: input.outletId,
+          reason: "opening",
+          lines: [{ productId: m.productId, qtyDelta: delta }],
+          reference: `STOK-AWAL-BTL-${m.id.slice(0, 8)}`,
+          description: `${REVERSAL_NOTE_PREFIX}: Stok awal — ${p.name} (${delta > 0 ? "+" : ""}${delta})`,
+          sourceId: m.productId,
+          staffUserId: input.staffUserId,
+        },
+        tx
+      );
     }
     if (policy.kind === "opname") {
       // Jurnal opname satu untuk semua produk — dibalik khusus baris ini (Koreksi Persediaan, ekuitas).
