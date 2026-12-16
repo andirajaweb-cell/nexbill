@@ -22,6 +22,7 @@ import { recipeUnitCost } from "@/lib/inventory/recipe-cost-rules";
 import "@/lib/i18n/dict-accounting";
 import { SupplierTab } from "./SupplierTab";
 import { LedgerCheck, StockCardModal } from "./StockCardModal";
+import { PurchaseOrderCard } from "./PurchaseOrderCard";
 import { ProcessingOverlay } from "@/components/ui/ProcessingOverlay";
 import { useProsesTunggal } from "@/lib/ui/use-proses-tunggal";
 import { CostMethodCard, FifoLayerList, type CostMethodInfo } from "./CostMethodCard";
@@ -2468,19 +2469,7 @@ function PurchaseOrderTab({ outletId }: { outletId: string }) {
 
       <div className="space-y-2">
         {pos.map((po) => (
-          <Card key={po.id} className="flex items-center justify-between">
-            <div>
-              <div className="text-sm font-medium">
-                PO #{po.id.slice(0, 8)} — {rupiah(po.totalAmount)}
-                {po.notes?.includes("Auto-generated") && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 align-middle">{t("inventory.po.autoBadge", "Auto: Stok Minimum")}</span>}
-              </div>
-              <div className="text-xs text-neutral-500">{po.items.length} {t("inventory.po.itemUnit", "item")} · {new Date(po.orderDate).toLocaleDateString(DATE_LOCALE[lang])}</div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge status={po.status === "received" ? "available" : "pending"}>{po.status.replace("_", " ")}</Badge>
-              {po.status !== "received" && <Button className="text-xs" onClick={() => receive(po.id)}>{t("inventory.po.receiveButton", "Terima Barang")}</Button>}
-            </div>
-          </Card>
+          <PurchaseOrderCard key={po.id} po={po} products={products} suppliers={suppliers} onReceive={receive} onChanged={load} />
         ))}
       </div>
     </div>
