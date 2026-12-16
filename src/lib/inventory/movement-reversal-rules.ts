@@ -73,3 +73,41 @@ export function flagLikelyDuplicates(
   }
   return flagged;
 }
+
+/** Awal catatan baris pembatalan saat invoice Belanja Supplier diedit/dihapus (purchase-invoice-correction.ts). */
+export const INVOICE_CANCEL_NOTE_PREFIX = "Pembatalan/koreksi invoice pembelian";
+
+/**
+ * Riwayat koreksi invoice Belanja Supplier di kartu stok. Setiap kali invoice diedit, NEXBILL membatalkan
+ * seluruh barisnya (−qty "Pembatalan/koreksi invoice …") lalu mencatat ulang (+qty "… (dikoreksi)").
+ * Barisnya benar, tapi di kartu stok terlihat seperti belanja dobel. Per invoice: semua baris sampai
+ * pembatalan TERAKHIR adalah riwayat (`superseded`) — disembunyikan secara bawaan bila jumlahnya nol —
+ * dan invoice yang pernah dikoreksi tidak ditandai "kemungkinan dobel" (`corrected`).
+ */
+export function invoiceCorrectionHistory(
+  rows: { id: string; qty: number; note: string | null; refId: string | null; createdAt: string }[],
+  invoiceIds: Set<string>
+): { superseded: Set<string>; corrected: Set<string> } {
+  const groups = new Map<string, typeof rows>();
+  for (const r of rows) {
+    if (!r.refId || !invoiceIds.has(r.refId)) continue;
+    groups.set(r.refId, [...(groups.get(r.refId) ?? []), r]);
+  }
+  const superseded = new Set<string>();
+  const corrected = new Set<string>();
+  for (const list of groups.values()) {
+    // Pembatalan dan catat ulang dari satu edit bisa bercap waktu sama persis — pembatalan didahulukan.
+    const isCancel = (r: { note: string | null }) => ((r.note ?? "").startsWith(INVOICE_CANCEL_NOTE_PREFIX) ? 0 : 1);
+    const sorted = [...list].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || isCancel(a) - isCancel(b) || a.id.localeCompare(b.id));
+    let last = -1;
+    sorted.forEach((r, i) => {
+      if ((r.note ?? "").startsWith(INVOICE_CANCEL_NOTE_PREFIX)) last = i;
+    });
+    if (last < 0) continue;
+    for (const r of sorted) corrected.add(r.id);
+    const history = sorted.slice(0, last + 1);
+    // Hanya disembunyikan bila riwayatnya benar-benar saling menutup (aman untuk saldo berjalan).
+    if (history.reduce((s, r) => s + r.qty, 0) === 0) for (const r of history) superseded.add(r.id);
+  }
+  return { superseded, corrected };
+}

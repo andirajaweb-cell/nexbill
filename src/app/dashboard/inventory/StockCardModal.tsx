@@ -10,7 +10,7 @@ import { useCurrency } from "@/lib/currency/client";
 import { stockCardForPeriod, stockCardPeriodRange, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 
-type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean };
+type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean };
 
 interface StockCardResponse {
   product: { id: string; name: string; unit: string; stockQty: number };
@@ -39,6 +39,8 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [year, setYear] = useState(today.slice(0, 4));
+  // Riwayat koreksi invoice Belanja Supplier (batal + catat ulang tiap edit) — disembunyikan secara bawaan.
+  const [showInvoiceHistory, setShowInvoiceHistory] = useState(false);
 
   // Batalkan baris dobel: baris pembalik merujuk baris asli (riwayat tetap utuh, append-only).
   const reverse = async (r: CardRow) => {
@@ -85,6 +87,8 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const countMs = countAt ? Date.parse(countAt) : null;
   const range = stockCardPeriodRange(periodKind, periodKind === "day" ? day : periodKind === "month" ? month : year);
   const period = data ? stockCardForPeriod(data.rows, range) : null;
+  const hiddenHistory = (period?.rows ?? []).filter((r) => r.superseded).length;
+  const visibleRows = (period?.rows ?? []).filter((r) => showInvoiceHistory || !r.superseded);
   const yearOptions = Array.from({ length: 6 }, (_, i) => String(Number(today.slice(0, 4)) - i));
   const atCount = data && countMs !== null ? [...data.rows].reverse().find((r) => Date.parse(r.effectiveAt) <= countMs)?.balance ?? 0 : null;
 
@@ -143,6 +147,12 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                     ))}
                   </select>
                 )}
+                {hiddenHistory > 0 || showInvoiceHistory ? (
+                  <label className="ml-auto flex cursor-pointer select-none items-center gap-1.5 text-neutral-400" title={t("inventory.card.invoiceHistoryHint", "Setiap kali invoice Belanja Supplier diedit, barisnya dibatalkan lalu dicatat ulang. Riwayat itu saling menutup (jumlahnya nol), jadi bukan belanja dobel.")}>
+                    <input type="checkbox" checked={showInvoiceHistory} onChange={(e) => setShowInvoiceHistory(e.target.checked)} />
+                    {t("inventory.card.showInvoiceHistory", "Tampilkan riwayat edit belanja ({n} baris)").replace("{n}", String(hiddenHistory))}
+                  </label>
+                ) : null}
               </div>
               {range && period && (
                 <p className="mb-2 rounded-lg border border-neutral-800 bg-black/30 p-2 text-neutral-300">
@@ -166,14 +176,14 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                   </tr>
                 </thead>
                 <tbody>
-                  {(period?.rows.length ?? 0) === 0 && (
+                  {visibleRows.length === 0 && (
                     <tr>
                       <td colSpan={canFix ? 6 : 5} className="py-3 text-neutral-500">
                         {range ? t("inventory.card.emptyPeriod", "Tidak ada mutasi pada periode ini.") : t("inventory.card.empty", "Belum ada mutasi tercatat.")}
                       </td>
                     </tr>
                   )}
-                  {(period?.rows ?? []).map((r) => {
+                  {visibleRows.map((r) => {
                     const afterCount = countMs !== null && Date.parse(r.effectiveAt) > countMs;
                     return (
                       <tr key={r.id} className={`border-b border-neutral-900 align-top ${afterCount ? "bg-sky-500/5" : ""} ${r.reversed ? "opacity-50 line-through decoration-neutral-500" : ""}`}>
@@ -187,6 +197,7 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                           {r.note || r.type}
                           {r.reversed && <span className="ml-1.5 rounded bg-neutral-700/60 px-1 text-[10px] text-neutral-300 no-underline">{t("inventory.card.reversed", "dibatalkan")}</span>}
                           {r.isReversal && <span className="ml-1.5 rounded bg-sky-500/15 px-1 text-[10px] text-sky-300">{t("inventory.card.reversalTag", "pembatalan")}</span>}
+                          {r.superseded && <span className="ml-1.5 rounded bg-neutral-700/60 px-1 text-[10px] text-neutral-300">{t("inventory.card.supersededTag", "riwayat edit")}</span>}
                           {r.likelyDuplicate && !r.reversed && (
                             <span className="ml-1.5 rounded bg-amber-500/15 px-1 text-[10px] text-amber-300" title={t("inventory.card.duplicateHint", "Jenis, jumlah, dan dokumen sumbernya sama dengan baris sebelumnya dalam 10 menit. Cek dulu di Transaksi/Belanja sebelum membatalkan.")}>
                               {t("inventory.card.duplicate", "kemungkinan dobel")}

@@ -10,7 +10,7 @@ import { isPeriodLocked } from "@/lib/accounting/periods";
 import { isStockTracked } from "./stock-tracking-rules";
 import { logAudit } from "@/lib/audit/log";
 import { opnameDateFromCountDate } from "./opname-date";
-import { REVERSAL_NOTE_PREFIX, flagLikelyDuplicates, reversalPolicy } from "./movement-reversal-rules";
+import { REVERSAL_NOTE_PREFIX, flagLikelyDuplicates, invoiceCorrectionHistory, reversalPolicy } from "./movement-reversal-rules";
 import { buildStockCard, effectiveMovementTime, isValidIdempotencyKey, isoDateKeys, itemCountedAt, legacyOpnameNoteDate, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 // PARALLEL_CHUNK_SIZE used to live here, bounding how many stock updates ran per Promise.all
@@ -188,6 +188,8 @@ export async function getStockCard(outletId: string, productId: string) {
   }
   const reversedIds = new Set(moves.filter((m) => (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX) && m.refId).map((m) => m.refId as string));
   const duplicates = flagLikelyDuplicates(moves);
+  // Invoice Belanja Supplier yang diedit: batal + catat ulang adalah riwayat koreksi, bukan belanja dobel.
+  const invoiceHistory = invoiceCorrectionHistory(moves, invoiceIds);
   const byId = new Map(moves.map((m) => [m.id, m]));
   const rows = card.rows.map((r) => {
     const m = byId.get(r.id)!;
@@ -198,7 +200,9 @@ export async function getStockCard(outletId: string, productId: string) {
       blocked: policy.allowed ? null : policy.block,
       reversed: reversedIds.has(m.id),
       isReversal: (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX),
-      likelyDuplicate: duplicates.has(m.id),
+      likelyDuplicate: duplicates.has(m.id) && !invoiceHistory.corrected.has(m.id),
+      /** Baris riwayat koreksi invoice yang sudah tergantikan (Σ nol) — disembunyikan secara bawaan. */
+      superseded: invoiceHistory.superseded.has(m.id),
     };
   });
   return { product: p, ...card, rows };
