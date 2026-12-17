@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { reportPaidConversion } from "@/lib/analytics/chatgpt-ads-server";
 import {
   subscriptions,
   subscriptionPlans,
@@ -1721,6 +1722,11 @@ export async function confirmInvoicePayment(invoiceId: string) {
   // referred outlet keeps paying. Deliberately NOT gated behind the status-based if/else-if
   // chain below, same reasoning as the AI Add-on fulfillment block above it.
   await accrueReferralCommission(updated);
+
+  // ChatGPT Ads Conversions API (Platform Admin › ChatGPT Ads; mati bila "Saat tagihan lunas" = off).
+  // Tidak ditunggu dan tidak pernah menggagalkan konfirmasi pembayaran. id = inv_<id>, sama dengan
+  // event_id pixel di halaman Tagihan → tidak dobel.
+  if (updated.amount > 0) void reportPaidConversion({ invoiceId: updated.id, outletId: updated.outletId, amount: updated.amount }).catch(() => {});
 
   let [sub] = await db.select().from(subscriptions).where(eq(subscriptions.id, invoice.subscriptionId)).limit(1);
   if (!sub) return updated;

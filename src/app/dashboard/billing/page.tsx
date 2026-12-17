@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { fetchJsonObject } from "@/lib/api/fetch-json";
 import { invoicesToReport } from "@/lib/analytics/google-ads";
 import { rememberPurchaseIds, reportedPurchaseIds, trackPurchase } from "@/lib/analytics/ads-client";
+import { trackChatgptPaid } from "@/lib/analytics/chatgpt-ads-client";
 import { usePollingWhenVisible } from "@/lib/api/use-polling";
 import { useAuth } from "@/lib/auth/client";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -319,7 +320,10 @@ export default function BillingPage() {
     if (!invoices?.length || isSuperuser) return;
     const fresh = invoicesToReport(invoices, reportedPurchaseIds(), Date.now());
     if (!fresh.length) return;
-    for (const inv of fresh) trackPurchase(inv.id, inv.amount);
+    for (const inv of fresh) {
+      trackPurchase(inv.id, inv.amount);
+      void trackChatgptPaid(inv.id, inv.amount);
+    }
     rememberPurchaseIds(fresh.map((inv) => inv.id));
   }, [data, isSuperuser]);
 

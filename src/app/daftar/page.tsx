@@ -1,6 +1,7 @@
 "use client";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { trackSignUp } from "@/lib/analytics/ads-client";
+import { trackChatgptSignup } from "@/lib/analytics/chatgpt-ads-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -268,6 +269,8 @@ function DaftarPageInner() {
       setResult(data);
       // Konversi Google Ads "Sign-up" (+ event dataLayer sign_up) — lib/analytics/ads-client.ts.
       trackSignUp(data?.outlet?.id ?? null);
+      // ChatGPT Ads: event_id sama dengan Conversions API di server (tidak dobel).
+      void trackChatgptSignup(data?.outlet?.id ?? null);
     } catch (err: unknown) {
       setError(
         err instanceof DOMException && err.name === "AbortError"

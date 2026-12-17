@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { reportSignupConversion } from "@/lib/analytics/chatgpt-ads-server";
 import { db } from "@/db/client";
 import { eq } from "drizzle-orm";
 import { outlets, staffUsers, rentalUnits } from "@/db/schema";
@@ -240,6 +241,15 @@ export async function POST(req: NextRequest) {
       const invite = androidBetaInviteEmail(owner.name, owner.email, `${SITE_URL}${ANDROID_BETA_PATH}`);
       void sendEmail({ to: owner.email, subject: invite.subject, html: invite.html });
     }
+
+    // ChatGPT Ads Conversions API (tidak ditunggu; tidak pernah menggagalkan pendaftaran).
+    void reportSignupConversion({
+      outletId: primary.id,
+      cookieHeader: req.headers.get("cookie"),
+      ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null,
+      userAgent: req.headers.get("user-agent"),
+      sourceUrl: `${req.nextUrl.origin}/daftar`,
+    }).catch(() => {});
 
     const sid = await claimSession({ id: owner.id, outletId: owner.outletId, role: owner.role }, { userAgent: req.headers.get("user-agent"), ip: req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null });
     const token = signSessionToken({ sub: owner.id, outletId: primary.id, role: owner.role, name: owner.name, email: owner.email, sid });
