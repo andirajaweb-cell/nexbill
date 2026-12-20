@@ -13,7 +13,7 @@ import {
   cashBankAccounts,
 } from "@/db/schema";
 import { voidJournal } from "@/lib/accounting/journal";
-import { postPurchaseInvoiceJournal } from "@/lib/accounting/postings";
+import { postPurchaseInvoiceJournal, postPurchasePaymentJournal } from "@/lib/accounting/postings";
 import { payPurchaseInvoiceTx, prorateLandedCosts } from "@/lib/inventory/purchasing";
 import { recomputeCostPricesExcludingRef } from "@/lib/inventory/cost-replay";
 import { getCostMethod, onStockIn, onStockOut } from "@/lib/inventory/costing";
@@ -345,8 +345,23 @@ export async function editPurchaseInvoiceLines(
     // already paid comes back out the other side of an edit still paid, rather than silently
     // reverting to "unpaid" while a stale, journal-voided payment row sits unexplained in history.
     const existingPayments = await tx.select().from(purchasePayments).where(eq(purchasePayments.purchaseInvoiceId, purchaseInvoiceId));
-    const priorPaidTotal = existingPayments.reduce((s, p) => s + p.amount, 0);
-    const lastPayment = existingPayments[existingPayments.length - 1];
+    // BUG 2026-12-20: semua baris pembayaran dulu dijumlahkan — termasuk yang jurnalnya sudah dibatalkan
+    // oleh edit sebelumnya — lalu satu baris BARU dicatat setiap edit. Akibatnya baris pembayaran
+    // berlipat (BLJ-MXSOVL4S Rp155.358 "dibayar" 16×) dan tanggal kasnya pindah ke tanggal edit.
+    // Sekarang hanya pembayaran yang jurnalnya masih aktif yang dihitung, dan baris yang sama
+    // dijurnal ulang (tanggal, metode, akun kas tetap) — tidak ada baris baru.
+    const postedIds = new Set(
+      (
+        await tx
+          .select({ id: journalEntries.id })
+          .from(journalEntries)
+          .where(and(inArray(journalEntries.id, existingPayments.map((p) => p.journalEntryId).filter((x): x is string => !!x).concat("__none__")), eq(journalEntries.status, "posted")))
+      ).map((r) => r.id)
+    );
+    const activePayments = existingPayments
+      .filter((p) => !p.journalEntryId || postedIds.has(p.journalEntryId))
+      .sort((a, b) => a.paidAt.localeCompare(b.paidAt));
+    const priorPaidTotal = activePayments.reduce((s, p) => s + p.amount, 0);
 
     await reverseInvoiceEffects(purchaseInvoiceId, `Diedit: ${reason}`, staffUserId, tx);
 
@@ -369,8 +384,23 @@ export async function editPurchaseInvoiceLines(
       const [cb] = await tx.select({ id: cashBankAccounts.id, outletId: cashBankAccounts.outletId, type: cashBankAccounts.type }).from(cashBankAccounts).where(eq(cashBankAccounts.id, payment.cashBankAccountId)).limit(1);
       if (!cb || cb.outletId !== invoice.outletId) throw new Error("Akun kas/bank tidak ditemukan di outlet ini.");
       if (amount > 0) await payPurchaseInvoiceTx(tx, invoice.id, amount, cb.type === "bank" ? "transfer" : "cash", cb.id, staffUserId);
-    } else if (payment.mode === "keep" && priorPaidTotal > 0 && lastPayment) {
-      await payPurchaseInvoiceTx(tx, invoice.id, Math.min(priorPaidTotal, amount), lastPayment.method, lastPayment.cashBankAccountId, staffUserId);
+    } else if (payment.mode === "keep" && priorPaidTotal > 0) {
+      let remaining = Math.round(amount * 100) / 100;
+      let paid = 0;
+      for (const p of activePayments) {
+        if (remaining <= 0.5) break;
+        const use = Math.min(p.amount, remaining);
+        if (Math.abs(use - p.amount) > 0.005) await tx.update(purchasePayments).set({ amount: use }).where(eq(purchasePayments.id, p.id));
+        await postPurchasePaymentJournal(p.id, tx);
+        remaining = Math.round((remaining - use) * 100) / 100;
+        paid += use;
+      }
+      if (paid > 0) {
+        await tx
+          .update(purchaseInvoices)
+          .set({ paidAmount: Math.round(paid * 100) / 100, status: paid >= amount - 1 ? "paid" : "partial" })
+          .where(eq(purchaseInvoices.id, invoice.id));
+      }
     }
 
     return { invoice, journalId };

@@ -517,12 +517,14 @@ export async function auditCashPostings(outletId: string, accountCode?: string):
 
 export async function findOverpaidPurchaseInvoices(outletId: string) {
   return (await db.execute(sql`
+    -- Hanya pembayaran yang jurnalnya masih aktif: baris yang jurnalnya dibatalkan oleh edit invoice
+    -- adalah riwayat, bukan uang yang keluar dua kali (lihat editPurchaseInvoiceLines, 2026-12-20).
     SELECT pi.id, pi.invoice_number, pi.amount::float AS amount,
-           (SELECT COALESCE(SUM(pp.amount), 0)::float FROM purchase_payments pp WHERE pp.purchase_invoice_id = pi.id) AS paid,
-           (SELECT COUNT(*)::int FROM purchase_payments pp WHERE pp.purchase_invoice_id = pi.id) AS payment_count
+           (SELECT COALESCE(SUM(pp.amount), 0)::float FROM purchase_payments pp WHERE pp.purchase_invoice_id = pi.id AND (pp.journal_entry_id IS NULL OR EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = pp.journal_entry_id AND je.status = 'posted'))) AS paid,
+           (SELECT COUNT(*)::int FROM purchase_payments pp WHERE pp.purchase_invoice_id = pi.id AND (pp.journal_entry_id IS NULL OR EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = pp.journal_entry_id AND je.status = 'posted'))) AS payment_count
     FROM purchase_invoices pi
     WHERE pi.outlet_id = ${outletId} AND pi.status <> 'cancelled'
-      AND (SELECT COALESCE(SUM(pp.amount), 0) FROM purchase_payments pp WHERE pp.purchase_invoice_id = pi.id) > pi.amount + 1
+      AND (SELECT COALESCE(SUM(pp.amount), 0) FROM purchase_payments pp WHERE pp.purchase_invoice_id = pi.id AND (pp.journal_entry_id IS NULL OR EXISTS (SELECT 1 FROM journal_entries je WHERE je.id = pp.journal_entry_id AND je.status = 'posted'))) > pi.amount + 1
   `)) as unknown as { id: string; invoice_number: string | null; amount: number; paid: number; payment_count: number }[];
 }
 

@@ -103,3 +103,12 @@ describe("filterLedgerLines / ledgerDescriptionOptions", () => {
     ]);
   });
 });
+
+describe("jurnal koreksi KOREKSI-BTL tidak pernah ditandai ganda", () => {
+  it("referensi & nominal sama tetap bukan ganda", () => {
+    const a = line({ journalEntryId: "k1", reference: "KOREKSI-BTL-26307a35", sourceType: "inventory_adjustment", sourceId: "r2", amount: 203843 });
+    const b = line({ journalEntryId: "k2", reference: "KOREKSI-BTL-26307a35", sourceType: "inventory_adjustment", sourceId: "r2", amount: 203843 });
+    expect([...likelyDuplicateIds([a, b])]).toEqual([]);
+  });
+});
+

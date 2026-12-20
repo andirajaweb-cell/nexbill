@@ -102,7 +102,10 @@ const cents = (n: number) => Math.round(n * 100);
  */
 export function likelyDuplicateIds(lines: LedgerLineLike[]): Set<string> {
   const live = lines
-    .filter((l) => l.status === "posted" && !l.isReversal && cents(l.amount) !== 0)
+    // Jurnal koreksi KOREKSI-BTL (audit/stock-reversal.ts) dibuat satu per jurnal pembalik dan
+    // berbagi referensi dengan posting ulang lamanya — bukan ganda. Dulu ikut ditandai "ganda" di
+    // rincian 3400 lalu dihapus, sehingga 5340 minus lagi (2026-12-20).
+    .filter((l) => l.status === "posted" && !l.isReversal && cents(l.amount) !== 0 && !(l.reference ?? "").startsWith("KOREKSI-BTL-"))
     .sort((a, b) => Date.parse(a.entryDate) - Date.parse(b.entryDate) || a.journalEntryId.localeCompare(b.journalEntryId));
   const dupes = new Set<string>();
   const seenRef = new Set<string>();
