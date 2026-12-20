@@ -439,7 +439,10 @@ export async function permanentlyDeletePurchaseInvoice(purchaseInvoiceId: string
     if (payments.length > 0) {
       await tx.delete(purchasePayments).where(eq(purchasePayments.purchaseInvoiceId, purchaseInvoiceId));
     }
-    if (movements.length > 0) {
+    // Baris kartu stok hanya dihapus bila per produk jumlahnya nol (masuk + pembaliknya). Invoice
+    // dari Penerimaan PO lama punya baris masuk bertanda id PO, jadi di sini hanya ada pembaliknya —
+    // menghapusnya membuat kartu stok ≠ stok sistem (bug 2026-12-17). Baris seperti itu dibiarkan.
+    if (movements.length > 0 && movementsNetZeroPerProduct(movements)) {
       await tx.delete(stockMovements).where(eq(stockMovements.refOrderId, purchaseInvoiceId));
     }
     if (items.length > 0) {
@@ -466,4 +469,11 @@ export async function permanentlyDeletePurchaseInvoice(purchaseInvoiceId: string
   });
 
   return { deletedInvoiceId: purchaseInvoiceId };
+}
+
+/** Murni: true bila Σ qty baris kartu stok per produk = 0 (aman dihapus tanpa mengubah saldo kartu stok). */
+export function movementsNetZeroPerProduct(movements: { productId: string; qty: number }[]): boolean {
+  const net = new Map<string, number>();
+  for (const m of movements) net.set(m.productId, (net.get(m.productId) ?? 0) + m.qty);
+  return [...net.values()].every((v) => Math.abs(v) < 1e-9);
 }

@@ -1,4 +1,5 @@
 import { PaymentGateway, PaymentMethod, PaymentRequest } from "./types";
+import { findReusablePendingPayment } from "./pending-rules";
 import { cashGateway } from "./adapters/cash";
 import { bukupayGateway } from "./adapters/bukupay";
 import { ipaymuCrossBorderGateway, ipaymuHostedGateway } from "./adapters/ipaymu";
@@ -110,6 +111,12 @@ export async function initiatePayment(req: PaymentRequest) {
     if (req.amount > summary.remaining + 0.5) {
       throw new Error(`Jumlah pembayaran (${req.amount}) melebihi sisa tagihan (${summary.remaining}).`);
     }
+
+    // Bayar QRIS/transfer yang belum dikonfirmasi ditekan lagi (bug 2026-12-20: kartu "Arahkan
+    // pelanggan membayar ke" QRIS Rp34.000 muncul berkali-kali) — pembayaran tertunda dengan metode &
+    // nominal sama dipakai ulang, bukan dibuat baru. Ganti metode/nominal tetap membuat yang baru.
+    const reusable = findReusablePendingPayment(summary.payments, req.method, req.amount, Date.now());
+    if (reusable) return reusable;
 
     const result = await gateway.createPayment({ ...req, outletId: summary.order.outletId });
 

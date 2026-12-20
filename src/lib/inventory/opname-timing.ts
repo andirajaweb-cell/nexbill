@@ -229,3 +229,35 @@ export function withoutHiddenRows<T extends StockCardRow>(rows: T[], hidden: (r:
   }
   return { rows: out, totalIn, totalOut };
 }
+
+/* ------------------------------------------ rumus kartu stok per jenis mutasi ------------------------------------------ */
+
+export type StockCardCategory = "opening" | "purchase" | "sale" | "opname" | "adjustment";
+
+const REVERSAL_PREFIX_RE = /^Pembatalan baris dobel:\s*/i;
+
+/**
+ * Jenis mutasi kartu stok untuk rumus "stok = stok awal + belanja − penjualan ± opname ± penyesuaian".
+ * Baris pembatalan ("Pembatalan baris dobel: …") masuk ke jenis baris yang dibatalkannya.
+ */
+export function stockCardCategory(row: { type: string; note: string | null }): StockCardCategory {
+  let note = (row.note ?? "").trim();
+  let type = row.type;
+  if (REVERSAL_PREFIX_RE.test(note)) {
+    note = note.replace(REVERSAL_PREFIX_RE, "");
+    const m = note.match(/^(purchase_in|sale_out|adjustment|waste)\b/);
+    if (m) type = m[1];
+  }
+  if (/^(stok awal|saldo awal kartu stok)/i.test(note)) return "opening";
+  if (type === "purchase_in" || /^(belanja supplier|penerimaan po|pembatalan\/koreksi invoice pembelian|pembatalan penerimaan po|retur pembelian)/i.test(note)) return "purchase";
+  if (type === "sale_out" || /\(order [0-9a-f]{8}\)/i.test(note)) return "sale";
+  if (/stock opname/i.test(note)) return "opname";
+  return "adjustment";
+}
+
+/** Σ qty per jenis mutasi (masuk positif, keluar negatif). */
+export function stockCardBreakdown(rows: { type: string; note: string | null; qty: number }[]): Record<StockCardCategory, number> {
+  const out: Record<StockCardCategory, number> = { opening: 0, purchase: 0, sale: 0, opname: 0, adjustment: 0 };
+  for (const r of rows) out[stockCardCategory(r)] += r.qty;
+  return out;
+}

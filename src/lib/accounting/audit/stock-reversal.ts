@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, like } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, like, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { journalEntries, journalLines } from "@/db/schema";
 import { getMappedAccountId } from "../account-mapping";
@@ -72,24 +72,44 @@ export async function findMispostedStockReversals(outletId: string): Promise<Mis
     .from(journalEntries)
     .where(and(eq(journalEntries.outletId, outletId), eq(journalEntries.status, "posted"), inArray(journalEntries.reversalOfEntryId, r1.map((r) => r.id))));
   if (!r2.length) return [];
-  const done = new Set(
-    (
-      await db
-        .select({ reference: journalEntries.reference })
-        .from(journalEntries)
-        .where(and(eq(journalEntries.outletId, outletId), eq(journalEntries.status, "posted"), like(journalEntries.reference, `${MISPOST_REF_PREFIX}%`)))
-    ).map((r) => r.reference)
-  );
   const inventoryAccountId = await getMappedAccountId(outletId, "product", "inventory", "1161");
   const correctionAccountId = await getMappedAccountId(outletId, "product", "opname_correction", "3400");
-  const lines = await db
-    .select({ entryId: journalLines.journalEntryId, accountId: journalLines.accountId, debit: journalLines.debit, credit: journalLines.credit })
-    .from(journalLines)
-    .where(inArray(journalLines.journalEntryId, r2.map((r) => r.id)));
+  // Sisa dampak per R2 dihitung dari SEMUA jurnal yang terkait dengannya (R2 sendiri + jurnal
+  // bersumber R2: koreksi KOREKSI-BTL, pembaliknya, dan posting ulangnya), apa pun statusnya —
+  // pasangan batal+pembalik saling menutup. Dulu cukup "sudah ada jurnal KOREKSI-BTL", sehingga
+  // koreksi yang kemudian dibatalkan (tombol "Pindahkan ke Koreksi Persediaan" / Hapus jurnal ganda,
+  // 2026-12-20) tidak terdeteksi lagi padahal 5340 kembali minus.
+  const r2Ids = r2.map((r) => r.id);
+  const related: { id: string; sourceId: string | null }[] = [];
+  for (let i = 0; i < r2Ids.length; i += 500) {
+    const chunk = r2Ids.slice(i, i + 500);
+    related.push(
+      ...(await db
+        .select({ id: journalEntries.id, sourceId: journalEntries.sourceId })
+        .from(journalEntries)
+        .where(and(eq(journalEntries.outletId, outletId), or(inArray(journalEntries.id, chunk), inArray(journalEntries.sourceId, chunk)))))
+    );
+  }
+  const ownerOf = new Map<string, string>();
+  for (const j of related) ownerOf.set(j.id, r2Ids.includes(j.id) ? j.id : (j.sourceId as string));
+  const lines: { entryId: string; accountId: string; debit: number; credit: number }[] = [];
+  const relIds = [...ownerOf.keys()];
+  for (let i = 0; i < relIds.length; i += 500) {
+    lines.push(
+      ...(await db
+        .select({ entryId: journalLines.journalEntryId, accountId: journalLines.accountId, debit: journalLines.debit, credit: journalLines.credit })
+        .from(journalLines)
+        .where(inArray(journalLines.journalEntryId, relIds.slice(i, i + 500))))
+    );
+  }
   const out: MispostedStockReversal[] = [];
   for (const e of r2) {
-    if (done.has(`${MISPOST_REF_PREFIX}${e.id.slice(0, 8)}`)) continue;
-    const own = lines.filter((l) => l.entryId === e.id && l.accountId !== inventoryAccountId).map((l) => ({ accountId: l.accountId, debit: Number(l.debit), credit: Number(l.credit) }));
+    const net = new Map<string, number>();
+    for (const l of lines) {
+      if (ownerOf.get(l.entryId) !== e.id || l.accountId === inventoryAccountId || l.accountId === correctionAccountId) continue;
+      net.set(l.accountId, (net.get(l.accountId) ?? 0) + Number(l.credit) - Number(l.debit));
+    }
+    const own = [...net].filter(([, v]) => Math.abs(v) >= 0.01).map(([accountId, v]) => ({ accountId, debit: v < 0 ? round(-v) : 0, credit: v > 0 ? round(v) : 0 }));
     const { amount } = misplacedReversalCorrection(own, correctionAccountId);
     if (Math.abs(amount) < 0.01) continue;
     out.push({ entryId: e.id, entryDate: e.entryDate, description: e.description, lines: own, amount });
@@ -110,7 +130,8 @@ export async function fixMispostedStockReversals(outletId: string, staffUserId?:
       outletId,
       entryDate: locked ? new Date().toISOString() : m.entryDate,
       reference: `${MISPOST_REF_PREFIX}${m.entryId.slice(0, 8)}`,
-      description: `Koreksi: pembatalan baris kartu stok membalik jurnal yang salah — ${m.description.replace(/^(\[VOID\]\s*)+/, "").slice(0, 120)}`,
+      // id R2 di keterangan: jurnal koreksi untuk produk & nominal yang sama tidak lagi tampak "ganda".
+      description: `Koreksi: pembatalan baris kartu stok membalik jurnal yang salah (${m.entryId.slice(0, 8)}) — ${m.description.replace(/^(\[VOID\]\s*)+/, "").slice(0, 120)}`,
       sourceType: "inventory_adjustment",
       sourceId: m.entryId,
       staffUserId,

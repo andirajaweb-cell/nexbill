@@ -7,10 +7,10 @@ import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import "@/lib/i18n/dict-inventory-opname";
 import "@/lib/i18n/dict-inventory-valuation";
 import { useCurrency } from "@/lib/currency/client";
-import { stockCardForPeriod, stockCardPeriodRange, withoutHiddenRows, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
+import { stockCardBreakdown, stockCardForPeriod, stockCardPeriodRange, withoutHiddenRows, type StockCardPeriodKind, type StockCardRow } from "@/lib/inventory/opname-timing";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 
-type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean; cancelledPair?: boolean; reversalKind?: string | null };
+type CardRow = StockCardRow & { reversible: boolean; blocked: string | null; reversed: boolean; isReversal: boolean; likelyDuplicate: boolean; superseded?: boolean; cancelledPair?: boolean; reversalKind?: string | null; staffName?: string | null; staffRole?: string | null; staffFromDocument?: boolean };
 
 interface StockCardResponse {
   product: { id: string; name: string; unit: string; stockQty: number };
@@ -102,6 +102,26 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
     b === "purchase"
       ? t("inventory.card.blockedPurchase", "Batalkan lewat tab Belanja Supplier (Edit/Hapus invoice) supaya hutang/kas dan jurnalnya ikut dikoreksi.")
       : t("inventory.card.blockedOther", "Berasal dari dokumen lain — batalkan lewat dokumen sumbernya.");
+  const roleText = (role: string) => {
+    switch (role) {
+      case "owner":
+        return t("staff.role.owner", "Owner");
+      case "superuser":
+        return t("staff.role.superuser", "Superuser");
+      case "manager":
+        return t("staff.role.manager", "Manager");
+      case "cashier":
+        return t("staff.role.cashier", "Kasir");
+      case "accountant":
+        return t("staff.role.accountant", "Akuntan");
+      case "kitchen":
+        return t("staff.role.kitchen", "Dapur");
+      case "supervisor":
+        return t("staff.role.supervisor", "Supervisor");
+      default:
+        return role;
+    }
+  };
   const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const countMs = countAt ? Date.parse(countAt) : null;
   const range = stockCardPeriodRange(periodKind, periodKind === "day" ? day : periodKind === "month" ? month : year);
@@ -111,6 +131,9 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
   const period = clean ? stockCardForPeriod(clean.rows, range) : null;
   const hiddenHistory = data ? (range ? stockCardForPeriod(data.rows, range).rows : data.rows).filter(isHidden).length : 0;
   const visibleRows = period?.rows ?? [];
+  // Rumus per jenis mutasi pada periode terpilih: saldo awal + belanja − penjualan ± opname ± penyesuaian.
+  const breakdown = stockCardBreakdown(visibleRows);
+  const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
   const yearOptions = Array.from({ length: 6 }, (_, i) => String(Number(today.slice(0, 4)) - i));
   const atCount = data && countMs !== null ? [...data.rows].reverse().find((r) => Date.parse(r.effectiveAt) <= countMs)?.balance ?? 0 : null;
 
@@ -140,6 +163,23 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                 <Stat label={t("inventory.card.ledger", "Saldo kartu stok")} value={`${data.ledgerBalance} ${data.product.unit}`} />
                 <Stat label={t("inventory.card.system", "Stok sistem")} value={`${data.product.stockQty} ${data.product.unit}`} tone={data.gap ? "text-amber-300" : undefined} />
               </div>
+              {period && (
+                <div className="mb-3 rounded-lg border border-neutral-800 bg-black/30 p-2 text-neutral-300">
+                  <div className="mb-1 text-[11px] uppercase tracking-wide text-neutral-500">{t("inventory.card.formulaTitle", "Rumus stok")}</div>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span>{t("inventory.card.f.openingPeriod", "Saldo awal")} {period.opening}</span>
+                    {breakdown.opening !== 0 && <span>{t("inventory.card.f.opening", "Stok awal")} {signed(breakdown.opening)}</span>}
+                    <span className="text-emerald-300">{t("inventory.card.f.purchase", "Belanja supplier")} {signed(breakdown.purchase)}</span>
+                    <span className="text-red-300">{t("inventory.card.f.sale", "Penjualan")} {signed(breakdown.sale)}</span>
+                    {breakdown.opname !== 0 && <span className="text-sky-300">{t("inventory.card.f.opname", "Stock opname")} {signed(breakdown.opname)}</span>}
+                    {breakdown.adjustment !== 0 && <span className="text-amber-200">{t("inventory.card.f.adjustment", "Penyesuaian")} {signed(breakdown.adjustment)}</span>}
+                    <span className="font-semibold text-neutral-100">= {period.closing} {data.product.unit}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-neutral-500">
+                    {t("inventory.card.formulaHint", "Belanja supplier sudah termasuk edit/pembatalan invoice & retur; penjualan sudah termasuk void/refund. Selisih antara (belanja − penjualan) dan stok selalu dari stock opname atau penyesuaian.")}
+                  </p>
+                </div>
+              )}
               {data.gap !== 0 && (
                 <p className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-amber-200">
                   {t("inventory.card.gap", "Stok sistem berbeda {gap} dari saldo kartu stok — biasanya produk lama yang belum punya baris Stok awal. Angka Mode Hitung tetap benar (dihitung dari stok sekarang mundur ke jam hitung); lengkapi lewat tombol \"Lengkapi kartu stok\".").replace("{gap}", data.gap > 0 ? `+${data.gap}` : String(data.gap))}
@@ -225,6 +265,12 @@ export function StockCardModal({ productId, countAt, canFix, onClose, onChanged 
                               {t("inventory.card.duplicate", "kemungkinan dobel")}
                             </span>
                           )}
+                          <div className="text-[10px] text-neutral-500 no-underline">
+                            {r.staffName
+                              ? t("inventory.card.inputBy", "Diinput oleh {name}").replace("{name}", `${r.staffName}${r.staffRole ? ` (${roleText(r.staffRole)})` : ""}`) +
+                                (r.staffFromDocument ? ` · ${t("inventory.card.inputByDoc", "dari dokumen sumber")}` : "")
+                              : t("inventory.card.inputBySystem", "Diinput oleh sistem")}
+                          </div>
                         </td>
                         <td className="pr-2 text-right text-emerald-300">{r.in ? `+${r.in}` : ""}</td>
                         <td className="pr-2 text-right text-red-300">{r.out ? `−${r.out}` : ""}</td>

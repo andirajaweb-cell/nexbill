@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stockCardForPeriod, stockCardPeriodRange, buildStockCard, withoutHiddenRows, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
+import { stockCardForPeriod, stockCardPeriodRange, buildStockCard, withoutHiddenRows, stockCardBreakdown, stockCardCategory, effectiveMovementTime, isoDateKeys, isValidIdempotencyKey, isValidCountTime, itemCountedAt, legacyOpnameNoteDate, movementsAfterCount, movementsAfterCountSplit, opnameDifference, stockAtCountTime } from "./opname-timing";
 
 const now = Date.parse("2026-12-13T10:00:00.000Z");
 
@@ -147,5 +147,30 @@ describe("withoutHiddenRows (kartu stok bersih)", () => {
     expect(clean.rows.at(-1)!.balance).toBe(card.ledgerBalance);
     expect(clean.totalIn).toBe(12);
     expect(clean.totalOut).toBe(10);
+  });
+});
+
+describe("rumus kartu stok per jenis mutasi", () => {
+  it("mengelompokkan belanja, penjualan, opname, penyesuaian, stok awal", () => {
+    expect(stockCardCategory({ type: "purchase_in", note: "Penerimaan PO a3ca17a0" })).toBe("purchase");
+    expect(stockCardCategory({ type: "adjustment", note: "Pembatalan/koreksi invoice pembelian BLJ-1 — Diedit" })).toBe("purchase");
+    expect(stockCardCategory({ type: "sale_out", note: null })).toBe("sale");
+    expect(stockCardCategory({ type: "adjustment", note: "Void order (order 54d2621d)" })).toBe("sale");
+    expect(stockCardCategory({ type: "adjustment", note: "Hapus transaksi (Owner) (order 54d2621d)" })).toBe("sale");
+    expect(stockCardCategory({ type: "adjustment", note: "Stock opname 16/12/2026" })).toBe("opname");
+    expect(stockCardCategory({ type: "adjustment", note: "Stok awal" })).toBe("opening");
+    expect(stockCardCategory({ type: "adjustment", note: "Pembatalan baris dobel: sale_out — Input dobel" })).toBe("sale");
+    expect(stockCardCategory({ type: "adjustment", note: "Pembatalan baris dobel: Stock opname 9/12/2026 — x" })).toBe("opname");
+    expect(stockCardCategory({ type: "adjustment", note: "" })).toBe("adjustment");
+  });
+  it("Σ per jenis = saldo (stok = awal + belanja − penjualan ± opname ± penyesuaian)", () => {
+    const rows = [
+      { type: "purchase_in", note: "Belanja supplier", qty: 312 },
+      { type: "sale_out", note: null, qty: -229 },
+      { type: "adjustment", note: "Stock opname 16/12/2026", qty: -83 },
+    ];
+    const b = stockCardBreakdown(rows);
+    expect(b).toEqual({ opening: 0, purchase: 312, sale: -229, opname: -83, adjustment: 0 });
+    expect(Object.values(b).reduce((s, v) => s + v, 0)).toBe(0);
   });
 });

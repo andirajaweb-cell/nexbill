@@ -103,7 +103,7 @@ export async function cancelKitchenItem(itemId: string, reason: string, staffUse
       .where(and(eq(orderItems.id, itemId), sql`${orderItems.kitchenStatus} not in ('served', 'cancelled')`))
       .returning({ id: orderItems.id });
     if (rows.length === 0) return false;
-    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, `Batal dapur: ${reason}`, tx);
+    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, `Batal dapur: ${reason}`, tx, staffUserId);
     return true;
   });
   if (!flipped) throw new Error("Item sudah dibatalkan atau disajikan.");

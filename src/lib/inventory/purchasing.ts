@@ -83,6 +83,7 @@ export async function receivePurchaseOrder(
     let anyPartial = false;
     const receivedLines: { productId: string; qty: number; unitCost: number; landedUnitCost: number }[] = [];
 
+    // 1) Hitung dulu apa yang diterima (qtyReceived PO langsung diperbarui).
     for (const item of items) {
       const qtyToReceive = receivedQtyByItemId ? (receivedQtyByItemId[item.id] ?? 0) : item.qtyOrdered - item.qtyReceived;
       if (qtyToReceive <= 0) continue;
@@ -91,21 +92,6 @@ export async function receivePurchaseOrder(
         .update(purchaseOrderItems)
         .set({ qtyReceived: item.qtyReceived + qtyToReceive })
         .where(eq(purchaseOrderItems.id, item.id));
-
-      // Was previously a manual stockMovements insert + stockQty update that skipped costPrice
-      // entirely — receiving via PO never touched HPP/harga modal, unlike Belanja Supplier's
-      // recordSupplierPurchase (below) which always goes through this same helper. Routing both
-      // through receiveStockForItem keeps every stock-in path consistent: same weighted-average
-      // cost rollup, same stockMovements/stockQty bookkeeping, no matter which screen received it.
-      await receiveStockForItem(
-        item.productId,
-        qtyToReceive,
-        item.unitCost,
-        po.id,
-        `Penerimaan PO ${po.poNumber ?? po.id.slice(0, 8)}`,
-        staffUserId,
-        tx
-      );
 
       receivedAmount += qtyToReceive * item.unitCost;
       if (item.qtyReceived + qtyToReceive < item.qtyOrdered) anyPartial = true;
@@ -125,6 +111,12 @@ export async function receivePurchaseOrder(
       .set({ status: fullyReceived ? "received" : "partially_received" })
       .where(eq(purchaseOrders.id, purchaseOrderId));
 
+    // 2) Invoice dibuat SEBELUM stok masuk, supaya baris kartu stok & lapisan FIFO penerimaan ini
+    //    milik invoice-nya (refOrderId = id invoice), sama seperti Belanja Supplier.
+    //    BUG 2026-12-17: dulu baris penerimaan bertanda id PO, sedangkan pembatalan/edit invoice
+    //    mencatat pembaliknya dengan id invoice. "Hapus permanen" invoice lalu hanya menghapus baris
+    //    pembaliknya — baris "Penerimaan PO" tertinggal, sehingga saldo kartu stok lebih besar dari
+    //    stok sistem (lihat restoreDeletedPoInvoiceMovements di stock-opname.ts untuk perbaikan data).
     let invoice = null;
     if (createInvoice && receivedAmount > 0) {
       const [inv] = await tx
@@ -149,6 +141,12 @@ export async function receivePurchaseOrder(
         });
       }
       invoice = inv;
+    }
+
+    // 3) Stok masuk lewat jalur yang sama dengan Belanja Supplier (harga modal rata-rata/FIFO).
+    const stockRef = invoice?.id ?? po.id;
+    for (const line of receivedLines) {
+      await receiveStockForItem(line.productId, line.qty, line.unitCost, stockRef, `Penerimaan PO ${po.poNumber ?? po.id.slice(0, 8)}`, staffUserId, tx);
     }
 
     return { po, invoice, fullyReceived: fullyReceived && !anyPartial };

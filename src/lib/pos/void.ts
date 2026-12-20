@@ -58,7 +58,7 @@ export async function executeVoidOrder(orderId: string, reason: string, staffUse
 
     const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId));
     for (const item of items) {
-      if (item.productId && item.kitchenStatus !== "cancelled") await restockForItem(item.productId, item.qty, orderId, "Void order", tx);
+      if (item.productId && item.kitchenStatus !== "cancelled") await restockForItem(item.productId, item.qty, orderId, "Void order", tx, staffUserId);
     }
     await tx.update(payments).set({ status: "refunded" }).where(eq(payments.orderId, orderId));
 
@@ -94,7 +94,7 @@ export async function hardDeleteOrder(orderId: string, staffUserId: string) {
     if (order.status !== "cancelled") {
       const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId));
       for (const item of items) {
-        if (item.productId && item.kitchenStatus !== "cancelled") await restockForItem(item.productId, item.qty, orderId, "Hapus transaksi (Owner)", tx);
+        if (item.productId && item.kitchenStatus !== "cancelled") await restockForItem(item.productId, item.qty, orderId, "Hapus transaksi (Owner)", tx, staffUserId);
       }
     }
 
@@ -186,7 +186,7 @@ export async function executeVoidItem(orderItemId: string, reason: string, staff
       .returning({ id: orderItems.id });
     if (flipped.length === 0) throw new Error("Item sudah dibatalkan.");
 
-    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, "Void item", tx);
+    if (item.productId) await restockForItem(item.productId, item.qty, item.orderId, "Void item", tx, staffUserId);
 
     return { item, order };
   });

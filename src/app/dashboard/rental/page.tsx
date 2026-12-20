@@ -1628,7 +1628,10 @@ function OnlineRentalPage() {
             {bill.payments.filter((p) => p.status === "pending").length > 0 && (
               <div className="rounded-lg bg-amber-500/10 border border-amber-400/20 px-3 py-2 text-xs space-y-2 mb-3">
                 <div className="text-amber-300">{t("rental.awaitingConfirmation", "Menunggu konfirmasi:")}</div>
-                {bill.payments.filter((p) => p.status === "pending").map((p) => (
+                {/* Tagihan tertunda kembar (metode & nominal sama, dari tombol Bayar yang ditekan berulang
+                    sebelum perbaikan 2026-12-20) ditampilkan sekali — cukup konfirmasi satu; sisanya
+                    dibatalkan otomatis begitu tagihan lunas. */}
+                {uniquePendingPayments(bill.payments).map((p) => (
                   <div key={p.id} className="space-y-1">
                     <div className="flex items-center justify-between">
                       <span>{methodLabel(p.method)} — {rupiah(p.amount)}</span>
@@ -2426,4 +2429,11 @@ export default function RentalPage() {
   const unsent = queue.some((q) => !q.error);
   if (!online || unsent) return <OfflineRentalBoard outletId={outletId} online={online} />;
   return <OnlineRentalPage />;
+}
+
+/** Pembayaran tertunda unik per metode + nominal (yang terbaru), untuk kartu "Menunggu konfirmasi". */
+function uniquePendingPayments<T extends { status: string; method: string; amount: number }>(list: readonly T[]): T[] {
+  const byKey = new Map<string, T>();
+  for (const p of list) if (p.status === "pending") byKey.set(`${p.method}|${Math.round(p.amount)}`, p);
+  return [...byKey.values()];
 }

@@ -63,7 +63,7 @@ export async function deleteOrderItem(orderId: string, orderItemId: string, staf
     const { hadSalesEntry, reversedReceivable } = await reverseOrderJournalForCorrection(tx, orderId, reason);
 
     if (item.productId) {
-      await restockForItem(item.productId, item.qty, orderId, "Hapus item (koreksi transaksi lunas)", tx);
+      await restockForItem(item.productId, item.qty, orderId, "Hapus item (koreksi transaksi lunas)", tx, staffUserId);
     }
 
     await tx

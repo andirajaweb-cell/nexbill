@@ -1,5 +1,6 @@
 import { db } from "@/db/client";
-import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices, recipes, orders } from "@/db/schema";
+import { stockOpnames, stockOpnameItems, products, stockMovements, journalEntries, journalLines, purchaseInvoices, recipes, orders, auditLogs, staffUsers } from "@/db/schema";
+import { pickRestorableMovements, type SnapshotMovement } from "./ledger-repair-rules";
 import { and, eq, sql, inArray, isNull, gt } from "drizzle-orm";
 import { autoFillLowStockPurchaseOrders } from "@/lib/inventory/auto-po";
 import { postInventoryAdjustmentJournal } from "@/lib/accounting/inventory-postings";
@@ -62,6 +63,7 @@ interface RawMovement {
   note: string | null;
   createdAt: string;
   refId: string | null;
+  staffUserId?: string | null;
 }
 
 /**
@@ -114,7 +116,7 @@ async function movementsCreatedAfter(exec: Reader, productIds: string[], afterIs
     const chunk = productIds.slice(i, i + 500);
     out.push(
       ...(await exec
-        .select({ id: stockMovements.id, productId: stockMovements.productId, type: stockMovements.type, qty: stockMovements.qty, note: stockMovements.note, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId })
+        .select({ id: stockMovements.id, productId: stockMovements.productId, type: stockMovements.type, qty: stockMovements.qty, note: stockMovements.note, createdAt: stockMovements.createdAt, refId: stockMovements.refOrderId, staffUserId: stockMovements.staffUserId })
         .from(stockMovements)
         .where(afterIso ? and(inArray(stockMovements.productId, chunk), gt(stockMovements.createdAt, afterIso)) : inArray(stockMovements.productId, chunk)))
     );
@@ -182,11 +184,30 @@ export async function getStockCard(outletId: string, productId: string) {
   const invoiceIds = new Set<string>();
   const opnameIds = new Set<string>();
   const orderIds = new Set<string>();
+  const docStaff = new Map<string, string>();
   for (let i = 0; i < refIds.length; i += 500) {
     const chunk = refIds.slice(i, i + 500);
-    for (const r of await db.select({ id: purchaseInvoices.id }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, chunk))) invoiceIds.add(r.id);
-    for (const r of await db.select({ id: stockOpnames.id }).from(stockOpnames).where(inArray(stockOpnames.id, chunk))) opnameIds.add(r.id);
-    for (const r of await db.select({ id: orders.id }).from(orders).where(inArray(orders.id, chunk))) orderIds.add(r.id);
+    for (const r of await db.select({ id: purchaseInvoices.id, staff: purchaseInvoices.staffUserId }).from(purchaseInvoices).where(inArray(purchaseInvoices.id, chunk))) {
+      invoiceIds.add(r.id);
+      if (r.staff) docStaff.set(r.id, r.staff);
+    }
+    for (const r of await db.select({ id: stockOpnames.id, staff: stockOpnames.staffUserId }).from(stockOpnames).where(inArray(stockOpnames.id, chunk))) {
+      opnameIds.add(r.id);
+      if (r.staff) docStaff.set(r.id, r.staff);
+    }
+    for (const r of await db.select({ id: orders.id, staff: orders.staffUserId }).from(orders).where(inArray(orders.id, chunk))) {
+      orderIds.add(r.id);
+      if (r.staff) docStaff.set(r.id, r.staff);
+    }
+  }
+  // "Diinput oleh": staf yang tercatat di baris itu; bila kosong (baris lama/otomatis), staf pembuat
+  // dokumen sumbernya (kasir order, pembuat invoice belanja, penghitung opname).
+  const staffOf = (m: RawMovement): { id: string; fromDocument: boolean } | null =>
+    m.staffUserId ? { id: m.staffUserId, fromDocument: false } : m.refId && docStaff.has(m.refId) ? { id: docStaff.get(m.refId)!, fromDocument: true } : null;
+  const staffIds = [...new Set(moves.map((m) => staffOf(m)?.id).filter((x): x is string => !!x))];
+  const staffNames = new Map<string, { name: string; role: string }>();
+  for (let i = 0; i < staffIds.length; i += 500) {
+    for (const r of await db.select({ id: staffUsers.id, name: staffUsers.name, role: staffUsers.role }).from(staffUsers).where(inArray(staffUsers.id, staffIds.slice(i, i + 500)))) staffNames.set(r.id, { name: r.name, role: r.role });
   }
   const reversedIds = new Set(moves.filter((m) => (m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX) && m.refId).map((m) => m.refId as string));
   const duplicates = flagLikelyDuplicates(moves);
@@ -211,6 +232,16 @@ export async function getStockCard(outletId: string, productId: string) {
        * sama) — disembunyikan secara bawaan supaya kartu stok bersih; datanya tetap ada untuk audit.
        */
       cancelledPair: reversedIds.has(m.id) || ((m.note ?? "").startsWith(REVERSAL_NOTE_PREFIX) && !!m.refId && byId.has(m.refId)),
+      staffName: (() => {
+        const st = staffOf(m);
+        return st ? staffNames.get(st.id)?.name ?? null : null;
+      })(),
+      staffRole: (() => {
+        const st = staffOf(m);
+        return st ? staffNames.get(st.id)?.role ?? null : null;
+      })(),
+      /** true = nama diambil dari dokumen sumber (baris itu sendiri tidak mencatat staf). */
+      staffFromDocument: staffOf(m)?.fromDocument ?? false,
     };
   });
   return { product: p, ...card, rows };
@@ -245,10 +276,62 @@ export const OPENING_RECONCILE_NOTE = "Saldo awal kartu stok (rekonsiliasi)";
  * SEBELUM mutasi pertamanya, sehingga Σ kartu stok = stok sistem. Stok sistem dan nilai persediaan
  * TIDAK berubah (tanpa jurnal) — ini hanya melengkapi riwayat yang dulu tidak tercatat.
  */
-export async function reconcileLedgerOpening(outletId: string, staffUserId?: string): Promise<{ products: number }> {
+/**
+ * Pulihkan baris kartu stok yang ikut terhapus saat invoice dari Penerimaan PO dihapus permanen
+ * (lihat ledger-repair-rules.ts). Hanya menambah baris riwayat — stok sistem & jurnal tidak berubah.
+ */
+export async function restoreDeletedPoInvoiceMovements(outletId: string, staffUserId?: string): Promise<{ restored: number }> {
+  const gaps = await getLedgerGaps(outletId);
+  if (!gaps.length) return { restored: 0 };
+  const logs = await db
+    .select({ beforeData: auditLogs.beforeData, createdAt: auditLogs.createdAt })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.outletId, outletId), eq(auditLogs.action, "permanently_delete_purchase_invoice")));
+  const productIds = new Set(gaps.map((g) => g.productId));
+  const snapshots: SnapshotMovement[][] = [];
+  for (const l of [...logs].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    try {
+      const before = JSON.parse(l.beforeData ?? "null") as { movements?: SnapshotMovement[] } | null;
+      const list = (before?.movements ?? []).filter((m) => productIds.has(m.productId));
+      if (list.length) snapshots.push(list);
+    } catch {
+      // log rusak dilewati
+    }
+  }
+  if (!snapshots.length) return { restored: 0 };
+  const ids = snapshots.flat().map((m) => m.id);
+  const existing = new Set<string>();
+  for (let i = 0; i < ids.length; i += 500) {
+    for (const r of await db.select({ id: stockMovements.id }).from(stockMovements).where(inArray(stockMovements.id, ids.slice(i, i + 500)))) existing.add(r.id);
+  }
+  const rows = pickRestorableMovements(snapshots, existing, new Map(gaps.map((g) => [g.productId, g.gap])));
+  if (!rows.length) return { restored: 0 };
+  const now = new Date().toISOString();
+  await db.insert(stockMovements).values(
+    rows.map((m) => ({
+      id: m.id,
+      productId: m.productId,
+      type: m.type as "purchase_in" | "sale_out" | "adjustment" | "waste",
+      qty: m.qty,
+      unitCost: m.unitCost ?? null,
+      note: m.note ?? null,
+      refOrderId: m.refOrderId ?? null,
+      staffUserId: null,
+      createdAt: m.createdAt,
+      updatedAt: now,
+    }))
+  );
+  await logAudit({ outletId, staffUserId, action: "stock_ledger_restore_po_invoice_rows", entityType: "product", entityId: outletId, after: { restored: rows.length, ids: rows.map((r) => r.id).slice(0, 100) } });
+  return { restored: rows.length };
+}
+
+export async function reconcileLedgerOpening(outletId: string, staffUserId?: string): Promise<{ products: number; restored: number }> {
+  // Pertama pulihkan baris yang terhapus karena bug invoice PO (tepat di tanggal aslinya); sisanya
+  // baru dilengkapi dengan baris "Saldo awal kartu stok".
+  const { restored } = await restoreDeletedPoInvoiceMovements(outletId, staffUserId);
   return db.transaction(async (tx) => {
     const gaps = await getLedgerGaps(outletId);
-    if (!gaps.length) return { products: 0 };
+    if (!gaps.length) return { products: 0, restored };
     const ids = gaps.map((g) => g.productId);
     await tx.select({ id: products.id }).from(products).where(inArray(products.id, ids)).for("update");
     const firstAt = new Map<string, string>();
@@ -267,7 +350,7 @@ export async function reconcileLedgerOpening(outletId: string, staffUserId?: str
       })
     );
     await logAudit({ outletId, staffUserId, action: "stock_ledger_reconcile", entityType: "product", entityId: outletId, after: { products: gaps.length, gaps: gaps.slice(0, 50) } });
-    return { products: gaps.length };
+    return { products: gaps.length, restored };
   });
 }
 
@@ -543,6 +626,13 @@ export async function reclassifyOpnameJournals(outletId: string): Promise<{ move
   let skipped = 0;
   for (const entry of entries) {
     const lines = await db.select().from(journalLines).where(eq(journalLines.journalEntryId, entry.id));
+    // Jurnal koreksi "Pembatalan kartu stok salah jurnal" (audit/stock-reversal.ts) SENGAJA mendebit
+    // 5340 untuk menetralkan kredit 5340 yang hidup lagi — memindahkannya ke ekuitas membuat HPP minus
+    // lagi (terjadi 2026-12-20). Dilewati.
+    if ((entry.reference ?? "").startsWith("KOREKSI-BTL-")) {
+      skipped++;
+      continue;
+    }
     const legacy = lines.filter((l) => legacyIds.has(l.accountId));
     if (legacy.length === 0) {
       skipped++;

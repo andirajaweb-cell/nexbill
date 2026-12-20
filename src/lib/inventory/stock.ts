@@ -99,7 +99,8 @@ export async function receiveStockForItem(
 
 /** Reverse a stock deduction (used by item-level void and bill-level void/refund). `dbc` (Task
  * #61): same tx-or-db pass-through as deductStockForItem above. */
-export async function restockForItem(productId: string, qty: number, orderId: string, note = "Void/refund item", dbc: DbOrTx = db) {
+/** `staffUserId` = staf yang membatalkan (void/refund/hapus) — tampil sebagai "Diinput oleh" di kartu stok. */
+export async function restockForItem(productId: string, qty: number, orderId: string, note = "Void/refund item", dbc: DbOrTx = db, staffUserId?: string | null) {
   const [recipe] = await dbc.select().from(recipes).where(eq(recipes.productId, productId)).limit(1);
 
   if (recipe) {
@@ -115,6 +116,7 @@ export async function restockForItem(productId: string, qty: number, orderId: st
         qty: restoreQty,
         note: `${note} (order ${orderId.slice(0, 8)}) — kembalikan bahan baku`,
         refOrderId: orderId,
+        staffUserId: staffUserId ?? null,
       });
       await dbc
         .update(products)
@@ -126,7 +128,7 @@ export async function restockForItem(productId: string, qty: number, orderId: st
 
   if (!(await trackedProduct(dbc, productId))) return;
   await onStockIn(dbc, { productId, qty, unitCost: await orderUnitCost(dbc, orderId, productId), source: "restock", refId: orderId });
-  await dbc.insert(stockMovements).values({ productId, type: "adjustment", qty, note: `${note} (order ${orderId.slice(0, 8)})`, refOrderId: orderId });
+  await dbc.insert(stockMovements).values({ productId, type: "adjustment", qty, note: `${note} (order ${orderId.slice(0, 8)})`, refOrderId: orderId, staffUserId: staffUserId ?? null });
   await dbc
     .update(products)
     .set({ stockQty: sql`${products.stockQty} + ${qty}` })

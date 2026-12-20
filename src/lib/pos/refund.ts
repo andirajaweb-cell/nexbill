@@ -52,7 +52,7 @@ export async function executeRefundOrder(orderId: string, reason: string, staffU
     let itemsRestocked = 0;
     for (const item of items) {
       if (item.productId && item.kitchenStatus !== "cancelled") {
-        await restockForItem(item.productId, item.qty, orderId, "Refund order", tx);
+        await restockForItem(item.productId, item.qty, orderId, "Refund order", tx, staffUserId);
         itemsRestocked++;
       }
     }
