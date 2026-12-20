@@ -424,10 +424,22 @@ export async function postSalesJournal(orderId: string) {
     // the un-consumed part of the liability is deliberately left on the books,
     // still owed back to the customer, rather than force-cleared to zero).
     const grossCash = cashLines.reduce((s, l) => s + (l.debit ?? 0), 0);
-    const cashExcess = Math.max(0, round(grossCash - order.total));
-    if (cashExcess > 0 && cashLines.length > 0) {
-      const last = cashLines[cashLines.length - 1];
-      last.debit = Math.max(0, round((last.debit ?? 0) - cashExcess));
+    // BUG 2026-12-20 ("Journal tidak balance: total debit 23203 != total kredit 23000", order
+    // d849995f QRIS): pelanggan membayar tagihan + biaya QRIS (Rp23.203 = Rp23.000 + fee Rp203).
+    // Kelebihan dulu hanya dihitung dari baris kas BERSIH (Rp23.000), sehingga baris biaya gateway
+    // Rp203 ikut didebit dan jurnal tidak seimbang → order "Belum Terposting". Kelebihan kini dihitung
+    // dari kas bersih + biaya (= uang yang dibayar pelanggan); biaya yang ditanggung pelanggan
+    // dipotong dulu (bukan beban outlet), sisanya kembalian seperti biasa.
+    let cashExcess = Math.max(0, round(grossCash + totalFee - order.total));
+    if (cashExcess > 0 && totalFee > 0) {
+      const feeBorneByCustomer = Math.min(totalFee, cashExcess);
+      totalFee = round(totalFee - feeBorneByCustomer);
+      cashExcess = round(cashExcess - feeBorneByCustomer);
+    }
+    for (let i = cashLines.length - 1; i >= 0 && cashExcess > 0; i--) {
+      const cut = Math.min(cashLines[i].debit ?? 0, cashExcess);
+      cashLines[i].debit = round((cashLines[i].debit ?? 0) - cut);
+      cashExcess = round(cashExcess - cut);
     }
 
     // Whatever the collected payments don't cover yet is a receivable, not lost

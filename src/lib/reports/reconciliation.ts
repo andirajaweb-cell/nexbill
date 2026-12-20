@@ -143,6 +143,22 @@ export function reconcileOrders(
       };
     }
 
+    if (!gl && Math.abs(t.total) < AMOUNT_EPSILON) {
+      // Order Rp0 (mis. sesi gratis/terkoreksi ke nol): tidak ada pendapatan untuk dijurnal —
+      // bukan "Belum Terposting" (dulu tampil sebagai error, padahal Sinkronkan Ulang pun tidak
+      // punya apa pun untuk diposting).
+      return {
+        orderId: t.orderId,
+        type: t.type,
+        status: t.status,
+        businessDate: t.businessDate,
+        transactionsTotal: t.total,
+        glEntryDate: null,
+        glRevenue: null,
+        reconciliationStatus: "match",
+      };
+    }
+
     if (!gl) {
       // Paid/partial in Transaction Center but the GL has NO revenue at all for this order —
       // postSalesJournal either never ran or threw and was swallowed (it's called best-effort,
