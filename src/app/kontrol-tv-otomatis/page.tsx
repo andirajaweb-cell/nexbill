@@ -9,16 +9,17 @@ import { AdsCards, AdsCtaBand, AdsLanding, AdsSection, AdsSteps, waCta } from "@
 
 export const metadata: Metadata = {
   title: "TV Rental PS Mati & Nyala Otomatis | NEXBILL",
-  description: "TV menyala saat sesi mulai, mati saat waktu habis: Android TV lewat aplikasi NEXBILL TV, Samsung/LG lewat WiFi, TV analog lewat smart plug, plus jalur cadangan.",
+  description: "TV menyala saat sesi mulai, mati saat waktu habis: Android TV, Samsung, LG, VIDAA & Coocaa lewat WiFi, TV analog lewat smart plug, plus jalur cadangan.",
   alternates: { canonical: `${SITE_URL}/kontrol-tv-otomatis` },
-  openGraph: { title: "TV rental PS mati-nyala otomatis — NEXBILL", description: "Android TV, Samsung/LG, sampai TV analog. Tidak perlu jalan ke tiap unit.", url: `${SITE_URL}/kontrol-tv-otomatis` },
+  openGraph: { title: "TV rental PS mati-nyala otomatis — NEXBILL", description: "Android TV, Samsung, LG, VIDAA, Coocaa, sampai TV analog. Tidak perlu jalan ke tiap unit.", url: `${SITE_URL}/kontrol-tv-otomatis` },
 };
 
 const TV_ROWS: { tv: string; how: string; extra: string }[] = [
   { tv: "Android TV / Google TV", how: "Aplikasi NEXBILL TV (kode 6 digit) atau NexbillAgent", extra: "Tidak perlu alat tambahan" },
   { tv: "TV Samsung (Tizen) & LG (webOS)", how: "Kontrol lewat WiFi dari NexbillAgent — TV menyala & masuk standby (Samsung Tizen sudah teruji di outlet)", extra: "Tidak perlu smart plug · aplikasi NEXBILL TV untuk Tizen segera hadir" },
+  { tv: "TV VIDAA (Hisense/Toshiba) & Coocaa (Coolita OS)", how: "Kontrol lewat WiFi dari NexbillAgent 1.8 — pindah ke HDMI konsol saat sesi mulai & standby saat selesai", extra: "Tidak perlu smart plug · VIDAA dipasangkan sekali dengan PIN di TV" },
   { tv: "TV analog / tabung / TV digital biasa", how: "Smart plug WiFi memutus & menyambung listrik", extra: "Smart plug (opsional, sekali beli)" },
-  { tv: "Smart TV OS lain (Viva, Hisense, dll.)", how: "Smart plug WiFi", extra: "Smart plug (opsional, sekali beli)" },
+  { tv: "Smart TV OS lain (mis. Viva)", how: "Smart plug WiFi", extra: "Smart plug (opsional, sekali beli)" },
 ];
 
 const FAQ = [
@@ -79,7 +80,7 @@ export default function KontrolTvPage() {
         <AdsSteps
           steps={[
             { title: "Kasir mulai sesi", desc: "Dari HP, komputer, atau remote TV (aplikasi NEXBILL TV dengan PIN staf)." },
-            { title: "TV & konsol menyala", desc: "Perintah dikirim ke TV lewat jalur yang Anda pilih — aplikasi TV, ADB, WiFi Samsung/LG, atau smart plug." },
+            { title: "TV & konsol menyala", desc: "Perintah dikirim ke TV lewat jalur yang Anda pilih — aplikasi TV, ADB, WiFi (Samsung, LG, VIDAA, Coocaa), atau smart plug." },
             { title: "Peringatan waktu di layar", desc: "Pelanggan melihat sisa waktu dan bisa tambah waktu lewat QR di bilik." },
             { title: "Waktu habis, TV mati", desc: "Sesi berakhir, TV masuk standby atau listrik diputus, dan tagihan masuk ke kasir." },
           ]}

@@ -8,6 +8,9 @@
 #  Pakai:  bash scripts/build-agent-exe.sh [versi-node]     (bawaan: versi `node` yang sedang dipakai)
 #  Hasil:  public/downloads/nexbill-agent/NexbillAgent-<versi-lengkap>.zip (mis. NexbillAgent-1.7.1.zip) berisi TEPAT empat file:
 #          NexbillAgent.exe, adb.exe, AdbWinApi.dll, AdbWinUsbApi.dll (adb diambil dari zip v1.2).
+#  v1.8: bila VIDAA_CERT_DIR (bawaan: folder vidaa/ di samping AGENT_SRC) berisi client.pem + client.key,
+#          sertifikat klien VIDAA DITANAM di NexbillAgent.exe (ikut update otomatis). Tanpa berkas itu
+#          .exe tetap dibuat; TV VIDAA hanya tersambung ke firmware lama.
 #
 #  Catatan:
 #   - Versi node.exe HARUS sama dengan versi `node` yang membuat blob SEA. Skrip ini memakai versi
@@ -30,13 +33,22 @@ OUT_DIR="$ROOT/public/downloads/nexbill-agent"
 OUT_NAME="NexbillAgent-${AGENT_VERSION}.zip"
 OUT_ZIP="$OUT_DIR/$OUT_NAME"
 ADB_ZIP="$ROOT/public/downloads/nexbill-agent/NexbillRelay-v1.2.zip"
+VIDAA_CERT_DIR="${VIDAA_CERT_DIR:-$(dirname "$SRC")/vidaa}"
 WORK="$(mktemp -d)"
 trap 'echo "File kerja: $WORK"' EXIT
 
 echo "== NexbillAgent $AGENT_VERSION, node.exe $NODE_VERSION =="
 cd "$WORK"
+VIDAA_DEFINE=()
+if [ -f "$VIDAA_CERT_DIR/client.pem" ] && [ -f "$VIDAA_CERT_DIR/client.key" ]; then
+  VIDAA_JSON="$(node -e 'const fs=require("fs"),[d]=process.argv.slice(1);process.stdout.write(JSON.stringify(Buffer.from(JSON.stringify({cert:fs.readFileSync(d+"/client.pem","utf8"),key:fs.readFileSync(d+"/client.key","utf8")})).toString("base64")))' "$VIDAA_CERT_DIR")"
+  VIDAA_DEFINE=(--define:__NEXBILL_VIDAA_CERT__="$VIDAA_JSON")
+  echo "   + sertifikat klien VIDAA dari $VIDAA_CERT_DIR (ditanam di .exe)"
+else
+  echo "   (tanpa sertifikat klien VIDAA — TV VIDAA firmware baru belum bisa tersambung)"
+fi
 "$ROOT/node_modules/.bin/esbuild" "$SRC" --bundle --platform=node --target=node22 --format=cjs \
-  --external:bufferutil --external:utf-8-validate --outfile=bundle.cjs --log-level=warning
+  --external:bufferutil --external:utf-8-validate "${VIDAA_DEFINE[@]}" --outfile=bundle.cjs --log-level=warning
 echo '{"main":"bundle.cjs","output":"sea-prep.blob","disableExperimentalSEAWarning":true,"useCodeCache":false,"useSnapshot":false}' > sea-config.json
 node --experimental-sea-config sea-config.json
 npm pack "node-win-x64@$NODE_VERSION" --silent >/dev/null

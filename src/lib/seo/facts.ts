@@ -12,7 +12,7 @@ const rp = (n: number) => `Rp${n.toLocaleString("id-ID")}`;
 export const NEXBILL_FACTS = `
 NEXBILL adalah aplikasi billing & manajemen all-in-one untuk rental PlayStation (PS3/PS4/PS5) dan gaming center, dibuat di Indonesia.
 - Timer sewa presisi sampai detik; tagihan otomatis untuk tarif per jam, paket hemat, dan harga member.
-- Kontrol TV/konsol otomatis: aplikasi NEXBILL TV di Android TV/Google TV (kode 6 digit, tanpa PC); TV Samsung (Tizen) & LG (webOS) masuk standby lewat WiFi via NexbillAgent (Samsung Tizen sudah teruji di outlet; aplikasi NEXBILL TV untuk Tizen SEGERA HADIR, belum tersedia); smart plug WiFi (NEXBILL, Tuya/Smart Life, Tasmota) untuk TV lain; jalur cadangan otomatis bila satu cara gagal.
+- Kontrol TV/konsol otomatis: aplikasi NEXBILL TV di Android TV/Google TV (kode 6 digit, tanpa PC); TV Samsung (Tizen) & LG (webOS) masuk standby lewat WiFi via NexbillAgent (Samsung Tizen sudah teruji di outlet; aplikasi NEXBILL TV untuk Tizen SEGERA HADIR, belum tersedia); TV VIDAA (Hisense/Toshiba, dipasangkan sekali dengan PIN di TV) & Coocaa (Coolita OS) pindah HDMI dan masuk standby lewat WiFi via NexbillAgent 1.8 (belum teruji di outlet; screensaver NEXBILL belum bisa dibuka di kedua jenis ini); smart plug WiFi (NEXBILL, Tuya/Smart Life, Tasmota) untuk TV lain; jalur cadangan otomatis bila satu cara gagal.
 - Kasir & POS multi pembayaran (tunai, QRIS, e-wallet, kartu) — sewa, makanan/minuman, aksesoris dalam satu tagihan. Bisa dari HP Android (struk Bluetooth, scan barcode) atau komputer.
 - Booking online 24 jam, member & CRM (saldo/poin, skor kepercayaan pelanggan), QR pelanggan per bilik (pesan F&B, tambah waktu).
 - Tutup shift dengan hitung uang per pecahan yang dicocokkan sistem; jejak audit per staf.

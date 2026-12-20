@@ -35,7 +35,7 @@ export interface ShowcaseCopy {
   chipRevenueLabel: string;
   chipTimeLabel: string;
   worksWithSub: string;
-  caps: { tuya: string; tasmota: string; ipaymu: string; googleTv: string; qris: string; samsungTizen: string };
+  caps: { tuya: string; tasmota: string; ipaymu: string; googleTv: string; qris: string; samsungTizen: string; lgWebos: string; vidaa: string; coolita: string };
 }
 
 type CapKey = keyof ShowcaseCopy["caps"];
@@ -47,6 +47,10 @@ export const SUPPORTED_SYSTEMS: { key: CapKey; label: string; file?: string; h?:
   { key: "googleTv", label: "Google TV / Android TV", file: "/brands/google-tv.svg", h: 26 },
   // Samsung Tizen: standby & nyala lewat WiFi (NexbillAgent) — teruji di outlet 2026-12.
   { key: "samsungTizen", label: "Samsung Smart TV (Tizen)" },
+  // v1.6/v1.8: LG webOS, VIDAA (Hisense/Toshiba), Coolita OS (Coocaa) lewat NexbillAgent — logo dari pemilik (2026-12-20).
+  { key: "lgWebos", label: "LG webOS", file: "/brands/lg-webos.png", h: 26 },
+  { key: "vidaa", label: "VIDAA (Hisense / Toshiba)", file: "/brands/vidaa.png", h: 24 },
+  { key: "coolita", label: "Coolita OS (Coocaa)", file: "/brands/coolita.svg", h: 28 },
   { key: "qris", label: "QRIS", file: "/brands/qris.svg", h: 26 },
   { key: "ipaymu", label: "iPaymu", file: "/brands/ipaymu.png", h: 30 },
 ];
@@ -86,8 +90,8 @@ const CSS = `
 .nbx-int { margin-top: 72px; padding-top: 44px; border-top: 1px solid rgba(255,255,255,.07); text-align: center; }
 .nbx-int h3 { font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--text-dim); margin: 0 0 6px; }
 .nbx-int p { color: var(--text-faint); font-size: 14px; margin: 0 0 26px; }
-.nbx-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; max-width: 980px; margin: 0 auto; }
-.nbx-tile { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.nbx-tiles { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1000px; margin: 0 auto; }
+.nbx-tile { display: flex; flex-direction: column; align-items: stretch; gap: 10px; flex: 0 0 calc((100% - 64px) / 5); min-width: 0; }
 .nbx-tile-logo { height: 84px; border-radius: 16px; background: #fff; display: grid; place-items: center; padding: 0 18px; box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 14px 30px -14px rgba(0,0,0,.7); transition: transform .25s ease, box-shadow .25s ease; }
 .nbx-tile-logo img { max-width: 100%; width: auto; object-fit: contain; display: block; }
 .nbx-tile:hover .nbx-tile-logo { transform: translateY(-3px); box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 20px 40px -14px rgba(56,189,248,.35); }
@@ -99,11 +103,12 @@ const CSS = `
   .nbx-copy .nbx-sub { margin-left: auto; margin-right: auto; }
   .nbx-list { max-width: 440px; margin-left: auto; margin-right: auto; text-align: left; }
   .nbx-badges { justify-content: center; }
-  .nbx-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nbx-tile { flex-basis: calc((100% - 32px) / 3); }
 }
 @media (max-width: 560px) {
   .nbx-stage { height: 470px; transform: scale(.82); margin: -40px 0; }
-  .nbx-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .nbx-tiles { gap: 12px; }
+  .nbx-tile { flex-basis: calc((100% - 12px) / 2); }
   .nbx-tile-logo { height: 72px; }
   .nbx-chip.c1 { left: -6px; } .nbx-chip.c2 { right: -6px; }
 }

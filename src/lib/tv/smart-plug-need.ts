@@ -1,4 +1,5 @@
 import { SMART_PLUG_PROTOCOLS } from "@/lib/subscription/config";
+import { isLanTvPlatform } from "@/lib/relay/capabilities";
 
 /**
  * Unit mana yang masih BUTUH smart plug agar bisa dikontrol otomatis.
@@ -32,7 +33,7 @@ function relaySmartTv(d: PerangkatUntukCekSmartPlug | undefined): boolean {
   if (!d || d.protocol !== "android_tv_relay" || !d.config) return false;
   try {
     const p = (JSON.parse(d.config) as { platform?: unknown }).platform;
-    return p === "samsung" || p === "lg";
+    return isLanTvPlatform(p);
   } catch {
     return false;
   }

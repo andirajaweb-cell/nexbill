@@ -12,6 +12,9 @@ menampilkan chip teks nama sistem (otomatis, tidak perlu ubah kode).
 | `tasmota.svg`                | Logo Tasmota                          | https://github.com/arendst/Tasmota (folder gambar resmi)       |
 | `qris.svg`                   | Logo QRIS                             | Bank Indonesia / penyedia pembayaran Anda                      |
 | `ipaymu.svg`                 | Logo iPaymu                           | Kit merek dari iPaymu (dashboard merchant)                     |
+| `lg-webos.png`               | Logo LG webOS                         | Diberikan pemilik NEXBILL 2026-12-20 (dipangkas, diperkecil)   |
+| `vidaa.png`                  | Logo VIDAA                            | Diberikan pemilik NEXBILL 2026-12-20 (dipangkas, diperkecil)   |
+| `coolita.svg`                | Logo Coolita OS (Coocaa)              | Diberikan pemilik NEXBILL 2026-12-20 (berkas asli)             |
 
 Tinggi tampil ±26px (badge Google Play ±52px). SVG atau PNG transparan, latar gelap.
 

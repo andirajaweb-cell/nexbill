@@ -14,6 +14,7 @@ import {
 } from "@/lib/tv/pairing";
 import { computeUnitView, nightDimOpacity, type TvUnitView } from "@/lib/tv/view";
 import { assessTvEligibility, canPairScreen, relayPlatformOf, type TvEligibility } from "@/lib/tv/eligibility";
+import type { LanTvPlatform } from "@/lib/relay/capabilities";
 import { appVersionOf, deviceIdOf, withAppVersion, withDeviceId } from "@/lib/tv/app-marker";
 import { decidePairing, deviceMatches, isDeviceId } from "@/lib/tv/device-binding";
 import { hasAnyStaffPin, matchStaffPin } from "@/lib/tv/staff-pins";
@@ -199,7 +200,7 @@ async function assertUnitCanHaveScreen(outletId: string, rentalUnitId: string): 
   if (!unit) throw new Error("Unit rental tidak ditemukan di outlet ini.");
 
   let protocol: string | null = null;
-  let relayPlatform: "samsung" | "lg" | null = null;
+  let relayPlatform: LanTvPlatform | null = null;
   if (unit.deviceId) {
     const [device] = await db.select({ protocol: devices.protocol, config: devices.config }).from(devices).where(eq(devices.id, unit.deviceId)).limit(1);
     protocol = (device?.protocol as string | undefined) ?? null;

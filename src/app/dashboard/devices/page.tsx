@@ -22,6 +22,7 @@ import "@/lib/i18n/dict-local-control";
 import "@/lib/i18n/dict-devices-console";
 import { parseTasmotaLocalIp } from "@/lib/relay/local-control";
 import { fallbackDeviceIdOf } from "@/lib/devices/failover-rules";
+import { isLanTvPlatform, type TvPlatform } from "@/lib/relay/capabilities";
 import { clsx } from "clsx";
 import { AlertTriangle, BookOpen, CheckCircle2, ChevronRight, Cpu, LayoutGrid, Link2, Pencil, Plug, PlusCircle, Power, PowerOff, RefreshCw, Search, Trash2, Tv, Wifi, X } from "lucide-react";
 import {
@@ -97,7 +98,23 @@ function parseTuyaConfig(config: string | null): { deviceId: string; switchCode:
   }
 }
 
-type TvPlatformChoice = "android" | "samsung" | "lg";
+type TvPlatformChoice = TvPlatform;
+
+/** Label jenis TV relay non-Android untuk ringkasan perangkat. */
+function tvPlatformLabel(t: (key: string, fallback: string) => string, p: TvPlatformChoice): string {
+  switch (p) {
+    case "samsung":
+      return t("devices.form.tvPlatform.samsung", "Samsung Smart TV (Tizen)");
+    case "lg":
+      return t("devices.form.tvPlatform.lg", "LG Smart TV (webOS)");
+    case "vidaa":
+      return t("devices.form.tvPlatform.vidaa", "Hisense / Toshiba Smart TV (VIDAA)");
+    case "coocaa":
+      return t("devices.form.tvPlatform.coocaa", "Coocaa Smart TV (Coolita OS)");
+    default:
+      return t("devices.form.tvPlatform.android", "Android TV / Google TV (ADB)");
+  }
+}
 
 /**
  * Pulls { ip, port, adbPath } out of a device's config JSON for Android TV (ADB) devices — shared by both the direct and relay variants.
@@ -113,7 +130,7 @@ function parseAndroidTvConfig(config: string | null): { ip: string; port: string
       port: parsed.port ? String(parsed.port) : "",
       adbPath: parsed.adbPath ?? "",
       relayAgentId: parsed.relayAgentId ?? "",
-      platform: parsed.platform === "samsung" || parsed.platform === "lg" ? parsed.platform : "android",
+      platform: isLanTvPlatform(parsed.platform) ? parsed.platform : "android",
       mac: typeof parsed.mac === "string" ? parsed.mac : "",
     };
   } catch {
@@ -340,7 +357,7 @@ export default function DevicesPage() {
       // exposing an agent picker (only DeviceFormFields shows one, and only when there's >1).
       const agentId = f.relayAgentId || (relayAgents.length === 1 ? relayAgents[0].id : "");
       if (!agentId) return undefined;
-      if (f.tvPlatform === "samsung" || f.tvPlatform === "lg") {
+      if (isLanTvPlatform(f.tvPlatform)) {
         // Smart TV non-Android: tanpa port ADB. MAC hanya disimpan bila diisi (agent juga membacanya sendiri dari TV).
         return JSON.stringify({ relayAgentId: agentId, ip: f.tvIp.trim(), platform: f.tvPlatform, mac: f.tvMac.trim() || undefined });
       }
@@ -560,7 +577,7 @@ export default function DevicesPage() {
     if (deviceKind(d.protocol) === "tv") {
       const cfg = parseAndroidTvConfig(d.config);
       if (cfg.platform !== "android") {
-        out.push(cfg.platform === "samsung" ? t("devices.form.tvPlatform.samsung", "Samsung Smart TV (Tizen)") : t("devices.form.tvPlatform.lg", "LG Smart TV (webOS)"));
+        out.push(tvPlatformLabel(t, cfg.platform));
         if (cfg.ip) out.push(cfg.ip);
       } else if (cfg.ip) out.push(`${cfg.ip}:${cfg.port || "5555"}`);
       if (d.protocol === "android_tv_relay" && cfg.relayAgentId && relayAgents.length > 1) {
@@ -1354,6 +1371,8 @@ function DeviceFormFields({
                 <option value="android">{t("devices.form.tvPlatform.android", "Android TV / Google TV (ADB)")}</option>
                 <option value="samsung">{t("devices.form.tvPlatform.samsung", "Samsung Smart TV (Tizen)")}</option>
                 <option value="lg">{t("devices.form.tvPlatform.lg", "LG Smart TV (webOS)")}</option>
+                <option value="vidaa">{t("devices.form.tvPlatform.vidaa", "Hisense / Toshiba Smart TV (VIDAA)")}</option>
+                <option value="coocaa">{t("devices.form.tvPlatform.coocaa", "Coocaa Smart TV (Coolita OS)")}</option>
               </select>
               <input className={cls} placeholder={t("devices.form.tvIpPlaceholder", "IP TV (mis. 192.168.1.50)")} value={form.tvIp} onChange={(e) => setForm({ ...form, tvIp: e.target.value })} />
               {form.tvPlatform === "android" ? (
@@ -1380,13 +1399,23 @@ function DeviceFormFields({
       <p className="text-[11px] text-neutral-500 mt-1">
         {t(
           "devices.form.fallbackHint",
-          "Jalur cadangan dipakai otomatis bila perangkat ini gagal. Urutannya selalu: aplikasi NEXBILL TV → TV Android (ADB) → TV Samsung/LG (WiFi) → smart plug. Listrik baru diputus smart plug bila semua jalur TV gagal, jadi bilik tidak pernah bisa dimainkan tanpa sesi."
+          "Jalur cadangan dipakai otomatis bila perangkat ini gagal. Urutannya selalu: aplikasi NEXBILL TV → TV Android (ADB) → TV Samsung/LG/VIDAA/Coocaa (WiFi) → smart plug. Listrik baru diputus smart plug bila semua jalur TV gagal, jadi bilik tidak pernah bisa dimainkan tanpa sesi."
         )}
       </p>
     )}
     {form.protocol === "android_tv_relay" && relayAgents.length > 0 && form.tvPlatform !== "android" && (
       <p className="text-[11px] text-neutral-500 mt-1">
-        {form.tvPlatform === "samsung"
+        {form.tvPlatform === "vidaa"
+          ? t(
+              "devices.form.smartTvHint.vidaa",
+              "NexbillAgent 1.8+ mengontrol TV VIDAA (Hisense/Toshiba) ini lewat WiFi: pindah ke HDMI konsol saat sesi mulai dan standby saat selesai, tidak diputus listriknya. Satu kali per TV: di PC agent buka \"NEXBILL - Hubungkan TV\", pilih VIDAA, tekan Pasangkan, lalu ketik PIN 4 angka yang tampil di TV. Aktifkan \"Wake on LAN\" di pengaturan jaringan TV dan atur IP tetap untuk TV di router."
+            )
+          : form.tvPlatform === "coocaa"
+          ? t(
+              "devices.form.smartTvHint.coocaa",
+              "NexbillAgent 1.8+ mengontrol TV Coocaa (Coolita OS) ini lewat WiFi tanpa permintaan izin: pindah ke HDMI konsol saat sesi mulai dan standby saat selesai. Bila tombol HDMI langsung tidak bekerja di model ini, atur \"Pindah HDMI\" lewat menu Source di layar Hubungkan TV pada PC agent. Atur IP tetap untuk TV di router."
+            )
+          : form.tvPlatform === "samsung"
           ? t(
               "devices.form.smartTvHint.samsung",
               "NexbillAgent 1.6+ mengontrol TV Samsung ini lewat WiFi: saat sesi selesai TV masuk standby, tidak diputus listriknya. Satu kali per TV: pilih \"Izinkan\" saat TV menampilkan permintaan dari NEXBILL, dan aktifkan \"Nyalakan dengan perangkat seluler\" (IP Remote) di Pengaturan › Umum › Jaringan › Pengaturan Ahli. Atur IP tetap untuk TV di router."

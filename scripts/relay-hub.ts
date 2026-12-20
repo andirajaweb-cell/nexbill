@@ -47,6 +47,7 @@ import {
   validateAndroidPackage,
   isPrivateLanIPv4,
   type RelayCapability,
+  type TvPlatform,
 } from "../src/lib/relay/capabilities";
 import {
   RELAY_WS_PORT,
@@ -566,7 +567,7 @@ const httpServer = createServer((req, res) => {
       }
     }
 
-    const smartTv: { tvPlatform?: "samsung" | "lg"; mac?: string } = {};
+    const smartTv: { tvPlatform?: Exclude<TvPlatform, "android">; mac?: string } = {};
     if (platform !== "android") {
       smartTv.tvPlatform = platform;
       const mac = normalizeMac(payload.mac);

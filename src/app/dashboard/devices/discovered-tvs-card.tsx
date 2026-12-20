@@ -7,6 +7,7 @@ import { useApi } from "@/lib/api/use-api";
 import { showAlert } from "@/lib/ui/dialog";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import type { DiscoveredTvState } from "@/lib/relay/tv-discovery";
+import type { LanTvPlatform } from "@/lib/relay/capabilities";
 import "@/lib/i18n/dict-devices-tvsetup";
 
 export interface DiscoveredTvsResponse {
@@ -18,7 +19,7 @@ export interface DiscoveredTvsResponse {
     state: DiscoveredTvState;
     brand?: string;
     model?: string;
-    platform?: "samsung" | "lg";
+    platform?: LanTvPlatform;
     mac?: string;
     agentId: string;
     agentName: string;

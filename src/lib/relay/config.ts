@@ -169,8 +169,8 @@ export interface RelayCommandMessage {
   hdmiPort?: number;
   /** Hanya untuk action "openScreensaver" — paket browser yang dipakai saat pairing, sudah divalidasi hub. */
   browserPackage?: string;
-  /** v1.6: TV Samsung/LG. */
-  tvPlatform?: "samsung" | "lg";
+  /** v1.6: TV Samsung/LG; v1.8: + VIDAA, Coocaa. */
+  tvPlatform?: Exclude<TvPlatform, "android">;
   mac?: string;
   /** v1.7: "cozylife" = `ip` adalah smart plug CozyLife (TCP 5555), bukan TV. Hanya turnOn/turnOff/getState. */
   plugType?: RelayPlugType;
@@ -230,7 +230,7 @@ export interface RelayDispatchRequest {
   adbPath?: string;
   hdmiPort?: number;
   browserPackage?: string;
-  /** v1.6: "samsung" | "lg" = TV non-Android lewat API jaringan lokalnya. Kosong = Android (ADB). */
+  /** v1.6: "samsung" | "lg" (v1.8: + "vidaa" | "coocaa") = TV non-Android lewat API jaringan lokalnya. Kosong = Android (ADB). */
   tvPlatform?: TvPlatform;
   /** v1.6: MAC TV untuk Wake-on-LAN (opsional — agent juga membacanya sendiri dari TV). */
   mac?: string;

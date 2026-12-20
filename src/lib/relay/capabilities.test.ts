@@ -4,6 +4,7 @@ import {
   RELAY_ACTIONS,
   checkActionAllowed,
   checkPlatformAllowed,
+  isLanTvPlatform,
   normalizeMac,
   validateTvPlatform,
   isPrivateLanIPv4,
@@ -181,5 +182,24 @@ describe("Smart TV Samsung/LG (agent v1.6)", () => {
     const v16 = normalizeHandshake({ agentVersion: "1.6.0", capabilities: ["power", "smart_tv_lan"] });
     expect(v16.capabilities).toContain("smart_tv_lan");
     expect(checkPlatformAllowed(v16.capabilities, "lg", v16.agentVersion)).toEqual({ ok: true });
+  });
+});
+
+describe("Smart TV VIDAA/Coocaa (agent v1.8)", () => {
+  it("jenis TV vidaa & coocaa dikenal", () => {
+    expect(validateTvPlatform("vidaa")).toBe("vidaa");
+    expect(validateTvPlatform("coocaa")).toBe("coocaa");
+    expect(isLanTvPlatform("coocaa")).toBe(true);
+    expect(isLanTvPlatform("android")).toBe(false);
+  });
+
+  it("agent v1.6/v1.7 (smart_tv_lan saja) ditolak untuk VIDAA/Coocaa dengan pesan versi 1.8", () => {
+    const v17 = normalizeHandshake({ agentVersion: "1.7.4", capabilities: ["power", "smart_tv_lan", "cozylife_lan"] });
+    expect(checkPlatformAllowed(v17.capabilities, "samsung", v17.agentVersion)).toEqual({ ok: true });
+    const denied = checkPlatformAllowed(v17.capabilities, "vidaa", v17.agentVersion);
+    expect(denied.ok).toBe(false);
+    if (!denied.ok) expect(denied.error).toContain("1.8");
+    const v18 = normalizeHandshake({ agentVersion: "1.8.0", capabilities: ["power", "smart_tv_lan", "smart_tv_lan2"] });
+    expect(checkPlatformAllowed(v18.capabilities, "coocaa", v18.agentVersion)).toEqual({ ok: true });
   });
 });

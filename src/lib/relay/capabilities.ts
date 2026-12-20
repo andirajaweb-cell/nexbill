@@ -48,7 +48,11 @@ export type RelayAction = (typeof RELAY_ACTIONS)[number];
  * "cozylife_lan" (agent v1.7+): perintah turnOn/turnOff/getState dengan `plugType: "cozylife"` — agent
  * mengontrol smart plug CozyLife lewat protokol lokalnya (TCP 5555), tanpa cloud. Lihat lib/devices/cozylife.ts.
  */
-export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan"] as const;
+/**
+ * "smart_tv_lan2" (agent v1.8+): juga TV VIDAA (Hisense/Toshiba, broker MQTT bawaan TV) dan Coocaa
+ * (Coolita OS, protokol Coolink) dengan `tvPlatform` "vidaa"/"coocaa".
+ */
+export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan", "smart_tv_lan2"] as const;
 export type RelayCapability = (typeof RELAY_CAPABILITIES)[number];
 
 export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
@@ -141,8 +145,24 @@ export function checkActionAllowed(capabilities: readonly RelayCapability[], act
 }
 
 /** Jenis TV di balik perangkat "android_tv_relay". "android" = ADB (bawaan, termasuk perangkat lama tanpa kolom ini). */
-export const TV_PLATFORMS = ["android", "samsung", "lg"] as const;
+export const TV_PLATFORMS = ["android", "samsung", "lg", "vidaa", "coocaa"] as const;
 export type TvPlatform = (typeof TV_PLATFORMS)[number];
+
+/** TV non-Android yang dikontrol agent lewat API jaringan lokal TV itu sendiri (tanpa ADB, tanpa smart plug). */
+export const LAN_TV_PLATFORMS = ["samsung", "lg", "vidaa", "coocaa"] as const;
+export type LanTvPlatform = (typeof LAN_TV_PLATFORMS)[number];
+export function isLanTvPlatform(value: unknown): value is LanTvPlatform {
+  return typeof value === "string" && (LAN_TV_PLATFORMS as readonly string[]).includes(value);
+}
+/** Nama merek/OS untuk pesan ke kasir. */
+export const LAN_TV_BRAND: Record<LanTvPlatform, string> = { samsung: "Samsung", lg: "LG", vidaa: "VIDAA (Hisense/Toshiba)", coocaa: "Coocaa (Coolita OS)" };
+/** Kemampuan agent yang dibutuhkan tiap jenis TV LAN, dan versi agent pertama yang membawanya. */
+const LAN_TV_REQUIRES: Record<LanTvPlatform, { cap: RelayCapability; version: string }> = {
+  samsung: { cap: "smart_tv_lan", version: "1.6" },
+  lg: { cap: "smart_tv_lan", version: "1.6" },
+  vidaa: { cap: "smart_tv_lan2", version: "1.8" },
+  coocaa: { cap: "smart_tv_lan2", version: "1.8" },
+};
 
 /** Kosong = "android". Nilai di luar daftar = null (ditolak, bukan dianggap Android). */
 export function validateTvPlatform(value: unknown): TvPlatform | null {
@@ -158,13 +178,14 @@ export function normalizeMac(value: unknown): string | null {
   return hex.match(/../g)!.join(":");
 }
 
-/** TV Samsung/LG hanya bisa dikontrol agent yang melaporkan "smart_tv_lan" (v1.6+). */
+/** TV Samsung/LG butuh agent dengan "smart_tv_lan" (v1.6+); VIDAA/Coocaa butuh "smart_tv_lan2" (v1.8+). */
 export function checkPlatformAllowed(capabilities: readonly RelayCapability[], platform: TvPlatform, agentVersion: string): ActionCheck {
-  if (platform === "android" || capabilities.includes("smart_tv_lan")) return { ok: true };
-  const brand = platform === "samsung" ? "Samsung" : "LG";
+  if (platform === "android") return { ok: true };
+  const need = LAN_TV_REQUIRES[platform];
+  if (capabilities.includes(need.cap)) return { ok: true };
   return {
     ok: false,
-    error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol TV ${brand}. Perbarui NexbillAgent ke versi 1.6 atau lebih baru.`,
+    error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol TV ${LAN_TV_BRAND[platform]}. Perbarui NexbillAgent ke versi ${need.version} atau lebih baru.`,
   };
 }
 

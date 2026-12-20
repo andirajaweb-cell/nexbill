@@ -319,13 +319,14 @@ export const OPERASIONAL: HelpCategory[] = [
     group: "operasional",
     label: "Kontrol ng Device (TV at Smart Plug)",
     summary:
-      "Buksan/isara ang mga TV at console mula sa dashboard, at hayaang kusang bumukas/sumara ang TV ayon sa session. Ang Android TV ay kinokontrol sa NexbillAgent app sa PC ng cashier; ang karaniwang TV (analog o smart TV na hindi Android) sa smart plug.",
+      "Buksan/isara ang mga TV at console mula sa dashboard, at hayaang kusang bumukas/sumara ang TV ayon sa session. Ang Android TV ay kinokontrol sa NexbillAgent app sa PC ng cashier; ang Samsung, LG, VIDAA (Hisense/Toshiba) at Coocaa TV ay sa NexbillAgent din sa WiFi; ang karaniwang TV (analog o ibang smart TV) sa smart plug.",
     subsections: [
       {
         title: "Pagpili ng tamang paraan ng kontrol",
         steps: [
           "Android TV / Google TV → gamitin ang NexbillAgent (walang dagdag na hardware). Kusang bumubukas, sumasara, at lumilipat ang TV sa HDMI ng PlayStation.",
-          "Analog/tube TV, karaniwang digital TV, at smart TV na hindi Android (Viva OS, Hisense OS, webOS, atbp.) → kailangan ng smart plug na pumuputol/nagbabalik ng kuryente nila.",
+          "Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) at Coocaa (Coolita OS) na TV → gamitin ang NexbillAgent sa WiFi (walang smart plug): lilipat ang TV sa HDMI ng console pagsimula ng session at mag-i-standby pagkatapos. Minsan lang i-pair sa \"NEXBILL - Hubungkan TV\" screen ng agent PC.",
+          "Analog/tube TV, karaniwang digital TV, at ibang smart TV na hindi pa suportado (hal. Viva OS) → kailangan ng smart plug na pumuputol/nagbabalik ng kuryente nila.",
           "Kung may unit ang outlet na may TV na hindi Android at hindi pa naka-link sa smart plug, may babala sa page na ito at button na \"Tingnan ang Rekomendadong Smart Plug\" papunta sa angkop na produkto.",
         ],
       },
@@ -544,7 +545,7 @@ export const OPERASIONAL: HelpCategory[] = [
       "Isang outlet lang ang may-ari ng bawat TV: tinatanggihan sa pairing ang TV na nakarehistro pa sa ibang outlet. Para ilipat ang TV sa ibang outlet, kailangan munang burahin ng Owner ng dating outlet ang screen ng TV na iyon sa Settings → TV Screensaver (awtomatikong inaalis ang link na hindi aktibo nang higit 30 araw).",
       "Isang TV lang bawat screen: ang paglagay ng bagong code para sa parehong screen sa ibang TV ay magdi-disconnect sa naunang TV.",
       "Huwag ibahagi ang screen PIN sa mga customer. Nakalimutan ang PIN → papalitan ito ng Owner/Manager sa Settings → TV Screensaver.",
-      "Hindi ma-install ang app na ito sa mga non-Android TV (VIDAA, webOS, Tizen) — gumamit ng smart plug sa Device Control.",
+      "Hindi ma-install ang app na ito sa mga non-Android TV (VIDAA, webOS, Tizen) — gumamit ng NexbillAgent (Samsung, LG, VIDAA, Coocaa) o smart plug sa Device Control.",
     ],
     roles: "Ang cashier ang nag-i-install ng app, naglalagay ng pairing code, at gumagamit ng cashier panel sa TV. Paggawa ng screen at pairing code at pagtakda ng screen PIN: Owner, Superuser, Manager.",
   },

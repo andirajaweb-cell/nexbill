@@ -319,13 +319,14 @@ export const OPERASIONAL: HelpCategory[] = [
     group: "operasional",
     label: "Kontrol Perangkat (TV & Smart Plug)",
     summary:
-      "Nyalakan/matikan TV dan konsol dari dashboard, dan biarkan TV menyala/mati sendiri mengikuti sesi. Android TV dikendalikan lewat aplikasi NexbillAgent di PC kasir; TV biasa (analog atau smart TV non-Android) lewat smart plug.",
+      "Nyalakan/matikan TV dan konsol dari dashboard, dan biarkan TV menyala/mati sendiri mengikuti sesi. Android TV dikendalikan lewat aplikasi NexbillAgent di PC kasir; TV Samsung, LG, VIDAA (Hisense/Toshiba), dan Coocaa juga lewat NexbillAgent via WiFi; TV biasa (analog atau smart TV lain) lewat smart plug.",
     subsections: [
       {
         title: "Memilih cara kontrol yang tepat",
         steps: [
           "Android TV / Google TV → pakai NexbillAgent (tanpa alat tambahan). TV bisa dinyalakan, dimatikan, dan dipindah ke HDMI PlayStation secara otomatis.",
-          "TV analog/tabung, TV digital biasa, dan smart TV non-Android (Viva OS, Hisense OS, webOS, dll) → butuh smart plug yang memutus/menyambung listriknya.",
+          "TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) → pakai NexbillAgent lewat WiFi (tanpa smart plug): TV pindah ke HDMI konsol saat sesi mulai dan standby saat selesai. Pasangkan sekali di layar \"NEXBILL - Hubungkan TV\" pada PC agent.",
+          "TV analog/tabung, TV digital biasa, dan smart TV lain yang belum didukung (mis. Viva OS) → butuh smart plug yang memutus/menyambung listriknya.",
           "Kalau outlet punya unit dengan TV non-Android yang belum terhubung smart plug, halaman ini menampilkan peringatan dan tombol \"Lihat Rekomendasi Smart Plug\" menuju produk yang cocok.",
         ],
       },
@@ -544,7 +545,7 @@ export const OPERASIONAL: HelpCategory[] = [
       "Satu TV hanya untuk satu outlet: TV yang masih terdaftar di outlet lain ditolak saat pairing. Untuk memindahkan TV ke outlet lain, Owner outlet lama harus menghapus layar TV itu di Pengaturan → TV Screensaver dulu (ikatan yang tidak aktif lebih dari 30 hari dilepas otomatis).",
       "Satu layar hanya untuk satu TV: memasukkan kode baru untuk layar yang sama di TV lain akan memutus TV sebelumnya.",
       "Jangan bagikan PIN layar ke pelanggan. Lupa PIN → Owner/Manager menggantinya di Pengaturan → TV Screensaver.",
-      "TV non-Android (VIDAA, webOS, Tizen) tidak bisa memasang aplikasi ini — pakai smart plug di Kontrol Perangkat.",
+      "TV non-Android (VIDAA, webOS, Tizen) tidak bisa memasang aplikasi ini — pakai NexbillAgent (Samsung, LG, VIDAA, Coocaa) atau smart plug di Kontrol Perangkat.",
     ],
     roles: "Kasir memasang aplikasi, memasukkan kode pairing, dan memakai panel kasir di TV. Membuat layar & kode pairing serta mengatur PIN layar: Owner, Superuser, Manager.",
   },

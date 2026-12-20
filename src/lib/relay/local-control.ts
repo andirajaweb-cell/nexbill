@@ -1,4 +1,4 @@
-import { isPrivateLanIPv4, normalizeMac, validateTvPlatform } from "./capabilities";
+import { isLanTvPlatform, isPrivateLanIPv4, normalizeMac, validateTvPlatform, type LanTvPlatform } from "./capabilities";
 
 /**
  * Kontrol Lokal — TV & smart plug tetap bisa dinyalakan/dimatikan saat INTERNET outlet putus tapi
@@ -27,7 +27,7 @@ export const LOCAL_CONTROL_PORT = 8737;
 
 /** Android TV lewat ADB, plug Tasmota lewat API HTTP lokalnya, atau plug CozyLife lewat TCP 5555 (agent 1.7+). */
 export type LocalDevice =
-  | { kind: "android_tv"; ip: string; port: number; hdmiPort: number | null; platform?: "samsung" | "lg"; mac?: string }
+  | { kind: "android_tv"; ip: string; port: number; hdmiPort: number | null; platform?: LanTvPlatform; mac?: string }
   | { kind: "tasmota"; ip: string }
   | { kind: "cozylife"; ip: string };
 
@@ -190,7 +190,7 @@ export function buildLocalUnits(input: {
           ip: (cfg.ip as string).trim(),
           port,
           hdmiPort: hdmi !== null && hdmi >= 1 && hdmi <= 4 ? hdmi : null,
-          ...(platform === "samsung" || platform === "lg" ? { platform, ...(mac ? { mac } : {}) } : {}),
+          ...(isLanTvPlatform(platform) ? { platform, ...(mac ? { mac } : {}) } : {}),
         },
       });
       continue;

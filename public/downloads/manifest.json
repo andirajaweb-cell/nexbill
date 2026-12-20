@@ -5,9 +5,9 @@
       "tool": "guides",
       "version": null,
       "variant": null,
-      "size": 243389,
-      "sha256": "d48e3acbdeba39f1a0690ed73e4d1a3b1a013a80653e9893c8e39a7e68c44cb1",
-      "uploadedAt": "2026-12-05T10:42:34.000Z"
+      "size": 245878,
+      "sha256": "a7ae84ec0ff041aae1f8b471e912b31b13a72c0c5e1ea494365441844e110c18",
+      "uploadedAt": "2026-12-20T13:11:51.810Z"
     },
     {
       "path": "/downloads/nexbill-agent/NexbillAgent-1.5.0.exe",
@@ -62,6 +62,15 @@
       "size": 37195374,
       "sha256": "1a78ac0130444990e8b027a78197420257aa61706d41f6041e306489b22d9a2b",
       "uploadedAt": "2026-12-13T11:53:09.000Z"
+    },
+    {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.8.0.zip",
+      "tool": "nexbill-agent",
+      "version": "1.8.0",
+      "variant": null,
+      "size": 37325828,
+      "sha256": "9de767fb8915d1481380e5c78528a09d6fa9ed721b6d8760b52c20733c58511e",
+      "uploadedAt": "2026-12-20T13:04:04.710Z"
     },
     {
       "path": "/downloads/nexbill-agent/NexbillRelay-v1.0-en.zip",

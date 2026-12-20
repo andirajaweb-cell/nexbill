@@ -1,3 +1,4 @@
+import { isLanTvPlatform } from "@/lib/relay/capabilities";
 /**
  * Failover kontrol bertingkat — MURNI (tanpa db/jaringan), diuji di failover-rules.test.ts.
  *
@@ -45,7 +46,7 @@ function parseConfig(config: string | null | undefined): Record<string, unknown>
 export function deviceTier(protocol: string, config: string | null | undefined): Exclude<ControlTier, "app"> | null {
   if (protocol === "android_tv_relay") {
     const p = parseConfig(config).platform;
-    return p === "samsung" || p === "lg" ? "lan" : "adb";
+    return isLanTvPlatform(p) ? "lan" : "adb";
   }
   if (protocol === "android_tv_adb") return "adb";
   if ((FAILOVER_SMART_PLUG_PROTOCOLS as readonly string[]).includes(protocol)) return "smart_plug";
@@ -113,7 +114,7 @@ export function appIsLive(lastSeenAt: string | null | undefined, now: number): b
 const TIER_LABEL: Record<ControlTier, string> = {
   app: "aplikasi NEXBILL TV",
   adb: "TV Android (ADB)",
-  lan: "TV Samsung/LG (WiFi)",
+  lan: "TV Samsung/LG/VIDAA/Coocaa (WiFi)",
   smart_plug: "smart plug",
 };
 export function tierLabel(tier: ControlTier | null): string {

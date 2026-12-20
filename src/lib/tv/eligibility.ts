@@ -1,3 +1,4 @@
+import { LAN_TV_BRAND, isLanTvPlatform, type LanTvPlatform } from "@/lib/relay/capabilities";
 /**
  * Unit mana yang boleh — dan yang benar-benar BISA — memakai TV Screensaver. MURNI: tanpa db,
  * supaya aturannya bisa diuji dan dipakai ulang di service maupun di mana pun nanti.
@@ -53,11 +54,11 @@ const SMART_PLUG = new Set(["tuya", "tasmota_mqtt", "sonoff_ewelink", "http_gene
 const ADB = new Set(["android_tv_adb", "android_tv_relay"]);
 
 /** v1.6: jenis TV di balik perangkat android_tv_relay — "samsung"/"lg" dikontrol lewat jaringan lokal TV-nya. */
-export function relayPlatformOf(deviceProtocol: string | null | undefined, deviceConfig: string | null | undefined): "samsung" | "lg" | null {
+export function relayPlatformOf(deviceProtocol: string | null | undefined, deviceConfig: string | null | undefined): LanTvPlatform | null {
   if (deviceProtocol !== "android_tv_relay" || !deviceConfig) return null;
   try {
     const p = (JSON.parse(deviceConfig) as { platform?: unknown }).platform;
-    return p === "samsung" || p === "lg" ? p : null;
+    return isLanTvPlatform(p) ? p : null;
   } catch {
     return null;
   }
@@ -67,7 +68,7 @@ export function assessTvEligibility(
   tvType: string | null | undefined,
   deviceProtocol: string | null | undefined,
   hasTvApp = false,
-  relayPlatform: "samsung" | "lg" | null = null
+  relayPlatform: LanTvPlatform | null = null
 ): TvEligibility {
   if (tvType === "analog_tv") {
     return {
@@ -82,7 +83,16 @@ export function assessTvEligibility(
   // TV masuk standby (tidak diputus listriknya) dan agent bisa membuka halaman screensaver di browser
   // TV. Diizinkan dengan peringatan — browser bawaan sebagian model Samsung menolak dibuka dari jaringan.
   if (tvType === "smart_tv" && relayPlatform) {
-    const brand = relayPlatform === "samsung" ? "Samsung" : "LG";
+    const brand = LAN_TV_BRAND[relayPlatform];
+    // v1.8: VIDAA & Coocaa hanya bisa pindah HDMI + standby lewat jaringan — screensaver tidak bisa dibuka.
+    if (relayPlatform === "vidaa" || relayPlatform === "coocaa") {
+      return {
+        level: "warning",
+        label: `Perlu dicek — TV ${brand}`,
+        reason: `TV ${brand} ini dikontrol NexbillAgent lewat jaringan lokal: pindah ke HDMI konsol saat sesi mulai dan masuk standby saat selesai, tanpa memutus listrik. Halaman screensaver NEXBILL belum bisa dibuka di TV ini, jadi TV cukup ditidurkan.`,
+        control: "adb",
+      };
+    }
     return {
       level: "warning",
       label: `Perlu dicek — TV ${brand}`,

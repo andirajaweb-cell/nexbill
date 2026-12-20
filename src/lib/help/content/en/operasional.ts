@@ -319,13 +319,14 @@ export const OPERASIONAL: HelpCategory[] = [
     group: "operasional",
     label: "Device Control (TVs & Smart Plugs)",
     summary:
-      "Turn TVs and consoles on/off from the dashboard, and let TVs switch on/off by themselves following the sessions. Android TVs are controlled through the NexbillAgent app on the cashier PC; regular TVs (analog or non-Android smart TVs) through a smart plug.",
+      "Turn TVs and consoles on/off from the dashboard, and let TVs switch on/off by themselves following the sessions. Android TVs are controlled through the NexbillAgent app on the cashier PC; Samsung, LG, VIDAA (Hisense/Toshiba) and Coocaa TVs also through NexbillAgent over WiFi; regular TVs (analog or other smart TVs) through a smart plug.",
     subsections: [
       {
         title: "Choosing the right control method",
         steps: [
           "Android TV / Google TV → use NexbillAgent (no extra hardware). The TV can turn on, off, and switch to the PlayStation HDMI automatically.",
-          "Analog/tube TVs, regular digital TVs, and non-Android smart TVs (Viva OS, Hisense OS, webOS, etc.) → need a smart plug that cuts/restores their power.",
+          "Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) and Coocaa (Coolita OS) TVs → use NexbillAgent over WiFi (no smart plug): the TV switches to the console HDMI when a session starts and goes to standby when it ends. Pair once on the \"NEXBILL - Hubungkan TV\" (Connect TV) screen of the agent PC.",
+          "Analog/tube TVs, regular digital TVs, and other smart TVs not yet supported (e.g. Viva OS) → need a smart plug that cuts/restores their power.",
           "If the outlet has units with non-Android TVs not yet linked to a smart plug, this page shows a warning and a \"See Recommended Smart Plugs\" button leading to suitable products.",
         ],
       },
@@ -544,7 +545,7 @@ export const OPERASIONAL: HelpCategory[] = [
       "One TV belongs to one outlet only: a TV still registered at another outlet is rejected when pairing. To move a TV to another outlet, the old outlet's Owner must first delete that TV's screen in Settings → TV Screensaver (links inactive for more than 30 days are released automatically).",
       "One screen belongs to one TV only: entering a new code for the same screen on another TV disconnects the previous TV.",
       "Never share the screen PIN with customers. Forgot the PIN → the Owner/Manager changes it in Settings → TV Screensaver.",
-      "Non-Android TVs (VIDAA, webOS, Tizen) cannot install this app — use a smart plug in Device Control.",
+      "Non-Android TVs (VIDAA, webOS, Tizen) cannot install this app — use NexbillAgent (Samsung, LG, VIDAA, Coocaa) or a smart plug in Device Control.",
     ],
     roles: "Cashiers install the app, enter the pairing code, and use the cashier panel on the TV. Creating screens & pairing codes and setting the screen PIN: Owner, Superuser, Manager.",
   },

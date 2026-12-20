@@ -4,7 +4,7 @@
  * lib/tv/automation.ts. Rancangan: AGENT-V1.2-DESIGN.md bagian 5.
  */
 
-import type { RelayCapability } from "@/lib/relay/capabilities";
+import { LAN_TV_BRAND, checkPlatformAllowed, isLanTvPlatform, type RelayCapability, type TvPlatform } from "@/lib/relay/capabilities";
 
 export interface AgentSnapshot {
   name: string;
@@ -39,7 +39,7 @@ export function assessAutomationReadiness(input: {
   deviceProtocol: string | null;
   agent: AgentSnapshot | null;
   /** v1.6: jenis TV perangkat relay ("android" bila kosong). Samsung/LG butuh kemampuan "smart_tv_lan". */
-  tvPlatform?: "android" | "samsung" | "lg";
+  tvPlatform?: TvPlatform;
 }): AutomationReadiness {
   const base: AutomationReadiness = {
     viaRelay: false,
@@ -80,15 +80,17 @@ export function assessAutomationReadiness(input: {
     blocker: null,
   };
 
-  const smartTv = input.tvPlatform === "samsung" || input.tvPlatform === "lg";
-  if (smartTv && !caps.includes("smart_tv_lan")) {
-    const brand = input.tvPlatform === "samsung" ? "Samsung" : "LG";
+  const smartTv = isLanTvPlatform(input.tvPlatform) ? input.tvPlatform : null;
+  const platformCheck = smartTv ? checkPlatformAllowed(caps, smartTv, input.agent.agentVersion ?? "?") : { ok: true as const };
+  if (smartTv && !platformCheck.ok) {
+    const brand = LAN_TV_BRAND[smartTv];
+    const minVersion = smartTv === "vidaa" || smartTv === "coocaa" ? "1.8" : "1.6";
     return {
       ...readiness,
       canOpenScreensaver: false,
       canSwitchHdmi: false,
       canReadTvInfo: false,
-      blocker: `TV ${brand} butuh NexbillAgent versi 1.6 atau lebih baru${input.agent.agentVersion ? ` (sekarang ${input.agent.agentVersion})` : ""}. Perbarui NexbillAgent di PC outlet.`,
+      blocker: `TV ${brand} butuh NexbillAgent versi ${minVersion} atau lebih baru${input.agent.agentVersion ? ` (sekarang ${input.agent.agentVersion})` : ""}. Perbarui NexbillAgent di PC outlet.`,
     };
   }
   if (!readiness.canOpenScreensaver || !readiness.canSwitchHdmi) {
