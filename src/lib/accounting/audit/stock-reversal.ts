@@ -52,7 +52,7 @@ export function misplacedReversalCorrection(lines: { accountId: string; debit: n
   return { lines: out, amount: net };
 }
 
-export async function findMispostedStockReversals(outletId: string): Promise<MispostedStockReversal[]> {
+async function loadR2Context(outletId: string) {
   // R1 = jurnal pembalik yang ikut dibatalkan oleh "Batalkan baris" kartu stok.
   const r1 = await db
     .select({ id: journalEntries.id })
@@ -66,12 +66,12 @@ export async function findMispostedStockReversals(outletId: string): Promise<Mis
         like(journalEntries.voidReason, `${REVERSAL_NOTE_PREFIX}%`)
       )
     );
-  if (!r1.length) return [];
+  if (!r1.length) return null;
   const r2 = await db
     .select({ id: journalEntries.id, entryDate: journalEntries.entryDate, description: journalEntries.description })
     .from(journalEntries)
     .where(and(eq(journalEntries.outletId, outletId), eq(journalEntries.status, "posted"), inArray(journalEntries.reversalOfEntryId, r1.map((r) => r.id))));
-  if (!r2.length) return [];
+  if (!r2.length) return null;
   const inventoryAccountId = await getMappedAccountId(outletId, "product", "inventory", "1161");
   const correctionAccountId = await getMappedAccountId(outletId, "product", "opname_correction", "3400");
   // Sisa dampak per R2 dihitung dari SEMUA jurnal yang terkait dengannya (R2 sendiri + jurnal
@@ -102,6 +102,13 @@ export async function findMispostedStockReversals(outletId: string): Promise<Mis
         .where(inArray(journalLines.journalEntryId, relIds.slice(i, i + 500))))
     );
   }
+  return { r2, ownerOf, lines, inventoryAccountId, correctionAccountId };
+}
+
+export async function findMispostedStockReversals(outletId: string): Promise<MispostedStockReversal[]> {
+  const ctx = await loadR2Context(outletId);
+  if (!ctx) return [];
+  const { r2, ownerOf, lines, inventoryAccountId, correctionAccountId } = ctx;
   const out: MispostedStockReversal[] = [];
   for (const e of r2) {
     const net = new Map<string, number>();
@@ -141,4 +148,136 @@ export async function fixMispostedStockReversals(outletId: string, staffUserId?:
     amount += net;
   }
   return { changed, amount: round(amount) };
+}
+
+/* ---------------------- Tanggal koreksi Persediaan (Neraca per bulan, 2026-12-20) ---------------------- */
+
+/*
+ * Jurnal pembalik R2 yang hidup lagi juga mendebit Persediaan (1161) pada tanggal aslinya (mis.
+ * 11 Nov), padahal baris stoknya sudah dibatalkan pada tanggal yang sama. Kelebihan itu baru
+ * terhapus oleh tombol Audit "Samakan Persediaan" pada 15 Des — jadi Neraca akhir Desember benar,
+ * tetapi Neraca November menampilkan Persediaan & Ekuitas Saldo Awal terlalu besar (± Rp7 juta).
+ *
+ * Koreksi: per R2, Persediaan dikreditkan pada tanggal R2 (lawan 3400); lalu jumlah yang sama
+ * dikembalikan pada tanggal jurnal Audit "Samakan Persediaan" sesudahnya, yang dulu sudah
+ * menurunkannya. Neraca akhir tidak berubah; hanya bulan tempat koreksi itu dicatat yang benar.
+ */
+export const TIMING_REF_PREFIX = "KOREKSI-INV-";
+export const TIMING_OFFSET_REF_PREFIX = "KOREKSI-INV-AUDIT-";
+
+export interface InventoryTimingPlan {
+  corrections: { r2Id: string; entryDate: string; description: string; amount: number }[];
+  offsets: { auditId: string; entryDate: string; amount: number }[];
+  total: number;
+}
+
+/** Murni: bagi total koreksi ke jurnal Audit yang menurunkan Persediaan sesudah tanggal koreksi pertama. */
+export function allocateAuditOffsets(
+  total: number,
+  firstDate: string,
+  audits: { id: string; entryDate: string; inventoryCredit: number; alreadyOffset: number }[]
+): { auditId: string; entryDate: string; amount: number }[] {
+  let left = round(total);
+  const out: { auditId: string; entryDate: string; amount: number }[] = [];
+  for (const a of [...audits].sort((x, y) => x.entryDate.localeCompare(y.entryDate))) {
+    if (left < 0.01) break;
+    if (a.entryDate < firstDate) continue;
+    const room = round(a.inventoryCredit - a.alreadyOffset);
+    if (room < 0.01) continue;
+    const amt = round(Math.min(room, left));
+    out.push({ auditId: a.id, entryDate: a.entryDate, amount: amt });
+    left = round(left - amt);
+  }
+  return out;
+}
+
+export async function findInventoryTimingCorrections(outletId: string): Promise<InventoryTimingPlan> {
+  const ctx = await loadR2Context(outletId);
+  if (!ctx) return { corrections: [], offsets: [], total: 0 };
+  const { r2, ownerOf, lines, inventoryAccountId } = ctx;
+  const corrections: InventoryTimingPlan["corrections"] = [];
+  for (const e of r2) {
+    let inv = 0;
+    for (const l of lines) if (ownerOf.get(l.entryId) === e.id && l.accountId === inventoryAccountId) inv += Number(l.debit) - Number(l.credit);
+    inv = round(inv);
+    if (inv >= 0.01) corrections.push({ r2Id: e.id, entryDate: e.entryDate, description: e.description, amount: inv });
+  }
+  const total = round(corrections.reduce((s, c) => s + c.amount, 0));
+  if (total < 0.01) return { corrections: [], offsets: [], total: 0 };
+  const firstDate = corrections.map((c) => c.entryDate).sort()[0];
+  const audits = await db
+    .select({ id: journalEntries.id, entryDate: journalEntries.entryDate })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.outletId, outletId), eq(journalEntries.status, "posted"), like(journalEntries.reference, "AUDIT-PERSEDIAAN%")));
+  const auditCredit = new Map<string, number>();
+  if (audits.length) {
+    for (const l of await db
+      .select({ entryId: journalLines.journalEntryId, accountId: journalLines.accountId, debit: journalLines.debit, credit: journalLines.credit })
+      .from(journalLines)
+      .where(inArray(journalLines.journalEntryId, audits.map((a) => a.id))))
+      if (l.accountId === inventoryAccountId) auditCredit.set(l.entryId, (auditCredit.get(l.entryId) ?? 0) + Number(l.credit) - Number(l.debit));
+  }
+  const offsetDone = new Map<string, number>();
+  const prior = await db
+    .select({ id: journalEntries.id, sourceId: journalEntries.sourceId })
+    .from(journalEntries)
+    .where(and(eq(journalEntries.outletId, outletId), eq(journalEntries.status, "posted"), like(journalEntries.reference, `${TIMING_OFFSET_REF_PREFIX}%`)));
+  if (prior.length) {
+    for (const l of await db
+      .select({ entryId: journalLines.journalEntryId, accountId: journalLines.accountId, debit: journalLines.debit })
+      .from(journalLines)
+      .where(inArray(journalLines.journalEntryId, prior.map((p) => p.id)))) {
+      const src = prior.find((p) => p.id === l.entryId)?.sourceId;
+      if (src && l.accountId === inventoryAccountId) offsetDone.set(src, (offsetDone.get(src) ?? 0) + Number(l.debit));
+    }
+  }
+  const offsets = allocateAuditOffsets(
+    total,
+    firstDate,
+    audits.map((a) => ({ id: a.id, entryDate: a.entryDate, inventoryCredit: auditCredit.get(a.id) ?? 0, alreadyOffset: offsetDone.get(a.id) ?? 0 }))
+  );
+  return { corrections, offsets, total };
+}
+
+export async function fixInventoryTimingCorrections(outletId: string, staffUserId?: string): Promise<{ changed: number; amount: number }> {
+  const plan = await findInventoryTimingCorrections(outletId);
+  if (!plan.corrections.length) return { changed: 0, amount: 0 };
+  const inventoryAccountId = await getMappedAccountId(outletId, "product", "inventory", "1161");
+  const correctionAccountId = await getMappedAccountId(outletId, "product", "opname_correction", "3400");
+  let changed = 0;
+  for (const c of plan.corrections) {
+    const locked = await isPeriodLocked(outletId, c.entryDate);
+    await postJournal({
+      outletId,
+      entryDate: locked ? new Date().toISOString() : c.entryDate,
+      reference: `${TIMING_REF_PREFIX}${c.r2Id.slice(0, 8)}`,
+      description: `Koreksi Persediaan pada tanggal asalnya (${c.r2Id.slice(0, 8)}) — ${c.description.replace(/^(\[VOID\]\s*)+/, "").slice(0, 120)}`,
+      sourceType: "inventory_adjustment",
+      sourceId: c.r2Id,
+      staffUserId,
+      lines: [
+        { accountId: correctionAccountId, debit: c.amount, credit: 0, description: "Koreksi persediaan" },
+        { accountId: inventoryAccountId, debit: 0, credit: c.amount, description: "Persediaan dikoreksi (baris stok sudah dibatalkan)" },
+      ],
+    });
+    changed++;
+  }
+  for (const o of plan.offsets) {
+    const locked = await isPeriodLocked(outletId, o.entryDate);
+    await postJournal({
+      outletId,
+      entryDate: locked ? new Date().toISOString() : o.entryDate,
+      reference: `${TIMING_OFFSET_REF_PREFIX}${o.auditId.slice(0, 8)}`,
+      description: `Pemindahan tanggal: bagian koreksi Audit Persediaan ini sudah dicatat pada tanggal asalnya (${o.auditId.slice(0, 8)})`,
+      sourceType: "inventory_adjustment",
+      sourceId: o.auditId,
+      staffUserId,
+      lines: [
+        { accountId: inventoryAccountId, debit: o.amount, credit: 0, description: "Persediaan (pemindahan tanggal koreksi)" },
+        { accountId: correctionAccountId, debit: 0, credit: o.amount, description: "Koreksi persediaan" },
+      ],
+    });
+    changed++;
+  }
+  return { changed, amount: plan.total };
 }

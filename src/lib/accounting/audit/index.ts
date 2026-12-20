@@ -31,7 +31,9 @@ export * from "./mapping";
 import { checkAccountMappings } from "./mapping";
 import { auditCashBankAccounts } from "./cash-accounts";
 import { auditPayablesLedger } from "./payables";
-import { findMispostedStockReversals, fixMispostedStockReversals } from "./stock-reversal";
+import { findInventoryTimingCorrections, findMispostedStockReversals, fixInventoryTimingCorrections, fixMispostedStockReversals } from "./stock-reversal";
+import { findMisdatedPurchasePayments, fixMisdatedPurchasePayments } from "./payment-dates";
+export * from "./payment-dates";
 export * from "./stock-reversal";
 export * from "./payables";
 export * from "./cash-accounts";
@@ -55,6 +57,8 @@ export type AuditCode =
   | "outlet_isolation"
   | "inventory_valuation"
   | "stock_reversal_misposts"
+  | "inventory_correction_dates"
+  | "purchase_payment_dates"
   | "contra_balances"
   | "aged_receivables"
   | "cost_missing"
@@ -90,7 +94,7 @@ const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const cap = <T,>(xs: T[]) => xs.slice(0, 100);
 
 export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]> {
-  const [dups, unbalanced, revived, links, gaps, cash, overpaid, contra, inventory, aged, noCost, reviews, periods, tax, mapping, isolation, cashBank, payablesLedger, misposts] = await Promise.all([
+  const [dups, unbalanced, revived, links, gaps, cash, overpaid, contra, inventory, aged, noCost, reviews, periods, tax, mapping, isolation, cashBank, payablesLedger, misposts, invTiming, misdatedPays] = await Promise.all([
     findDuplicateJournals(outletId),
     findUnbalancedJournals(outletId),
     findRevivedChains(outletId),
@@ -110,6 +114,8 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
     auditCashBankAccounts(outletId),
     auditPayablesLedger(outletId),
     findMispostedStockReversals(outletId),
+    findInventoryTimingCorrections(outletId),
+    findMisdatedPurchasePayments(outletId),
   ]);
 
   const checks: AuditCheck[] = [];
@@ -267,6 +273,47 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
       ? {
           label: "Pindahkan ke Koreksi Persediaan",
           confirm: `Pindahkan ${rp(mispostTotal)} dari Laba Rugi ke Koreksi Persediaan (3400) dengan ${misposts.length} jurnal koreksi bertanggal sama dengan jurnal asalnya? Laba turun ${rp(mispostTotal)}, ekuitas 3400 naik sebesar itu; Persediaan dan kas tidak berubah.`,
+        }
+      : undefined,
+  });
+
+  checks.push({
+    code: "inventory_correction_dates",
+    group: "integritas",
+    title: "Koreksi Persediaan tercatat di bulan yang salah",
+    why: "Baris kartu stok yang dibatalkan sempat menghidupkan lagi jurnal Persediaan pada tanggal aslinya, lalu kelebihannya baru diturunkan oleh tombol \"Samakan Persediaan\" berminggu-minggu kemudian. Saldo akhir benar, tetapi Neraca bulan-bulan di antaranya menampilkan Persediaan dan Ekuitas Saldo Awal terlalu besar.",
+    status: invTiming.corrections.length ? "error" : "ok",
+    summary: invTiming.corrections.length
+      ? `${invTiming.corrections.length} koreksi ${rp(invTiming.total)} perlu dicatat pada tanggal asalnya (${invTiming.offsets.length} jurnal Audit disesuaikan) — Neraca akhir tidak berubah`
+      : "Koreksi Persediaan sudah tercatat pada bulan yang benar.",
+    count: invTiming.corrections.length,
+    amount: invTiming.total,
+    items: cap(invTiming.corrections).map((c) => ({ label: c.description.replace(/^(\[VOID\]\s*)+/, ""), detail: c.entryDate.slice(0, 10), amount: c.amount })),
+    fix: invTiming.corrections.length
+      ? {
+          label: "Catat pada tanggal asalnya",
+          confirm: `Catat koreksi Persediaan ${rp(invTiming.total)} pada tanggal asal masing-masing baris (lawan 3400), lalu kembalikan jumlah yang sama pada tanggal jurnal Audit "Samakan Persediaan"? Neraca hari ini tidak berubah; Neraca bulan-bulan sebelumnya menjadi benar.`,
+        }
+      : undefined,
+  });
+
+  const misdatedTotal = misdatedPays.reduce((s, m) => s + m.amount, 0);
+  checks.push({
+    code: "purchase_payment_dates",
+    group: "integritas",
+    title: "Tanggal pelunasan hutang supplier bergeser",
+    why: "Mengedit invoice yang sudah lunas dulu mencatat ulang pembayarannya pada tanggal edit. Akibatnya Utang Supplier tampak belum lunas di Neraca bulan-bulan sebelumnya, dan semua pelunasan menumpuk di tanggal edit.",
+    status: misdatedPays.length ? "error" : "ok",
+    summary: misdatedPays.length
+      ? `${misdatedPays.length} pembayaran ${rp(misdatedTotal)} tercatat di tanggal edit, bukan tanggal pelunasan asli`
+      : "Tanggal pelunasan hutang supplier sesuai pembayaran aslinya.",
+    count: misdatedPays.length,
+    amount: misdatedTotal,
+    items: cap(misdatedPays).map((m) => ({ label: m.invoiceNumber ?? m.invoiceId.slice(0, 8), detail: `${m.currentDate.slice(0, 10)} → ${m.originalDate.slice(0, 10)}`, amount: m.amount })),
+    fix: misdatedPays.length
+      ? {
+          label: "Kembalikan ke tanggal asli",
+          confirm: `Kembalikan ${misdatedPays.length} pembayaran hutang supplier (${rp(misdatedTotal)}) ke tanggal pelunasan aslinya? Jurnal pembayaran dibatalkan dan dicatat ulang pada tanggal itu; nominal, metode, dan akun kas tidak berubah.`,
         }
       : undefined,
   });
@@ -480,6 +527,14 @@ export async function applyAuditFix(outletId: string, code: AuditCode, staffUser
     const r = await fixMispostedStockReversals(outletId, staffUserId);
     changed = r.changed;
     message = `${r.changed} jurnal koreksi dibuat — ${rp(r.amount)} dipindah dari Laba Rugi ke Koreksi Persediaan.`;
+  } else if (code === "inventory_correction_dates") {
+    const r = await fixInventoryTimingCorrections(outletId, staffUserId);
+    changed = r.changed;
+    message = `${r.changed} jurnal dicatat — koreksi Persediaan ${rp(r.amount)} kini di bulan asalnya.`;
+  } else if (code === "purchase_payment_dates") {
+    const r = await fixMisdatedPurchasePayments(outletId);
+    changed = r.changed;
+    message = `${r.changed} pembayaran (${rp(r.amount)}) dikembalikan ke tanggal pelunasan aslinya.`;
   } else if (code === "inventory_valuation") {
     const inv = await checkInventoryValuation(outletId);
     const diff = inv.difference;
