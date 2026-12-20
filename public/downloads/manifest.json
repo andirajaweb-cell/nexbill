@@ -64,6 +64,15 @@
       "uploadedAt": "2026-12-13T11:53:09.000Z"
     },
     {
+      "path": "/downloads/nexbill-agent/NexbillAgent-1.8.0.exe",
+      "tool": "nexbill-agent",
+      "version": "1.8.0",
+      "variant": null,
+      "size": 87917568,
+      "sha256": "9f5c2c0534980b80d4b9a7237da55d5b14c73f44f9c85879b8999f3010deefcd",
+      "uploadedAt": "2026-12-20T23:33:12.881Z"
+    },
+    {
       "path": "/downloads/nexbill-agent/NexbillAgent-1.8.0.zip",
       "tool": "nexbill-agent",
       "version": "1.8.0",
