@@ -105,7 +105,9 @@ export function likelyDuplicateIds(lines: LedgerLineLike[]): Set<string> {
     // Jurnal koreksi KOREKSI-BTL (audit/stock-reversal.ts) dibuat satu per jurnal pembalik dan
     // berbagi referensi dengan posting ulang lamanya — bukan ganda. Dulu ikut ditandai "ganda" di
     // rincian 3400 lalu dihapus, sehingga 5340 minus lagi (2026-12-20).
-    .filter((l) => l.status === "posted" && !l.isReversal && cents(l.amount) !== 0 && !(l.reference ?? "").startsWith("KOREKSI-BTL-"))
+    // KOREKSI-HPP-<bulan> (audit/inventory-trace.ts) bisa lebih dari satu per bulan bila tombolnya
+    // dijalankan lagi sesudah ada selisih baru — juga bukan ganda.
+    .filter((l) => l.status === "posted" && !l.isReversal && cents(l.amount) !== 0 && !/^KOREKSI-(BTL|HPP)-/.test(l.reference ?? ""))
     .sort((a, b) => Date.parse(a.entryDate) - Date.parse(b.entryDate) || a.journalEntryId.localeCompare(b.journalEntryId));
   const dupes = new Set<string>();
   const seenRef = new Set<string>();

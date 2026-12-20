@@ -55,7 +55,7 @@ export async function findOpnameByIdempotencyKey(outletId: string, key: string):
 
 type Reader = Pick<typeof db, "select">;
 
-interface RawMovement {
+export interface RawMovement {
   id: string;
   productId: string;
   type: string;
@@ -72,7 +72,7 @@ interface RawMovement {
  * created_at = jam hitung dan ref = id opname; mutasi opname LAMA tanpa ref dicocokkan lewat catatan
  * "Stock opname d/m/yyyy" + produk + jumlah selisih yang sama di stock_opname_items.
  */
-async function effectiveTimes(exec: Reader, movements: RawMovement[]): Promise<Map<string, string>> {
+export async function effectiveTimes(exec: Reader, movements: RawMovement[]): Promise<Map<string, string>> {
   const refIds = [...new Set(movements.map((m) => m.refId).filter((x): x is string => !!x))];
   const docDate = new Map<string, string>();
   for (let i = 0; i < refIds.length; i += 500) {
