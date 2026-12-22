@@ -9,7 +9,9 @@
 
 ## Artikel SEO (menu Artikel nexbill.id)
 
-- Artikel statis Indonesia: `src/lib/articles/content/*.ts` (markdown terbatas, termasuk tabel), topik di `topics.ts`; hub `/artikel`, topik `/artikel/topik/<slug>`, artikel `/artikel/<slug>` (statis menang atas artikel AI SEO dengan slug sama). `articles.test.ts` mengecek panjang, tautan internal, dan larangan menyebut pesaing. Klaim produk hanya dari `lib/seo/facts.ts`.
+- Artikel statis Indonesia: `src/lib/articles/content/*.ts` (markdown terbatas, termasuk tabel), topik di `topics.ts`; hub `/artikel`, topik `/artikel/topik/<slug>`, artikel `/artikel/<slug>`. `articles.test.ts` mengecek panjang, tautan internal, dan larangan menyebut pesaing. Klaim produk hanya dari `lib/seo/facts.ts`.
+- Semua artikel dikelola di Platform Admin › AI SEO › tab Artikel (menu "Artikel (Website)"). Artikel bawaan (statis) diedit lewat SALINAN di `seo_contents` dengan slug sama (`lib/articles/overrides.ts`): tanpa salinan/draf → versi kode tampil; salinan TERBIT → menggantikan versi kode; salinan DIARSIPKAN → artikel disembunyikan (404, hilang dari hub/topik/sitemap); "Kembalikan versi bawaan" = hapus salinan. Slug salinan terkunci. Artikel DB yang menyebut pesaing (`BANNED_COMPETITOR_RE` di `lib/seo/rules.ts`) tidak bisa diterbitkan.
+- Gambar/video artikel: baris sendiri `![alt](url "keterangan")`; hanya dari bucket Supabase `article-media/<contentId>/` (unggah langsung dari browser via signed upload URL, gambar ≤ 8 MB, video ≤ 50 MB), berkas situs `/…`, atau YouTube (`lib/seo/rules.ts` parseMediaLine, `lib/seo/media.ts`). Gambar pertama = og:image. Gambar AI lewat Google Gemini (`lib/ai/gemini-image.ts`, env `GEMINI_API_KEY`, opsional `GEMINI_IMAGE_MODEL`).
 
 ## Aturan tetap
 

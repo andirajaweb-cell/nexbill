@@ -116,7 +116,7 @@ export const MULAI: HelpCategory[] = [
         navHint: "Upa ng PS → button na \"Pamahalaan ang Unit\"",
         steps: [
           "Idagdag isa-isa ang bawat unit: pangalan ng unit (hal. \"PS5 - Booth 1\"), uri ng console (PS2 hanggang PS5 Slim), uri ng TV, at rate kada oras.",
-          "Mahalaga ang uri ng TV para sa awtomatikong kontrol: ang Android TV ay mabubuksan/maisasara sa pamamagitan ng NexbillAgent app, habang ang karaniwang TV (analog o smart TV na hindi Android) ay kailangan ng smart plug.",
+          "Mahalaga ang uri ng TV para sa awtomatikong kontrol: ang Android TV at ang mga smart TV na Samsung, LG, Hisense/Toshiba (VIDAA) at Coocaa ay binubuksan/isinasara sa WiFi ng NexbillAgent — walang smart plug. Ang karaniwang TV (analog/digital na hindi smart) at smart TV ng ibang brand ay kailangan ng smart plug.",
           "Kung nagbebenta ka ng package na fixed ang presyo (hal. \"3-Oras na PS4 Package Rp45,000\"), gawin ito sa Promo at Package. Ang mabilisang pagpili ng oras (30/60/90 minuto, atbp.) ay sine-set sa Setting → Tagal ng Rental.",
           "Suriin: lahat ng unit ay lumalabas sa page na Upa ng PS at walang naka-set sa Maintenance.",
         ],

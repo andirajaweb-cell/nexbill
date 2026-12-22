@@ -2,12 +2,27 @@ import { and, asc, desc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { seoContents, seoDistribution, seoKeywords, seoMetrics, seoOutreach } from "@/db/schema";
 import { SITE_URL } from "@/lib/site-config";
-import { generateContent, improveContent, outreachIdeas, researchKeywords } from "./ai";
+import { enrichArticle, generateContent, improveContent, outreachIdeas, researchKeywords } from "./ai";
+import { buildEnrichmentPatch, validateNewArticle, type EnrichedField, type NewArticleInput } from "./article-rules";
+import { importArticleFile } from "./article-import";
+import {
+  createArticleMediaUpload,
+  listArticleMedia,
+  mediaPathFromUrl,
+  purgeArticleMedia,
+  removeArticleMedia,
+  removeMediaFromBody,
+  replaceMediaInBody,
+  saveArticleMedia,
+} from "./media";
+import { buildArticleImagePrompt, generateImageWithGemini, type ImageAspect } from "@/lib/ai/gemini-image";
+import { STATIC_ARTICLES } from "@/lib/articles";
 import {
   auditContent,
   buildChannelPayload,
   DIST_CHANNELS,
   guessIntent,
+  mentionsCompetitor,
   normalizeKeyword,
   oneOf,
   parseJson,
@@ -120,10 +135,13 @@ function auditRow(c: Pick<SeoContentRow, "title" | "metaTitle" | "metaDescriptio
   return auditContent({ keyword, title: c.title, metaTitle: c.metaTitle, metaDescription: c.metaDescription, slug: c.slug, bodyMd: c.bodyMd, faqCount: parseJson<unknown[]>(c.faqJson, []).length });
 }
 
+/** Slug artikel statis (src/lib/articles) — artikel statis selalu menang, jadi slug-nya tidak boleh dipakai di sini. */
+const STATIC_SLUGS = new Set(STATIC_ARTICLES.map((a) => a.slug));
+
 async function uniqueSlug(base: string, excludeId?: string) {
   let slug = base || `artikel-${Date.now()}`;
   for (let i = 2; i < 50; i++) {
-    const [hit] = await db.select({ id: seoContents.id }).from(seoContents).where(and(eq(seoContents.lang, "id"), eq(seoContents.slug, slug))).limit(1);
+    const [hit] = STATIC_SLUGS.has(slug) ? [{ id: "__static__" }] : await db.select({ id: seoContents.id }).from(seoContents).where(and(eq(seoContents.lang, "id"), eq(seoContents.slug, slug))).limit(1);
     if (!hit || hit.id === excludeId) return slug;
     slug = `${base}-${i}`;
   }
@@ -152,7 +170,7 @@ export async function getContent(id: string) {
   if (!row) return null;
   const [kw] = row.keywordId ? await db.select().from(seoKeywords).where(eq(seoKeywords.id, row.keywordId)).limit(1) : [];
   const dist = await db.select().from(seoDistribution).where(eq(seoDistribution.contentId, id)).orderBy(asc(seoDistribution.createdAt));
-  return { content: row, keyword: kw ?? null, distribution: dist };
+  return { content: row, keyword: kw ?? null, distribution: dist, isStatic: STATIC_SLUGS.has(row.slug) };
 }
 
 /** AI menulis paket konten untuk satu keyword → disimpan sebagai DRAF (belum tayang). */
@@ -197,7 +215,8 @@ export async function updateContent(id: string, patch: ContentPatch) {
   const c = data.content;
   const next = {
     title: patch.title?.trim().slice(0, 160) || c.title,
-    slug: patch.slug !== undefined ? await uniqueSlug(slugify(patch.slug) || c.slug, id) : c.slug,
+    // Salinan artikel bawaan (slug = artikel statis) harus tetap di slug itu — kalau berpindah, versi kode tampil lagi.
+    slug: patch.slug !== undefined && !STATIC_SLUGS.has(c.slug) ? await uniqueSlug(slugify(patch.slug) || c.slug, id) : c.slug,
     metaTitle: patch.metaTitle !== undefined ? patch.metaTitle.slice(0, 80) : c.metaTitle,
     metaDescription: patch.metaDescription !== undefined ? patch.metaDescription.slice(0, 200) : c.metaDescription,
     bodyMd: patch.bodyMd !== undefined ? patch.bodyMd.slice(0, 40000) : c.bodyMd,
@@ -212,6 +231,82 @@ export async function updateContent(id: string, patch: ContentPatch) {
     .where(eq(seoContents.id, id))
     .returning();
   return row;
+}
+
+/* ------------------------------------------------------------------ modul Artikel ------------ */
+
+/** Keyword utama artikel: pakai yang sudah ada (dicocokkan tanpa beda huruf/spasi) atau buat baru. */
+async function ensureKeyword(keyword: string, notes?: string | null) {
+  const normalized = normalizeKeyword(keyword);
+  const [existing] = await db.select().from(seoKeywords).where(eq(seoKeywords.normalized, normalized)).limit(1);
+  if (existing) return existing;
+  const [row] = await db
+    .insert(seoKeywords)
+    .values({ keyword: keyword.trim().slice(0, 120), normalized, intent: guessIntent(keyword), source: "manual", status: "planned", notes: notes ?? null })
+    .onConflictDoNothing({ target: seoKeywords.normalized })
+    .returning();
+  if (row) return row;
+  const [again] = await db.select().from(seoKeywords).where(eq(seoKeywords.normalized, normalized)).limit(1);
+  return again;
+}
+
+/**
+ * Artikel ditulis manual atau dari berkas yang diunggah → DRAF di seo_contents (audit SEO dihitung
+ * langsung). Keyword utama opsional; bila diisi, artikel ikut terpantau di tab Keyword & Monitoring.
+ */
+export async function createArticle(input: NewArticleInput) {
+  const v = validateNewArticle(input);
+  if (!v.ok) throw new Error(v.error);
+  const a = v.value;
+  const kw = a.keyword ? await ensureKeyword(a.keyword) : null;
+  const slug = await uniqueSlug(slugify(a.title));
+  const draft = { title: a.title, metaTitle: a.metaTitle, metaDescription: a.metaDescription, slug, bodyMd: a.bodyMd, faqJson: JSON.stringify([]) };
+  const audit = auditRow(draft, kw?.keyword ?? a.title);
+  const [row] = await db
+    .insert(seoContents)
+    .values({ keywordId: kw?.id ?? null, ...draft, seoScore: audit.score, seoIssuesJson: JSON.stringify(audit.issues), status: "draft" })
+    .returning();
+  if (kw && kw.status !== "content") await db.update(seoKeywords).set({ status: "planned", updatedAt: now() }).where(eq(seoKeywords.id, kw.id));
+  return row;
+}
+
+/** Unggah berkas (.docx/.md/.txt/.html) → draf artikel. Judul diambil dari dokumen, bisa diganti di editor. */
+export async function uploadArticle(input: { filename: string; data: Buffer; keyword?: string | null }) {
+  const imported = importArticleFile(input.filename, input.data);
+  return createArticle({ title: imported.title, bodyMd: imported.bodyMd, keyword: input.keyword ?? null });
+}
+
+/** Tulis artikel lengkap dengan AI dari sebuah topik (tanpa harus menambah keyword dulu di tab Keyword). */
+export async function writeArticleWithAi(topic: string, keyword?: string | null) {
+  const t = topic.trim().slice(0, 200);
+  if (!t && !keyword?.trim()) throw new Error("Isi topik atau keyword artikel.");
+  const kw = await ensureKeyword(keyword?.trim() || t, t && keyword?.trim() ? `Topik: ${t}` : null);
+  if (!kw) throw new Error("Keyword gagal disimpan.");
+  return generateForKeyword(kw.id);
+}
+
+/**
+ * Lengkapi artikel dengan AI: meta title/description, FAQ, paket media sosial & YouTube — hanya bagian
+ * yang kosong/belum memenuhi syarat (force = isi ulang semua). Isi artikel tidak diubah.
+ */
+export async function enrichArticleWithAi(id: string, force = false): Promise<{ content: Awaited<ReturnType<typeof updateContent>>; filled: EnrichedField[] }> {
+  const data = await getContent(id);
+  if (!data) throw new Error("Konten tidak ditemukan.");
+  const c = data.content;
+  const enr = await enrichArticle(data.keyword?.keyword ?? c.title, c.title, c.bodyMd);
+  const { patch, filled } = buildEnrichmentPatch(
+    {
+      metaTitle: c.metaTitle,
+      metaDescription: c.metaDescription,
+      faqCount: parseJson<unknown[]>(c.faqJson, []).length,
+      social: parseJson<SocialPack | null>(c.socialJson, null),
+      youtube: parseJson<YoutubePack | null>(c.youtubeJson, null),
+    },
+    enr,
+    force
+  );
+  if (!filled.length) return { content: c, filled };
+  return { content: await updateContent(id, patch), filled };
 }
 
 /** AI memperbaiki artikel berdasarkan masalah audit (hasilnya tetap draf untuk dicek). */
@@ -232,6 +327,9 @@ export async function publishContent(id: string, opts: { channels: DistChannel[]
   const data = await getContent(id);
   if (!data) throw new Error("Konten tidak ditemukan.");
   const c = data.content;
+  if (mentionsCompetitor([c.title, c.metaTitle, c.metaDescription, c.bodyMd, c.faqJson])) {
+    throw new Error("Artikel menyebut merek pesaing — hapus dulu sebelum diterbitkan (materi publik NEXBILL tidak menyebut pesaing).");
+  }
   if (!c.bodyMd.trim() || !c.title.trim()) throw new Error("Judul dan isi artikel wajib diisi sebelum terbit.");
   const ts = now();
   const [row] = await db
@@ -269,9 +367,118 @@ export async function unpublishContent(id: string) {
 }
 
 export async function deleteContent(id: string) {
-  const [row] = await db.select({ status: seoContents.status }).from(seoContents).where(eq(seoContents.id, id)).limit(1);
+  const [row] = await db.select({ status: seoContents.status, slug: seoContents.slug }).from(seoContents).where(eq(seoContents.id, id)).limit(1);
   if (row?.status === "published") throw new Error("Konten yang sedang tayang tidak bisa dihapus — arsipkan dulu.");
+  // Artikel bawaan: "hapus" = sembunyikan (baris archived tetap ada). Menghapus barisnya justru memunculkan
+  // lagi versi kode — itu tombol "Kembalikan versi bawaan" (restoreStaticArticle).
+  if (row && STATIC_SLUGS.has(row.slug)) {
+    await unpublishContent(id);
+    return;
+  }
   await db.delete(seoContents).where(eq(seoContents.id, id));
+  if (row) await purgeArticleMedia(id);
+}
+
+/* ------------------------------------------------------------------ artikel bawaan (statis) -- */
+
+/** Baris seo_contents untuk slug artikel statis (override, semua status) — dibaca /artikel, topik, sitemap. */
+export async function listArticleOverrides() {
+  const slugs = [...STATIC_SLUGS];
+  if (!slugs.length) return [];
+  return db
+    .select({ slug: seoContents.slug, status: seoContents.status, title: seoContents.title, metaDescription: seoContents.metaDescription, publishedAt: seoContents.publishedAt, updatedAt: seoContents.updatedAt })
+    .from(seoContents)
+    .where(and(eq(seoContents.lang, "id"), inArray(seoContents.slug, slugs)));
+}
+
+/** Satu baris (status apa pun) untuk slug — /artikel/<slug> memutuskan sumbernya (lib/articles/overrides.ts). */
+export async function getArticleRowBySlug(slug: string) {
+  const [row] = await db.select().from(seoContents).where(and(eq(seoContents.lang, "id"), eq(seoContents.slug, slug))).limit(1);
+  return row ?? null;
+}
+
+/** Artikel bawaan untuk tab Artikel di Platform Admin, beserta status override-nya (null = belum pernah diedit). */
+export async function listStaticArticlesForAdmin() {
+  const overrides = new Map((await listArticleOverrides()).map((o) => [o.slug, o.status]));
+  return STATIC_ARTICLES.map((a) => ({ slug: a.slug, title: a.title, topic: a.topic, updatedAt: a.updatedAt ?? a.publishedAt, overrideStatus: overrides.get(a.slug) ?? null }));
+}
+
+/**
+ * "Edit" artikel bawaan → salinan DRAF di seo_contents (situs tetap menampilkan versi kode sampai Terbit).
+ * "Sembunyikan" → salinan berstatus archived (artikel hilang dari situs). Bila salinan sudah ada, dipakai.
+ */
+export async function createStaticOverride(slug: string, mode: "edit" | "hide") {
+  const a = STATIC_ARTICLES.find((x) => x.slug === slug);
+  if (!a) throw new Error("Artikel bawaan tidak ditemukan.");
+  const existing = await getArticleRowBySlug(slug);
+  if (existing) {
+    if (mode === "hide" && existing.status !== "archived") return unpublishContent(existing.id);
+    return existing;
+  }
+  const kw = a.keywords[0] ? await ensureKeyword(a.keywords[0]) : null;
+  const draft = { title: a.title, metaTitle: a.metaTitle ?? null, metaDescription: a.description, slug: a.slug, bodyMd: a.body, faqJson: JSON.stringify(a.faq) };
+  const audit = auditRow(draft, kw?.keyword ?? a.title);
+  const [row] = await db
+    .insert(seoContents)
+    .values({ keywordId: kw?.id ?? null, ...draft, seoScore: audit.score, seoIssuesJson: JSON.stringify(audit.issues), status: mode === "hide" ? "archived" : "draft" })
+    .returning();
+  return row;
+}
+
+/** Hapus salinan → versi kode artikel bawaan tampil lagi persis seperti semula. */
+export async function restoreStaticArticle(id: string) {
+  const [row] = await db.select({ slug: seoContents.slug }).from(seoContents).where(eq(seoContents.id, id)).limit(1);
+  if (!row || !STATIC_SLUGS.has(row.slug)) throw new Error("Ini bukan salinan artikel bawaan.");
+  await db.delete(seoContents).where(eq(seoContents.id, id)); // antrean distribusi ikut terhapus (cascade)
+  await purgeArticleMedia(id);
+}
+
+/* ------------------------------------------------------------------ media artikel ------------ */
+
+async function requireContent(id: string) {
+  const [row] = await db.select({ id: seoContents.id, title: seoContents.title, bodyMd: seoContents.bodyMd }).from(seoContents).where(eq(seoContents.id, id)).limit(1);
+  if (!row) throw new Error("Konten tidak ditemukan.");
+  return row;
+}
+
+export async function listContentMedia(id: string) {
+  await requireContent(id);
+  return listArticleMedia(id);
+}
+
+export async function contentMediaUploadUrl(id: string, file: { filename: string; contentType: string; size: number }) {
+  await requireContent(id);
+  return createArticleMediaUpload(id, file.filename, file.contentType, file.size);
+}
+
+/** Hapus berkas dari pustaka + buang barisnya dari isi artikel (skor SEO dihitung ulang). */
+export async function deleteContentMedia(id: string, url: string) {
+  const c = await requireContent(id);
+  const path = mediaPathFromUrl(id, url);
+  if (!path) throw new Error("Media ini bukan milik artikel ini.");
+  await removeArticleMedia(id, [path]);
+  const body = removeMediaFromBody(c.bodyMd, url);
+  return body !== c.bodyMd ? updateContent(id, { bodyMd: body }) : null;
+}
+
+/** Ganti berkas: URL lama di isi artikel → URL baru (alt & keterangan tetap), berkas lama dihapus. */
+export async function replaceContentMedia(id: string, oldUrl: string, newUrl: string) {
+  const c = await requireContent(id);
+  const oldPath = mediaPathFromUrl(id, oldUrl);
+  if (!oldPath || !mediaPathFromUrl(id, newUrl)) throw new Error("Media ini bukan milik artikel ini.");
+  const body = replaceMediaInBody(c.bodyMd, oldUrl, newUrl);
+  const row = body !== c.bodyMd ? await updateContent(id, { bodyMd: body }) : null;
+  await removeArticleMedia(id, [oldPath]);
+  return row;
+}
+
+/** Gambar AI (Google Gemini) → disimpan ke pustaka media artikel. Belum disisipkan ke isi. */
+export async function generateContentImage(id: string, prompt: string, aspect: ImageAspect) {
+  const c = await requireContent(id);
+  if (prompt.trim().length < 5) throw new Error("Tulis deskripsi gambar minimal beberapa kata.");
+  const img = await generateImageWithGemini(buildArticleImagePrompt(prompt, c.title), aspect);
+  const saved = await saveArticleMedia(id, `ai-${prompt.slice(0, 40)}`, img.mimeType, img.data);
+  return { ...saved, kind: "image" as const };
 }
 
 /* ------------------------------------------------------------------ publik ------------------- */

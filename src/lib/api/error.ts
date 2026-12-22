@@ -12,6 +12,7 @@
  * somewhere in the deploy environment pointing at the Session pooler (port 5432) instead of the
  * Transaction pooler (port 6543).
  */
+const ANTHROPIC_AUTH_PATTERNS = [/\b401\b/, /authentication_error|invalid x-api-key/i];
 const POOL_EXHAUSTED_PATTERNS = [/EMAXCONNSESSION/i, /max clients reached/i, /too many (clients|connections)/i, /remaining connection slots/i];
 
 /**
@@ -39,6 +40,11 @@ export function describeError(err: unknown): string {
       if (POOL_EXHAUSTED_PATTERNS.some((p) => p.test(raw))) {
         console.error("[describeError] DB connection pool exhausted:", raw);
         return "Server sedang sibuk (koneksi database penuh). Coba lagi dalam beberapa detik.";
+      }
+      // Anthropic menolak ANTHROPIC_API_KEY (dicabut, salah salin, atau kedaluwarsa) — jangan tampilkan JSON mentah.
+      if (ANTHROPIC_AUTH_PATTERNS.every((p) => p.test(raw))) {
+        console.error("[describeError] Anthropic API key ditolak:", raw);
+        return "Kunci AI (ANTHROPIC_API_KEY) ditolak Anthropic — kunci salah, dicabut, atau kedaluwarsa. Ganti di Vercel › Settings › Environment Variables, lalu redeploy.";
       }
       return raw;
     }

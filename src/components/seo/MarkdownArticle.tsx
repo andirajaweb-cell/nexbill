@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { parseMarkdown, type Inline } from "@/lib/seo/rules";
+import { parseMarkdown, type ArticleMedia, type Inline } from "@/lib/seo/rules";
 
 /**
  * Render artikel AI SEO (markdown terbatas) TANPA dangerouslySetInnerHTML: setiap blok & inline
@@ -20,6 +20,41 @@ function inline(items: Inline[], keyBase: string): ReactNode[] {
     }
     return <span key={k}>{it.v}</span>;
   });
+}
+
+/** Gambar / video unggahan / YouTube — sumbernya sudah disaring parseMediaLine (lib/seo/rules.ts). */
+function MediaBlock({ media }: { media: ArticleMedia }) {
+  const caption = media.caption ?? null;
+  let el: ReactNode;
+  if (media.kind === "image") {
+    // eslint-disable-next-line @next/next/no-img-element -- sumber dari Supabase Storage/berkas situs; ukuran asli tak diketahui
+    el = <img src={media.src} alt={media.alt} loading="lazy" decoding="async" className="mx-auto h-auto max-w-full rounded-xl border border-white/10" />;
+  } else if (media.kind === "video") {
+    el = (
+      <video src={media.src} controls preload="metadata" playsInline aria-label={media.alt || undefined} className="w-full rounded-xl border border-white/10 bg-black">
+        {media.alt}
+      </video>
+    );
+  } else {
+    el = (
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black">
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${media.id}`}
+          title={media.alt || "Video YouTube"}
+          loading="lazy"
+          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          allowFullScreen
+          className="absolute inset-0 h-full w-full"
+        />
+      </div>
+    );
+  }
+  return (
+    <figure className="space-y-2">
+      {el}
+      {caption && <figcaption className="text-center text-sm text-neutral-500">{caption}</figcaption>}
+    </figure>
+  );
 }
 
 /** Teks polos dari inline (untuk daftar isi & id anchor). */
@@ -88,6 +123,8 @@ export function MarkdownArticle({ md, anchors = false }: { md: string; anchors?:
                 </table>
               </div>
             );
+          case "media":
+            return <MediaBlock key={k} media={b.media} />;
           default:
             return <p key={k}>{inline(b.inline, k)}</p>;
         }

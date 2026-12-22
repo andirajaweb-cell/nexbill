@@ -141,6 +141,65 @@ export async function improveContent(keyword: string, bodyMd: string, issues: st
   return out.replace(/^```(?:markdown|md)?\s*/i, "").replace(/```\s*$/, "").trim();
 }
 
+/* ------------------------------------------------------------------ lengkapi artikel --------- */
+
+export interface ArticleEnrichment {
+  metaTitle: string;
+  metaDescription: string;
+  faq: { q: string; a: string }[];
+  social: SocialPack;
+  youtube: YoutubePack;
+}
+
+/**
+ * Artikel yang ditulis/diunggah admin (bukan dari "Buat konten (AI)") dilengkapi AI: meta title &
+ * description, FAQ, paket media sosial, dan paket YouTube — DIAMBIL DARI ISI ARTIKEL itu, bukan
+ * mengarang fakta baru. Isi artikelnya sendiri tidak diubah (untuk itu ada "Perbaiki dengan AI").
+ */
+export async function enrichArticle(keyword: string, title: string, bodyMd: string): Promise<ArticleEnrichment> {
+  const system = `Anda editor SEO & media sosial NEXBILL, menulis Bahasa Indonesia.\n\nLEMBAR FAKTA (satu-satunya sumber fakta produk):\n${NEXBILL_FACTS}\n\n${CONTENT_RULES}`;
+  const user = `Keyword utama: "${keyword}"\nJudul artikel: "${title}"\n\nDari ARTIKEL di bawah (jangan menambah klaim yang tidak ada di artikel atau lembar fakta), buat:
+- metaTitle ≤ 60 karakter memuat keyword, metaDescription 70–155 karakter yang mengajak klik.
+- 4 FAQ singkat yang dijawab oleh isi artikel (jawaban ≤ 50 kata).
+- Paket media sosial: caption instagram (≤ 1.200 karakter, ajakan baca), facebook, tiktok (≤ 150 karakter), x (≤ 230 karakter), 5–8 hashtag tanpa spasi.
+- Paket YouTube: judul ≤ 90 karakter, deskripsi 2–3 paragraf, 8–12 tag, naskah Shorts 45–60 detik (hook 3 detik pertama), outline video panjang 5–8 poin, teks thumbnail ≤ 5 kata.
+
+Balas HANYA JSON:
+{"metaTitle":"...","metaDescription":"...","faq":[{"q":"...","a":"..."}],"social":{"instagram":"...","facebook":"...","tiktok":"...","x":"...","hashtags":["..."]},"youtube":{"title":"...","description":"...","tags":["..."],"shortScript":"...","longOutline":["..."],"thumbnailText":"..."}}
+
+---
+${bodyMd.slice(0, 20000)}`;
+  const o = extractJson<Record<string, unknown>>(await ask(system, user, 6000));
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const arr = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean).slice(0, max) : []);
+  const social = (o.social ?? {}) as Record<string, unknown>;
+  const yt = (o.youtube ?? {}) as Record<string, unknown>;
+  return {
+    metaTitle: str(o.metaTitle, 70),
+    metaDescription: str(o.metaDescription, 170),
+    faq: (Array.isArray(o.faq) ? o.faq : [])
+      .map((f) => f as Record<string, unknown>)
+      .filter((f) => typeof f.q === "string" && typeof f.a === "string")
+      .map((f) => ({ q: (f.q as string).slice(0, 200), a: (f.a as string).slice(0, 600) }))
+      .slice(0, 8),
+    social: {
+      instagram: str(social.instagram, 2000),
+      facebook: str(social.facebook, 2000),
+      tiktok: str(social.tiktok, 300),
+      x: str(social.x, 260),
+      hashtags: arr(social.hashtags, 12).map((h) => h.replace(/\s+/g, "")),
+    },
+    youtube: {
+      title: str(yt.title, 100),
+      description: str(yt.description, 4000),
+      tags: arr(yt.tags, 15),
+      shortScript: str(yt.shortScript, 3000),
+      longOutline: arr(yt.longOutline, 12),
+      thumbnailText: str(yt.thumbnailText, 60),
+    },
+  };
+}
+
 /* ------------------------------------------------------------------ outreach ----------------- */
 
 export interface OutreachIdea {

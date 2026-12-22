@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
 import {
   UserX,
+  FileText,
   BookOpen,
   MousePointerClick,
   Calculator,
@@ -58,6 +59,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/platform-admin/google-ads", label: "Google Ads (Konversi)", icon: MousePointerClick },
       { href: "/platform-admin/chatgpt-ads", label: "ChatGPT Ads (Pixel)", icon: MousePointerClick },
       { href: "/platform-admin/seo", label: "AI SEO Automation", icon: SearchCheck },
+      { href: "/platform-admin/seo?tab=contents", label: "Artikel (Website)", icon: FileText },
       { href: "/platform-admin/whatsapp-bot", label: "WhatsApp Bot (CRM)", icon: MessageCircle },
       { href: "/platform-admin/telegram-bot", label: "Telegram Bot (Support)", icon: Send },
       { href: "/platform-admin/announcements", label: "Pengumuman", icon: Megaphone },

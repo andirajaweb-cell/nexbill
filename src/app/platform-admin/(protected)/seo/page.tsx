@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { OverviewTab } from "@/components/platform-admin/seo/OverviewTab";
 import { KeywordsTab } from "@/components/platform-admin/seo/KeywordsTab";
 import { ContentsTab } from "@/components/platform-admin/seo/ContentsTab";
@@ -13,15 +14,30 @@ import { DistributionTab, MonitoringTab, OutreachTab, SettingsTab } from "@/comp
 const TABS = [
   ["overview", "Ringkasan"],
   ["keywords", "Keyword"],
-  ["contents", "Konten"],
+  ["contents", "Artikel"],
   ["distribution", "Distribusi"],
   ["outreach", "Backlink Outreach"],
   ["monitoring", "Monitoring"],
   ["settings", "Pengaturan"],
 ] as const;
 
+// useSearchParams butuh batas Suspense di App Router.
 export default function PlatformSeoPage() {
-  const [tab, setTab] = useState<string>("overview");
+  return (
+    <Suspense fallback={null}>
+      <PlatformSeoContent />
+    </Suspense>
+  );
+}
+
+function PlatformSeoContent() {
+  // ?tab=contents (menu "Artikel" di sidebar) langsung membuka tab Artikel.
+  const params = useSearchParams();
+  const [tab, setTab] = useState<string>(() => (TABS.some(([k]) => k === params.get("tab")) ? (params.get("tab") as string) : "overview"));
+  useEffect(() => {
+    const t = params.get("tab");
+    if (t && TABS.some(([k]) => k === t)) setTab(t);
+  }, [params]);
   const [openContent, setOpenContent] = useState<string | null>(null);
   return (
     <div className="space-y-5">

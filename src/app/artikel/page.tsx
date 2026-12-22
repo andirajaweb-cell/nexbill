@@ -3,7 +3,8 @@ import Link from "next/link";
 import { SITE_URL } from "@/lib/site-config";
 import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { PillarFooter, PillarNav } from "@/components/pillar/PillarPage";
-import { listPublishedArticles } from "@/lib/seo/service";
+import { listArticleOverrides, listPublishedArticles } from "@/lib/seo/service";
+import { applyOverridesToCards, type ArticleOverride } from "@/lib/articles/overrides";
 import { ARTICLE_TOPICS, blogCards, sortCards, staticCards, topicPath, type ArticleCard } from "@/lib/articles";
 import { ArticleCardList, ArticleCta } from "@/components/articles/ArticleCards";
 
@@ -33,7 +34,15 @@ export default async function ArtikelIndexPage() {
   } catch {
     published = [];
   }
-  const aiCards: ArticleCard[] = published.map((a) => ({
+  // Artikel bawaan yang diedit/disembunyikan di Platform Admin (lib/articles/overrides.ts).
+  let overrides: ArticleOverride[] = [];
+  try {
+    overrides = await listArticleOverrides();
+  } catch {
+    overrides = [];
+  }
+  const overrideSlugs = new Set(overrides.map((o) => o.slug));
+  const aiCards: ArticleCard[] = published.filter((a) => !overrideSlugs.has(a.slug)).map((a) => ({
     href: `/artikel/${a.slug}`,
     title: a.title,
     description: a.metaDescription ?? "",
@@ -41,7 +50,7 @@ export default async function ArtikelIndexPage() {
     date: a.publishedAt ?? a.updatedAt,
     topic: null,
   }));
-  const all = sortCards([...staticCards(), ...blogCards()]);
+  const all = sortCards([...applyOverridesToCards(staticCards(), overrides), ...blogCards()]);
   const latest = sortCards([...all, ...aiCards]).slice(0, 6);
   const total = all.length + aiCards.length;
 

@@ -169,7 +169,79 @@ export type Inline = { t: "text"; v: string } | { t: "b"; v: string } | { t: "i"
 export type Block =
   | { type: "h2" | "h3" | "p"; inline: Inline[] }
   | { type: "ul" | "ol"; items: Inline[][] }
-  | { type: "table"; head: Inline[][]; rows: Inline[][][] };
+  | { type: "table"; head: Inline[][]; rows: Inline[][][] }
+  | { type: "media"; media: ArticleMedia };
+
+/* ---- gambar & video di isi artikel ----
+ * Satu baris sendiri: ![teks alt](url "keterangan opsional").
+ *  - .mp4/.webm/.mov → video; youtube.com/watch?v=… / youtu.be/… → video YouTube (youtube-nocookie); selain itu gambar.
+ *  - Sumber yang diizinkan HANYA: pustaka media artikel di Supabase Storage (bucket ARTICLE_MEDIA_BUCKET),
+ *    berkas situs sendiri (/…), dan YouTube. URL lain diabaikan saat tampil (audit memberi peringatan).
+ */
+export const ARTICLE_MEDIA_BUCKET = "article-media";
+export type ArticleMedia =
+  | { kind: "image"; src: string; alt: string; caption: string | null }
+  | { kind: "video"; src: string; alt: string; caption: string | null }
+  | { kind: "youtube"; id: string; alt: string; caption: string | null };
+
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v)(\?.*)?$/i;
+const MEDIA_LINE_RE = /^!\[([^\]]*)\]\(\s*([^\s)]+)(?:\s+"([^"]*)")?\s*\)$/;
+
+function supabaseMediaPrefixes(): string[] {
+  const out: string[] = [];
+  const base = (typeof process !== "undefined" ? process.env.NEXT_PUBLIC_SUPABASE_URL : "") ?? "";
+  if (/^https:\/\//.test(base)) out.push(`${base.replace(/\/+$/, "")}/storage/v1/object/public/${ARTICLE_MEDIA_BUCKET}/`);
+  return out;
+}
+
+/** YouTube → id 11 karakter, selain itu null. */
+export function youtubeId(url: string): string | null {
+  const m =
+    /^https:\/\/(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/)([A-Za-z0-9_-]{11})/.exec(url) ??
+    /^https:\/\/youtu\.be\/([A-Za-z0-9_-]{11})/.exec(url);
+  return m ? m[1] : null;
+}
+
+/** Sumber gambar/video yang boleh tampil di artikel (lihat komentar di atas). */
+export function safeMediaSrc(src: string): string | null {
+  const u = src.trim();
+  if (/^\/[a-z0-9/_.-]+$/i.test(u) && !u.includes("..")) return u;
+  if (!/^https:\/\/[^\s"'<>]+$/i.test(u)) return null;
+  if (new RegExp(`^https://[a-z0-9-]+\\.supabase\\.co/storage/v1/object/public/${ARTICLE_MEDIA_BUCKET}/`, "i").test(u)) return u;
+  if (supabaseMediaPrefixes().some((p) => u.startsWith(p))) return u;
+  return null;
+}
+
+/** Satu baris markdown → media (atau null bila bukan baris media / sumbernya tidak diizinkan). */
+export function parseMediaLine(line: string): ArticleMedia | null {
+  const m = MEDIA_LINE_RE.exec(line.trim());
+  if (!m) return null;
+  const alt = m[1].trim();
+  const caption = m[3]?.trim() || null;
+  const yt = youtubeId(m[2]);
+  if (yt) return { kind: "youtube", id: yt, alt, caption };
+  const src = safeMediaSrc(m[2]);
+  if (!src) return null;
+  return VIDEO_EXT_RE.test(src) ? { kind: "video", src, alt, caption } : { kind: "image", src, alt, caption };
+}
+
+/** Gambar pertama artikel — dipakai sebagai og:image & gambar Article JSON-LD. */
+export function firstArticleImage(md: string): { src: string; alt: string } | null {
+  for (const line of md.replace(/\r/g, "").split("\n")) {
+    const m = parseMediaLine(line);
+    if (m?.kind === "image") return { src: m.src, alt: m.alt };
+  }
+  return null;
+}
+
+/** Baris "![..](..)" yang sumbernya TIDAK diizinkan (tidak akan tampil). */
+export function blockedMediaLines(md: string): string[] {
+  return md
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => MEDIA_LINE_RE.test(l) && !parseMediaLine(l));
+}
 
 /** "| a | b |" → ["a", "b"]. */
 function tableCells(line: string): string[] {
@@ -246,6 +318,13 @@ export function parseMarkdown(md: string): Block[] {
       }
     }
     flushTable();
+    if (line.startsWith("![")) {
+      flushPara();
+      flushList();
+      const media = parseMediaLine(line);
+      if (media) blocks.push({ type: "media", media });
+      continue; // baris gambar dengan sumber tak diizinkan dibuang (tidak tampil sebagai teks mentah)
+    }
     const h = /^(#{1,3})\s+(.*)$/.exec(line);
     if (h) {
       flushPara();
@@ -276,6 +355,7 @@ export function parseMarkdown(md: string): Block[] {
 
 export function plainText(md: string): string {
   return md
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, " ")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/[#*>`_]/g, " ")
     .replace(/\s+/g, " ")
@@ -302,6 +382,17 @@ export interface ContentForAudit {
 }
 
 /** Skor on-page 0–100 + daftar perbaikan, dalam bahasa yang mudah dipahami admin. */
+/**
+ * Merek pesaing yang tidak boleh muncul di materi publik (CLAUDE.md: tidak menyebut/menyerang pesaing).
+ * Sama dengan cek di src/lib/articles/articles.test.ts untuk artikel statis; untuk artikel dari Platform
+ * Admin dicek di audit dan DIBLOK saat Terbit (publishContent).
+ */
+export const BANNED_COMPETITOR_RE = /kubik|kubikbilling|billingps\.id|ggwp|gamexpert/i;
+
+export function mentionsCompetitor(parts: (string | null | undefined)[]): boolean {
+  return BANNED_COMPETITOR_RE.test(parts.filter(Boolean).join("\n"));
+}
+
 export function auditContent(c: ContentForAudit): { score: number; issues: SeoIssue[] } {
   const issues: SeoIssue[] = [];
   let score = 0;
@@ -337,6 +428,13 @@ export function auditContent(c: ContentForAudit): { score: number; issues: SeoIs
   check(internal >= 2, 10, `${internal} tautan internal.`, "Tambahkan minimal 2 tautan ke halaman NEXBILL lain (harga, fitur, panduan).");
   check(avgSentence > 0 && avgSentence <= 25, 6, `Rata-rata kalimat ${Math.round(avgSentence)} kata.`, "Kalimat terlalu panjang — pecah supaya mudah dibaca di HP.");
   check((c.faqCount ?? 0) >= 3, 6, `${c.faqCount} pertanyaan FAQ.`, "Tambahkan 3–5 FAQ singkat (membantu tampil di hasil pencarian & AI).");
+  if (mentionsCompetitor([c.title, c.metaTitle, c.metaDescription, c.bodyMd])) {
+    issues.unshift({ level: "error", message: "Artikel menyebut merek pesaing — hapus dulu (materi publik NEXBILL tidak menyebut pesaing). Artikel tidak bisa diterbitkan sebelum ini beres." });
+  }
+  const images = [...c.bodyMd.matchAll(/!\[([^\]]*)\]\([^)]+\)/g)];
+  if (images.some((m) => !m[1].trim())) issues.push({ level: "warn", message: "Ada gambar tanpa teks alternatif (alt) — isi deskripsi singkat untuk SEO & aksesibilitas." });
+  const blocked = blockedMediaLines(c.bodyMd);
+  if (blocked.length) issues.push({ level: "warn", message: `${blocked.length} gambar/video dari luar pustaka media tidak akan tampil — unggah lewat panel Media lalu sisipkan.` });
   return { score: Math.min(100, score), issues };
 }
 

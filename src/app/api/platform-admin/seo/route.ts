@@ -3,9 +3,24 @@ import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { SITE_URL } from "@/lib/site-config";
 import { aiConfigured } from "@/lib/ai/models";
 import { SeoAiNotConfigured } from "@/lib/seo/ai";
+import { ArticleImportError, ARTICLE_UPLOAD_MAX_BYTES } from "@/lib/seo/article-import";
+import { ArticleMediaError } from "@/lib/seo/media";
+import { GeminiNotConfigured, geminiConfigured, IMAGE_ASPECTS, type ImageAspect } from "@/lib/ai/gemini-image";
 import { AUDIT_DEFAULT_PATHS } from "@/lib/seo/facts";
 import { auditHtml, parseKeywordImport, sitemapUrls, type PageAudit } from "@/lib/seo/rules";
 import {
+  createArticle,
+  contentMediaUploadUrl,
+  deleteContentMedia,
+  generateContentImage,
+  listContentMedia,
+  replaceContentMedia,
+  createStaticOverride,
+  listStaticArticlesForAdmin,
+  restoreStaticArticle,
+  enrichArticleWithAi,
+  uploadArticle,
+  writeArticleWithAi,
   deleteContent,
   deleteKeyword,
   deleteOutreach,
@@ -41,6 +56,8 @@ export const maxDuration = 120;
 function fail(err: unknown) {
   if (err instanceof Error && err.message === "UNAUTHENTICATED") return NextResponse.json({ error: "Belum login." }, { status: 401 });
   if (err instanceof SeoAiNotConfigured) return NextResponse.json({ error: err.message, code: "ai_not_configured" }, { status: 503 });
+  if (err instanceof ArticleImportError || err instanceof ArticleMediaError) return NextResponse.json({ error: err.message }, { status: 400 });
+  if (err instanceof GeminiNotConfigured) return NextResponse.json({ error: err.message, code: "gemini_not_configured" }, { status: 503 });
   return NextResponse.json({ error: seoErrorMessage(err) }, { status: 400 });
 }
 
@@ -52,17 +69,21 @@ export async function GET(req: NextRequest) {
       case "overview":
         return NextResponse.json({
           stats: await overviewStats(),
-          config: { aiConfigured: aiConfigured(), n8nTokenSet: (process.env.SEO_N8N_TOKEN ?? "").length >= 16, siteUrl: SITE_URL },
+          config: { aiConfigured: aiConfigured(), geminiConfigured: geminiConfigured(), n8nTokenSet: (process.env.SEO_N8N_TOKEN ?? "").length >= 16, siteUrl: SITE_URL },
         });
       case "keywords":
         return NextResponse.json({ keywords: await listKeywords() });
       case "contents":
         return NextResponse.json({ contents: await listContents() });
+      case "staticArticles":
+        return NextResponse.json({ articles: await listStaticArticlesForAdmin() });
       case "content": {
         const data = await getContent(req.nextUrl.searchParams.get("id") ?? "");
         if (!data) return NextResponse.json({ error: "Konten tidak ditemukan." }, { status: 404 });
         return NextResponse.json(data);
       }
+      case "media":
+        return NextResponse.json({ items: await listContentMedia(req.nextUrl.searchParams.get("id") ?? ""), geminiConfigured: geminiConfigured() });
       case "distribution":
         return NextResponse.json({ items: await listDistribution() });
       case "outreach":
@@ -143,6 +164,41 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true, content: await updateContent(s(body.id), (body.patch ?? {}) as never) });
       case "improve":
         return NextResponse.json({ ok: true, content: await improveWithAi(s(body.id)) });
+      // ---- Modul Artikel: tulis manual, unggah berkas, tulis dengan AI, lengkapi dengan AI ----
+      case "createArticle":
+        return NextResponse.json({ ok: true, content: await createArticle({ title: body.title, bodyMd: body.bodyMd, keyword: body.keyword, metaTitle: body.metaTitle, metaDescription: body.metaDescription }) });
+      case "uploadArticle": {
+        // Berkas dikirim sebagai base64 (maks. 2 MB setelah didekode) — tanpa multipart supaya sejalan dengan aksi lain.
+        const b64 = s(body.dataBase64);
+        if (!b64 || b64.length > Math.ceil((ARTICLE_UPLOAD_MAX_BYTES * 4) / 3) + 8) return NextResponse.json({ error: "Berkas kosong atau terlalu besar (maks. 2 MB)." }, { status: 400 });
+        const data = Buffer.from(b64, "base64");
+        return NextResponse.json({ ok: true, content: await uploadArticle({ filename: s(body.filename).slice(0, 200), data, keyword: s(body.keyword) || null }) });
+      }
+      case "writeArticleAi":
+        return NextResponse.json({ ok: true, content: await writeArticleWithAi(s(body.topic), s(body.keyword) || null) });
+      case "enrichArticle": {
+        const r = await enrichArticleWithAi(s(body.id), body.force === true);
+        return NextResponse.json({ ok: true, content: r.content, filled: r.filled });
+      }
+      // ---- Artikel bawaan (kode) di nexbill.id/artikel: edit = salinan draf, sembunyikan = salinan diarsipkan ----
+      case "createStaticOverride":
+        return NextResponse.json({ ok: true, content: await createStaticOverride(s(body.slug), body.mode === "hide" ? "hide" : "edit") });
+      case "restoreStaticArticle":
+        await restoreStaticArticle(s(body.id));
+        return NextResponse.json({ ok: true });
+      // ---- Media artikel: unggah langsung ke Supabase (URL bertanda tangan), ganti, hapus, gambar AI (Gemini) ----
+      case "mediaUploadUrl":
+        return NextResponse.json({ ok: true, ...(await contentMediaUploadUrl(s(body.id), { filename: s(body.filename).slice(0, 200), contentType: s(body.contentType), size: Number(body.size) || 0 })) });
+      case "deleteMedia":
+        await deleteContentMedia(s(body.id), s(body.url));
+        return NextResponse.json({ ok: true });
+      case "replaceMedia":
+        await replaceContentMedia(s(body.id), s(body.oldUrl), s(body.newUrl));
+        return NextResponse.json({ ok: true });
+      case "generateImage": {
+        const aspect = (IMAGE_ASPECTS as readonly string[]).includes(s(body.aspect)) ? (s(body.aspect) as ImageAspect) : "16:9";
+        return NextResponse.json({ ok: true, media: await generateContentImage(s(body.id), s(body.prompt), aspect) });
+      }
       case "publish": {
         const channels = (Array.isArray(body.channels) ? body.channels : []).filter(isDistChannel);
         return NextResponse.json({ ok: true, content: await publishContent(s(body.id), { channels, scheduledAt: s(body.scheduledAt) || null, adminName: admin.name || admin.email }) });

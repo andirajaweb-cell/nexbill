@@ -5,8 +5,9 @@ import { SITE_URL } from "@/lib/site-config";
 import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { PillarFooter, PillarNav, pillarFaqJsonLd } from "@/components/pillar/PillarPage";
 import { MarkdownArticle, markdownHeadings } from "@/components/seo/MarkdownArticle";
-import { getPublishedArticle } from "@/lib/seo/service";
-import { parseJson } from "@/lib/seo/rules";
+import { getArticleRowBySlug } from "@/lib/seo/service";
+import { resolveArticleSource } from "@/lib/articles/overrides";
+import { firstArticleImage, parseJson } from "@/lib/seo/rules";
 import {
   STATIC_ARTICLES,
   formatArticleDate,
@@ -24,6 +25,8 @@ import { ArticleCardList, ArticleCta } from "@/components/articles/ArticleCards"
  *  1. Artikel statis (lib/articles) — ditulis tangan, dibangun saat build.
  *  2. Artikel dari modul AI SEO (Platform Admin › AI SEO) — hanya yang sudah DITERBITKAN admin,
  *     diperbarui tiap 5 menit (ISR). Artikel diarsipkan → 404.
+ *  Artikel bawaan yang diedit di Platform Admin: salinan DB yang DITERBITKAN menggantikan versi kode,
+ *  salinan yang DIARSIPKAN menyembunyikannya (lib/articles/overrides.ts).
  */
 export const revalidate = 300;
 
@@ -33,9 +36,9 @@ export function generateStaticParams() {
 
 async function loadDb(slug: string) {
   try {
-    return await getPublishedArticle(slug);
+    return await getArticleRowBySlug(slug);
   } catch {
-    return null; // tabel belum dimigrasi / DB sesaat tidak tersedia → 404, bukan halaman galat
+    return null; // tabel belum dimigrasi / DB sesaat tidak tersedia → versi kode (atau 404), bukan halaman galat
   }
 }
 
@@ -55,7 +58,10 @@ interface View {
 
 async function load(slug: string): Promise<View | null> {
   const s = staticArticleBySlug(slug);
-  if (s) {
+  const row = await loadDb(slug);
+  const source = resolveArticleSource(!!s, row?.status ?? null);
+  if (source === "hidden" || source === "none") return null;
+  if (s && source === "static") {
     return {
       slug: s.slug,
       title: s.title,
@@ -73,7 +79,7 @@ async function load(slug: string): Promise<View | null> {
         .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic })),
     };
   }
-  const a = await loadDb(slug);
+  const a = row;
   if (!a) return null;
   return {
     slug: a.slug,
@@ -82,11 +88,17 @@ async function load(slug: string): Promise<View | null> {
     description: a.metaDescription,
     body: a.bodyMd,
     faq: parseJson<{ q: string; a: string }[]>(a.faqJson, []),
-    publishedAt: a.publishedAt ?? a.createdAt,
+    // Salinan artikel bawaan tetap memakai tanggal terbit, keyword, topik, dan artikel terkait versi kode.
+    publishedAt: s?.publishedAt ?? a.publishedAt ?? a.createdAt,
     updatedAt: a.updatedAt,
-    keywords: [],
-    topicKey: null,
-    related: [],
+    keywords: s?.keywords ?? [],
+    topicKey: s?.topic ?? null,
+    related: s
+      ? s.related
+          .map((r) => staticArticleBySlug(r))
+          .filter((r): r is NonNullable<typeof r> => !!r)
+          .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic }))
+      : [],
   };
 }
 
@@ -95,12 +107,23 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const a = await load(slug);
   if (!a) return { title: "Artikel tidak ditemukan", robots: { index: false } };
   const url = `${SITE_URL}/artikel/${a.slug}`;
+  const cover = firstArticleImage(a.body);
+  const coverUrl = cover ? (cover.src.startsWith("/") ? `${SITE_URL}${cover.src}` : cover.src) : null;
   return {
     title: a.metaTitle,
     description: a.description ?? undefined,
     keywords: a.keywords.length ? a.keywords : undefined,
     alternates: { canonical: url },
-    openGraph: { type: "article", title: a.metaTitle, description: a.description ?? undefined, url, publishedTime: a.publishedAt, modifiedTime: a.updatedAt },
+    openGraph: {
+      type: "article",
+      title: a.metaTitle,
+      description: a.description ?? undefined,
+      url,
+      publishedTime: a.publishedAt,
+      modifiedTime: a.updatedAt,
+      // Gambar pertama di isi artikel jadi gambar pratinjau (tanpa gambar → og:image bawaan situs).
+      ...(coverUrl ? { images: [{ url: coverUrl, alt: cover?.alt || a.title }] } : {}),
+    },
   };
 }
 
@@ -111,6 +134,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
   const url = `${SITE_URL}/artikel/${a.slug}`;
   const topic = a.topicKey ? topicByKey(a.topicKey) : null;
   const headings = markdownHeadings(a.body);
+  const cover = firstArticleImage(a.body);
   const articleLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -121,6 +145,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
     dateModified: a.updatedAt,
     mainEntityOfPage: url,
     inLanguage: "id-ID",
+    image: cover ? (cover.src.startsWith("/") ? `${SITE_URL}${cover.src}` : cover.src) : undefined,
     author: { "@type": "Organization", name: "NEXBILL", url: SITE_URL },
     publisher: { "@type": "Organization", name: "NEXBILL", logo: { "@type": "ImageObject", url: `${SITE_URL}/brand/nexbill-logo-square.png` } },
   };

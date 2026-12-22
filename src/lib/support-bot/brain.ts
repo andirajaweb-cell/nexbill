@@ -27,7 +27,7 @@ import {
 } from "@/lib/telegram/support-rules";
 import { searchKnowledge } from "./knowledge";
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim() });
 export const SUPPORT_BOT_MODEL = process.env.SUPPORT_BOT_MODEL || process.env.TELEGRAM_SUPPORT_MODEL || "claude-haiku-5-5";
 const HELP_LANGS: HelpLang[] = ["id", "en", "ms", "th", "fil", "vi"];
 const LANG_NAME: Record<string, string> = { id: "Bahasa Indonesia", en: "English", ms: "Bahasa Melayu", th: "ภาษาไทย", fil: "Filipino", vi: "Tiếng Việt" };

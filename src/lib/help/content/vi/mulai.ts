@@ -116,7 +116,7 @@ export const MULAI: HelpCategory[] = [
         navHint: "Cho thuê PS → nút \"Quản lý máy\"",
         steps: [
           "Thêm từng máy một: tên máy (vd. \"PS5 - Phòng 1\"), loại console (PS2 đến PS5 Slim), loại TV và giá mỗi giờ.",
-          "Loại TV quan trọng cho điều khiển tự động: Android TV có thể bật/tắt qua ứng dụng NexbillAgent, còn TV thường (analog hoặc smart TV không phải Android) cần ổ cắm thông minh.",
+          "Loại TV quan trọng cho điều khiển tự động: Android TV và Smart TV Samsung, LG, Hisense/Toshiba (VIDAA), Coocaa được NexbillAgent bật/tắt qua WiFi — không cần ổ cắm thông minh. TV thường (analog/kỹ thuật số không thông minh) và Smart TV hãng khác cần ổ cắm thông minh.",
           "Nếu bạn bán gói giá cố định (vd. \"Gói PS4 3 giờ Rp45.000\"), hãy tạo trong Khuyến mãi & Gói. Lựa chọn thời lượng nhanh (30/60/90 phút, v.v.) đặt tại Cài đặt → Thời lượng thuê.",
           "Kiểm tra: mọi máy đều hiện trên trang Cho thuê PS và không máy nào đang ở trạng thái Bảo trì.",
         ],

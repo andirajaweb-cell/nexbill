@@ -116,7 +116,7 @@ export const MULAI: HelpCategory[] = [
         navHint: "PS Rental → \"Manage Units\" button",
         steps: [
           "Add each unit one by one: unit name (e.g. \"PS5 - Booth 1\"), console type (PS2 to PS5 Slim), TV type, and hourly rate.",
-          "TV type matters for automatic control: an Android TV can be switched on/off through the NexbillAgent app, while a regular TV (analog or non-Android smart TV) needs a smart plug.",
+          "TV type matters for automatic control: Android TVs and Samsung, LG, Hisense/Toshiba (VIDAA) and Coocaa smart TVs are switched on/off over WiFi by NexbillAgent — no smart plug needed. Regular TVs (analog/digital, not smart) and other-brand smart TVs need a smart plug.",
           "If you sell fixed-price packages (e.g. \"3-Hour PS4 Package Rp45,000\"), create them in Promos & Packages. Quick duration choices (30/60/90 minutes, etc.) are set in Settings → Rental Durations.",
           "Check: all units appear on the PS Rental page and none is set to Maintenance.",
         ],

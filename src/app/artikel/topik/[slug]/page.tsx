@@ -6,8 +6,12 @@ import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { PillarFooter, PillarNav } from "@/components/pillar/PillarPage";
 import { ARTICLE_TOPICS, blogCards, sortCards, staticCards, topicBySlug, topicPath } from "@/lib/articles";
 import { ArticleCardList, ArticleCta } from "@/components/articles/ArticleCards";
+import { listArticleOverrides } from "@/lib/seo/service";
+import { applyOverridesToCards, type ArticleOverride } from "@/lib/articles/overrides";
 
 export const dynamicParams = false;
+// Artikel bawaan bisa diedit/disembunyikan dari Platform Admin → halaman topik diperbarui tiap 5 menit.
+export const revalidate = 300;
 
 export function generateStaticParams() {
   return ARTICLE_TOPICS.map((t) => ({ slug: t.slug }));
@@ -30,7 +34,13 @@ export default async function TopicPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const t = topicBySlug(slug);
   if (!t) notFound();
-  const cards = sortCards([...staticCards(), ...blogCards()].filter((c) => c.topic === t.key));
+  let overrides: ArticleOverride[] = [];
+  try {
+    overrides = await listArticleOverrides();
+  } catch {
+    overrides = [];
+  }
+  const cards = sortCards([...applyOverridesToCards(staticCards(), overrides), ...blogCards()].filter((c) => c.topic === t.key));
   const others = ARTICLE_TOPICS.filter((x) => x.key !== t.key);
 
   return (

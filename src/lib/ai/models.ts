@@ -20,7 +20,7 @@ export const AI_TRANSLATE_MODEL = process.env.AI_TRANSLATE_MODEL || AI_ASSISTANT
 
 let client: Anthropic | null = null;
 export function anthropicClient(): Anthropic {
-  if (!client) client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  if (!client) client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim() });
   return client;
 }
 

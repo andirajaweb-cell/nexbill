@@ -113,6 +113,9 @@ function DaftarPageInner() {
   const [branchCount, setBranchCount] = useState(1);
 
   const [tvAndroid, setTvAndroid] = useState(0);
+  // Smart TV yang dikontrol lewat WiFi oleh NexbillAgent (Samsung, LG, Hisense/Toshiba VIDAA, Coocaa) —
+  // tanpa smart plug. tvSmart = Smart TV merek/OS lain yang tetap butuh smart plug.
+  const [tvSmartLan, setTvSmartLan] = useState(0);
   const [tvSmart, setTvSmart] = useState(0);
   const [tvAnalog, setTvAnalog] = useState(0);
 
@@ -178,7 +181,8 @@ function DaftarPageInner() {
     }
   };
 
-  const totalTv = tvAndroid + tvSmart + tvAnalog;
+  const totalTv = tvAndroid + tvSmartLan + tvSmart + tvAnalog;
+  // Yang butuh smart plug: TV biasa (analog/digital non-smart) + Smart TV merek lain.
   const nonAndroidTv = tvSmart + tvAnalog;
   const preview = useMemo(() => {
     if (!plan) return null;
@@ -245,7 +249,7 @@ function DaftarPageInner() {
           phone,
           country,
           branchCount,
-          tv: { android: tvAndroid, smart: tvSmart, analog: tvAnalog },
+          tv: { android: tvAndroid, smartLan: tvSmartLan, smart: tvSmart, analog: tvAnalog },
           shifts,
           employees: { kasir: empKasir, dapur: empDapur, lainnya: empLainnya },
           owner: { name: ownerName, email, password },
@@ -487,7 +491,7 @@ function DaftarPageInner() {
           {step === 2 && (
             <>
               <p className="text-xs text-neutral-500">{t.tvQuestion}</p>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className={labelClass}>{t.tvAndroid}</label>
                   <IntegerInput
@@ -496,6 +500,16 @@ function DaftarPageInner() {
                     value={tvAndroid}
                     onValueChange={setTvAndroid}
                   />
+                </div>
+                <div>
+                  <label className={labelClass}>{t.tvSmartLan}</label>
+                  <IntegerInput
+                    min={0}
+                    className={inputClass}
+                    value={tvSmartLan}
+                    onValueChange={setTvSmartLan}
+                  />
+                  <p className="mt-1 text-[11px] leading-snug text-neutral-500">{t.tvSmartLanHint}</p>
                 </div>
                 <div>
                   <label className={labelClass}>{t.tvSmart}</label>
@@ -518,6 +532,9 @@ function DaftarPageInner() {
               </div>
               {preview && (
                 <div className="rounded-lg border border-cyan-400/20 bg-cyan-400/5 p-3 text-xs text-neutral-300 space-y-1">
+                  {tvSmartLan > 0 && (
+                    <div>{rich(t.tvSmartLanNote, { n: <span className="text-cyan-400 font-medium">{fmt(t.units, { n: tvSmartLan })}</span> })}</div>
+                  )}
                   {preview.smartPlugQty > 0 && (
                     <div>
                       {rich(t.tvSmartPlugNeeded, { n: <span className="text-cyan-400 font-medium">{fmt(t.units, { n: preview.smartPlugQty })}</span> })}
@@ -643,7 +660,7 @@ function DaftarPageInner() {
                   <span className="text-neutral-500">{t.reviewBranches}</span> {branchCount}
                 </div>
                 <div>
-                  <span className="text-neutral-500">{t.reviewUnits}</span> {fmt(t.reviewUnitsValue, { a: tvAndroid, s: tvSmart, g: tvAnalog, t: totalTv })}
+                  <span className="text-neutral-500">{t.reviewUnits}</span> {fmt(t.reviewUnitsValue, { a: tvAndroid, w: tvSmartLan, s: tvSmart, g: tvAnalog, t: totalTv })}
                 </div>
                 <div>
                   <span className="text-neutral-500">{t.reviewShift}</span> {shifts} — <span className="text-neutral-500">{t.reviewStaff}</span>{" "}

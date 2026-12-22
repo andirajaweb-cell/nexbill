@@ -116,7 +116,7 @@ export const MULAI: HelpCategory[] = [
         navHint: "Sewa PS → butang \"Urus Unit\"",
         steps: [
           "Tambah setiap unit satu demi satu: nama unit (cth. \"PS5 - Bilik 1\"), jenis konsol (PS2 hingga PS5 Slim), jenis TV, dan kadar sewa sejam.",
-          "Jenis TV penting untuk kawalan automatik: Android TV boleh dihidupkan/dimatikan melalui aplikasi NexbillAgent, manakala TV biasa (analog/smart TV bukan Android) memerlukan smart plug.",
+          "Jenis TV penting untuk kawalan automatik: Android TV serta Smart TV Samsung, LG, Hisense/Toshiba (VIDAA) dan Coocaa dihidupkan/dimatikan melalui WiFi oleh NexbillAgent — tanpa smart plug. TV biasa (analog/digital bukan smart) dan Smart TV jenama lain memerlukan smart plug.",
           "Jika menjual pakej harga tetap (cth. \"Pakej 3 Jam PS4 Rp45.000\"), buat di menu Promosi & Pakej. Pilihan tempoh pantas (30/60/90 minit, dll.) diatur di Tetapan → Tempoh Sewa.",
           "Semak: semua unit muncul di halaman Sewa PS dan tiada yang berstatus Penyelenggaraan.",
         ],

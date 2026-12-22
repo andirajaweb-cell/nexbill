@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "./layout";
 import { allBlogPaths } from "@/components/blog/blog-data";
-import { listPublishedArticles } from "@/lib/seo/service";
+import { listArticleOverrides, listPublishedArticles } from "@/lib/seo/service";
 import { ARTICLE_TOPICS, STATIC_ARTICLES, staticArticlePath, topicPath } from "@/lib/articles";
 
 // Artikel AI SEO yang sudah diterbitkan admin ikut masuk sitemap (dibaca ulang tiap jam).
@@ -76,12 +76,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Menu utama Artikel (2026-12-13): hub, halaman topik, dan artikel statis selalu ada.
   base.push({ url: `${SITE_URL}/artikel`, lastModified: now, changeFrequency: "weekly", priority: 0.8 });
   for (const t of ARTICLE_TOPICS) base.push({ url: `${SITE_URL}${topicPath(t.slug)}`, lastModified: now, changeFrequency: "weekly", priority: 0.7 });
+  // Artikel bawaan yang disembunyikan di Platform Admin tidak masuk sitemap; yang diedit & diterbitkan memakai tanggal DB.
+  let overrides: Awaited<ReturnType<typeof listArticleOverrides>> = [];
+  try {
+    overrides = await listArticleOverrides();
+  } catch {
+    overrides = [];
+  }
+  const overrideBySlug = new Map(overrides.map((o) => [o.slug, o]));
   for (const a of STATIC_ARTICLES) {
-    base.push({ url: `${SITE_URL}${staticArticlePath(a.slug)}`, lastModified: new Date(a.updatedAt ?? a.publishedAt), changeFrequency: "monthly", priority: 0.7 });
+    const o = overrideBySlug.get(a.slug);
+    if (o?.status === "archived") continue;
+    const lastModified = o?.status === "published" ? new Date(o.updatedAt) : new Date(a.updatedAt ?? a.publishedAt);
+    base.push({ url: `${SITE_URL}${staticArticlePath(a.slug)}`, lastModified, changeFrequency: "monthly", priority: 0.7 });
   }
   const staticSlugs = new Set(STATIC_ARTICLES.map((a) => a.slug));
   for (const a of articles) {
-    if (staticSlugs.has(a.slug)) continue; // artikel statis menang (lihat app/artikel/[slug]/page.tsx)
+    if (staticSlugs.has(a.slug)) continue; // salinan artikel bawaan sudah tercatat di atas
     base.push({ url: `${SITE_URL}/artikel/${a.slug}`, lastModified: new Date(a.updatedAt), changeFrequency: "monthly", priority: 0.7 });
   }
   return base;

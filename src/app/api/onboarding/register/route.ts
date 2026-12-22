@@ -46,7 +46,8 @@ interface RegisterBody {
   // from day one instead of defaulting to Rp until the owner finds the Settings field.
   country?: string;
   branchCount?: number;
-  tv?: { android?: number; smart?: number; analog?: number };
+  /** smartLan = Smart TV Samsung/LG/VIDAA/Coocaa (dikontrol lewat WiFi, tanpa smart plug); smart = Smart TV merek lain. */
+  tv?: { android?: number; smartLan?: number; smart?: number; analog?: number };
   shifts?: number;
   employees?: { kasir?: number; dapur?: number; lainnya?: number };
   owner?: { name?: string; email?: string; password?: string };
@@ -67,13 +68,13 @@ const TV_LABELS: Record<"android_tv" | "smart_tv" | "analog_tv", string> = {
 
 const clampInt = (n: unknown, min: number, max: number) => Math.min(max, Math.max(min, Math.round(Number(n) || 0)));
 
-async function createUnitsForComposition(outletId: string, tv: { android: number; smart: number; analog: number }) {
+async function createUnitsForComposition(outletId: string, tv: { android: number; smartLan: number; smart: number; analog: number }) {
   const rows: (typeof rentalUnits.$inferInsert)[] = [];
-  const push = (type: "android_tv" | "smart_tv" | "analog_tv", count: number) => {
+  const push = (type: "android_tv" | "smart_tv" | "analog_tv", count: number, label: string = TV_LABELS[type]) => {
     for (let i = 1; i <= count; i++) {
       rows.push({
         outletId,
-        name: `${TV_LABELS[type]} ${i}`,
+        name: `${label} ${i}`,
         consoleType: "ps4", // placeholder — owner adjusts real console type/tarif in Kelola Unit
         tvType: type,
         hourlyRate: 0,
@@ -82,6 +83,9 @@ async function createUnitsForComposition(outletId: string, tv: { android: number
     }
   };
   push("android_tv", tv.android);
+  // Smart TV WiFi tetap tvType "smart_tv" — begitu dihubungkan lewat NexbillAgent (Hubungkan TV, platform
+  // samsung/lg/vidaa/coocaa), unitButuhSmartPlug tidak lagi menghitungnya butuh smart plug.
+  push("smart_tv", tv.smartLan, "Smart TV WiFi");
   push("smart_tv", tv.smart);
   push("analog_tv", tv.analog);
   if (rows.length > 0) await db.insert(rentalUnits).values(rows);
@@ -145,6 +149,7 @@ export async function POST(req: NextRequest) {
     const branchCount = clampInt(body.branchCount, 1, 20);
     const tv = {
       android: clampInt(body.tv?.android, 0, 500),
+      smartLan: clampInt(body.tv?.smartLan, 0, 500),
       smart: clampInt(body.tv?.smart, 0, 500),
       analog: clampInt(body.tv?.analog, 0, 500),
     };
@@ -211,7 +216,9 @@ export async function POST(req: NextRequest) {
     const starterMonthly = starterPlan ? computePlanCharge(starterPlan, { units: composition.total }).amount : null;
     const proMonthly = proPlan ? computePlanCharge(proPlan).amount : null;
     const recommendation = {
-      smartPlugQty: composition.nonAndroidTv,
+      // Dari jawaban pendaftaran, bukan computeTvComposition: Smart TV WiFi (Samsung/LG/VIDAA/Coocaa) tidak
+      // butuh smart plug — hanya TV biasa + Smart TV merek lain.
+      smartPlugQty: tv.smart + tv.analog,
       totalUnits: composition.total,
       starterMonthly,
       proMonthly,

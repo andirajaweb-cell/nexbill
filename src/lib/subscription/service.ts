@@ -896,11 +896,13 @@ export async function requestAiAddonActivation(outletId: string) {
 /** Counts active rental units by TV type — the basis for smart-plug quantity + extra-console billing at checkout, computed fresh (not trusted from client input). */
 export async function computeTvComposition(outletId: string) {
   const units = await db
-    .select({ tvType: rentalUnits.tvType })
+    .select({ tvType: rentalUnits.tvType, unitKind: rentalUnits.unitKind })
     .from(rentalUnits)
     .where(and(eq(rentalUnits.outletId, outletId), eq(rentalUnits.isActive, true)));
   const androidTv = units.filter((u) => u.tvType === "android_tv").length;
-  const nonAndroidTv = units.length - androidTv;
+  // Seat PC (unitKind "pc") tidak punya TV — tvType-nya hanya penanda, jadi tidak dihitung "butuh smart plug".
+  // Tetap ikut `total` (paket Starter ditagih per unit aktif).
+  const nonAndroidTv = units.filter((u) => u.tvType !== "android_tv" && u.unitKind !== "pc").length;
   return { androidTv, nonAndroidTv, total: units.length };
 }
 
