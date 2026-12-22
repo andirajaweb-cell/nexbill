@@ -1474,7 +1474,7 @@ export const fixedAssets = pgTable("fixed_assets", {
   id: id(),
   outletId: text("outlet_id").notNull().references(() => outlets.id),
   name: text("name").notNull(),
-  category: text("category", { enum: ["playstation", "tv", "controller", "furniture", "vehicle", "other"] }).notNull(),
+  category: text("category", { enum: ["playstation", "tv", "controller", "furniture", "vehicle", "pc", "other"] }).notNull(),
   rentalUnitId: text("rental_unit_id").references(() => rentalUnits.id),
   acquisitionDate: text("acquisition_date").notNull().$defaultFn(nowIso),
   acquisitionCost: doublePrecision("acquisition_cost").notNull(),
@@ -1536,7 +1536,7 @@ export const assetPurchaseItems = pgTable(
     id: id(),
     assetPurchaseId: text("asset_purchase_id").notNull().references(() => assetPurchases.id),
     name: text("name").notNull(),
-    category: text("category", { enum: ["playstation", "tv", "controller", "furniture", "vehicle", "other"] }).notNull(),
+    category: text("category", { enum: ["playstation", "tv", "controller", "furniture", "vehicle", "pc", "other"] }).notNull(),
     qty: integer("qty").notNull(),
     unitCost: doublePrecision("unit_cost").notNull(),
     /** unitCost + this line's prorated share of additionalCost — the acquisition cost of each asset. */

@@ -22,7 +22,7 @@
  */
 export const OUTLET_TIMEZONE = "Asia/Jakarta";
 /** Asia/Jakarta (WIB) has always been a fixed UTC+7 offset with no DST — safe to hardcode. */
-const OUTLET_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
+export const OUTLET_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const HOUR_FORMATTER = new Intl.DateTimeFormat("en-US", { timeZone: OUTLET_TIMEZONE, hour: "2-digit", hour12: false });
 const MINUTE_FORMATTER = new Intl.DateTimeFormat("en-US", { timeZone: OUTLET_TIMEZONE, minute: "2-digit" });

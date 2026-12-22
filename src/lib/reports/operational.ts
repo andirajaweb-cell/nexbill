@@ -1,10 +1,22 @@
 import { db } from "@/db/client";
-import { occupancyPct, periodMinutes, summarizeZones } from "./occupancy";
-import { orders, orderItems, payments, rentalSessions, rentalUnits, products, stockMovements, customers, membershipTiers, recipes } from "@/db/schema";
-import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import {
+  busiestHour,
+  emptyWeekHourGrid,
+  occupancyPct,
+  openMinutesFromShifts,
+  periodMinutes,
+  slotHoursInPeriod,
+  spreadSessionMinutes,
+  summarizeZones,
+  topSlots,
+  weekHourOccupancy,
+} from "./occupancy";
+import { orders, orderItems, payments, rentalSessions, rentalUnits, products, stockMovements, customers, membershipTiers, recipes, shifts, fixedAssets } from "@/db/schema";
+import { and, eq, inArray, isNotNull, isNull, lte, gte, ne, or, sql, type SQL } from "drizzle-orm";
+import { paybackPct } from "@/lib/assets/pc-assets";
 import { computeItemCogs } from "@/lib/accounting/postings";
 import { computeProfitLoss } from "@/lib/accounting/reports";
-import { outletDateYmd } from "@/lib/time/outlet-time";
+import { OUTLET_UTC_OFFSET_MS, outletDateYmd } from "@/lib/time/outlet-time";
 import { billedMinutesInRange, overlapShare } from "@/lib/rental/day-split";
 
 /*
@@ -137,6 +149,11 @@ export async function computeSalesReport(outletId: string, from?: string, to?: s
  * `kind`: "console" = unit PlayStation/konsol saja (tab Rental), "pc" = seat PC gaming saja (tab PC Gaming,
  * termasuk seat yang belum dipakai sama sekali, okupansi, dan ringkasan per zona), kosong = semua unit.
  */
+function peakHoursOf(heat: number[][], slots: number[][], seats: number) {
+  const occupancy = weekHourOccupancy(heat, slots, Math.max(1, seats));
+  return { occupancy, top: topSlots(occupancy, 5) };
+}
+
 export async function computeRentalReport(outletId: string, from?: string, to?: string, kind?: "console" | "pc") {
   const allUnits = await db.select().from(rentalUnits).where(eq(rentalUnits.outletId, outletId));
   const units = kind ? allUnits.filter((u) => (kind === "pc" ? u.unitKind === "pc" : u.unitKind !== "pc")) : allUnits;
@@ -177,10 +194,21 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
   let totalSessions = 0;
   let totalMinutes = 0;
   let endedMinutes = 0;
+  // Laporan PC: jam sibuk (hari × jam lokal) seluruh seat + jam tersibuk per seat.
+  const nowMs = Date.now();
+  const lo = from ? Date.parse(from) : Number.NEGATIVE_INFINITY;
+  const hi = Math.min(to ? Date.parse(to) : nowMs, nowMs);
+  const heat = emptyWeekHourGrid();
+  const hourlyByUnit = new Map<string, number[]>();
   for (const s of sessions) {
     const share = shareIn(s);
     const ended = endsInRange(s);
     if (share <= 0 && !ended) continue;
+    if (kind === "pc" && s.endedAt) {
+      const hourly = hourlyByUnit.get(s.rentalUnitId) ?? new Array<number>(24).fill(0);
+      spreadSessionMinutes(heat, s.startedAt, s.endedAt, s.accumulatedPauseMs, lo, hi, OUTLET_UTC_OFFSET_MS, hourly);
+      hourlyByUnit.set(s.rentalUnitId, hourly);
+    }
     const unit = unitById.get(s.rentalUnitId);
     const cur = perUnitMap.get(s.rentalUnitId) ?? { unitName: unit?.name ?? "?", consoleType: unit?.consoleType ?? "?", sessionsCount: 0, revenue: 0, totalMinutes: 0, endedMinutes: 0 };
     const revenue = (s.totalAmount ?? 0) * share;
@@ -206,7 +234,44 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
       perUnitMap.set(u.id, { unitName: u.name, consoleType: u.consoleType, sessionsCount: 0, revenue: 0, totalMinutes: 0, endedMinutes: 0 });
     }
   }
-  const periodMin = periodMinutes(from, to, Date.now());
+  const periodMin = periodMinutes(from, to, nowMs);
+  // Jam buka = gabungan shift kasir di periode ini (lib/reports/occupancy.ts) — hanya laporan PC.
+  let openMin: number | null = null;
+  if (kind === "pc" && from && to) {
+    const shiftRows = await db
+      .select({ openedAt: shifts.openedAt, closedAt: shifts.closedAt })
+      .from(shifts)
+      .where(and(eq(shifts.outletId, outletId), lte(shifts.openedAt, to), or(isNull(shifts.closedAt), gte(shifts.closedAt, from))));
+    openMin = openMinutesFromShifts(shiftRows, from, to, nowMs);
+  }
+  // Balik modal per seat PC: pendapatan SEUMUR seat ÷ harga perolehan aset tetap yang tertaut ke seat itu
+  // (kategori apa pun, aset yang sudah dilepas tidak dihitung) — lib/assets/pc-assets.ts.
+  const assetCostByUnit = new Map<string, number>();
+  const lifetimeRevenueByUnit = new Map<string, number>();
+  const pcUnitIds = kind === "pc" ? units.map((u) => u.id) : [];
+  if (pcUnitIds.length) {
+    const [assetRows, revenueRows] = await Promise.all([
+      db
+        .select({ unitId: fixedAssets.rentalUnitId, cost: sql<number>`coalesce(sum(${fixedAssets.acquisitionCost}), 0)` })
+        .from(fixedAssets)
+        .where(and(eq(fixedAssets.outletId, outletId), inArray(fixedAssets.rentalUnitId, pcUnitIds), ne(fixedAssets.status, "disposed")))
+        .groupBy(fixedAssets.rentalUnitId),
+      db
+        .select({ unitId: rentalSessions.rentalUnitId, revenue: sql<number>`coalesce(sum(${rentalSessions.totalAmount}), 0)` })
+        .from(rentalSessions)
+        .where(
+          and(
+            eq(rentalSessions.outletId, outletId),
+            eq(rentalSessions.status, "finished"),
+            inArray(rentalSessions.rentalUnitId, pcUnitIds),
+            sql`not exists (select 1 from ${orders} where ${orders.rentalSessionId} = ${rentalSessions.id} and ${orders.status} = 'cancelled')`
+          )
+        )
+        .groupBy(rentalSessions.rentalUnitId),
+    ]);
+    for (const r of assetRows) if (r.unitId) assetCostByUnit.set(r.unitId, Number(r.cost) || 0);
+    for (const r of revenueRows) lifetimeRevenueByUnit.set(r.unitId, Number(r.revenue) || 0);
+  }
 
   const perUnit = Array.from(perUnitMap.entries())
     .map(([unitId, v]) => ({
@@ -219,6 +284,11 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
       totalMinutes: Math.round(v.totalMinutes),
       avgDurationMinutes: v.sessionsCount ? Math.round(v.endedMinutes / v.sessionsCount) : 0,
       occupancyPct: occupancyPct(v.totalMinutes, periodMin),
+      occupancyOpenPct: occupancyPct(v.totalMinutes, openMin),
+      busiestHour: kind === "pc" ? busiestHour(hourlyByUnit.get(unitId) ?? []) : null,
+      assetCost: assetCostByUnit.get(unitId) ?? null,
+      lifetimeRevenue: kind === "pc" ? Math.round(lifetimeRevenueByUnit.get(unitId) ?? 0) : null,
+      paybackPct: paybackPct(lifetimeRevenueByUnit.get(unitId) ?? 0, assetCostByUnit.get(unitId) ?? 0),
     }))
     .sort((a, b) => b.revenue - a.revenue);
 
@@ -237,7 +307,12 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
     perUnit,
     // Okupansi keseluruhan (dasar 24 jam × seat aktif) dan ringkasan zona — dipakai laporan PC Gaming.
     occupancyPct: occupancyPct(totalMinutes, periodMin === null ? null : periodMin * Math.max(1, activeUnitCount)),
-    perZone: kind === "pc" ? summarizeZones(perUnit, periodMin) : [],
+    perZone: kind === "pc" ? summarizeZones(perUnit, periodMin, openMin) : [],
+    // Okupansi terhadap jam buka (shift kasir); null = outlet tidak memakai shift di periode ini.
+    openMinutes: openMin === null ? null : Math.round(openMin),
+    occupancyOpenPct: occupancyPct(totalMinutes, openMin === null ? null : openMin * Math.max(1, activeUnitCount)),
+    // Jam sibuk: okupansi % per [hari 0=Minggu][jam 0–23] waktu outlet + 5 slot teramai.
+    peakHours: kind === "pc" && from && Number.isFinite(lo) && hi > lo ? peakHoursOf(heat, slotHoursInPeriod(lo, hi, OUTLET_UTC_OFFSET_MS), activeUnitCount) : null,
   };
 }
 

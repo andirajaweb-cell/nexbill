@@ -1,9 +1,9 @@
 import { DeviceAdapter, DeviceRecord, DevicePowerState } from "../types";
 import { db } from "@/db/client";
-import { devices, relayAgents, rentalSessions, rentalUnits } from "@/db/schema";
+import { devices, outlets, relayAgents, rentalSessions, rentalUnits } from "@/db/schema";
 import { and, eq, inArray } from "drizzle-orm";
 import { RELAY_HTTP_PORT, RELAY_HUB_DISPATCH_SECRET, RELAY_HUB_DISPATCH_URL, RelayDispatchRequest, RelayDispatchResponse } from "@/lib/relay/config";
-import { PC_AGENT_PORT, desiredPcState, type PcRelayAction, type RelayPcParams } from "@/lib/pc-agent/protocol";
+import { PC_AGENT_PORT, desiredPcState, toPcLang, type PcLang, type PcRelayAction, type RelayPcParams } from "@/lib/pc-agent/protocol";
 
 /**
  * NEXBILL PC Agent (seat PC gaming/warnet) lewat NexbillAgent 1.9+ di LAN outlet — protokol perangkat
@@ -80,6 +80,16 @@ export async function relayAgentTokenFor(outletId: string, relayAgentId: string 
   return agent.token;
 }
 
+/** Bahasa outlet (Pengaturan › negara outlet) untuk layar kunci PC; galat/kolom kosong → tanpa bahasa (PC memakai yang terakhir). */
+async function outletPcLang(outletId: string): Promise<PcLang | undefined> {
+  try {
+    const [o] = await db.select({ lang: outlets.preferredLang }).from(outlets).where(eq(outlets.id, outletId)).limit(1);
+    return toPcLang(o?.lang);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Satu perintah ke PC Agent milik perangkat ini. MELEMPAR hanya untuk konfigurasi yang rusak
  * (belum dipasangkan); kegagalan di jalan dikembalikan sebagai { ok:false } supaya pemanggil memilih.
@@ -88,7 +98,8 @@ export async function sendPcCommand(device: DeviceRecord, action: Exclude<PcRela
   const cfg = parsePcDeviceConfig(device.config);
   if (!cfg.pcId || !cfg.key || !cfg.ip) throw new Error(`PC "${device.name}" belum dipasangkan — pasangkan dari halaman PC Gaming.`);
   const token = await relayAgentTokenFor(device.outletId, cfg.relayAgentId, `PC "${device.name}"`);
-  return dispatchPcToHub({ relayAgentToken: token, action, ip: cfg.ip, port: cfg.port || PC_AGENT_PORT, pc: { ...pc, id: cfg.pcId, key: cfg.key } });
+  const lang = pc.lang ?? (await outletPcLang(device.outletId));
+  return dispatchPcToHub({ relayAgentToken: token, action, ip: cfg.ip, port: cfg.port || PC_AGENT_PORT, pc: { ...pc, ...(lang ? { lang } : {}), id: cfg.pcId, key: cfg.key } });
 }
 
 /** Sesi aktif (berjalan/dijeda) di seat yang memakai perangkat ini, atau null. */

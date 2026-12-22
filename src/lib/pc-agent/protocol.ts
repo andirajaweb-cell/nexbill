@@ -193,6 +193,17 @@ export function desiredPcState(session: PcSessionInput | null, nowMs: number): P
 // Dispatch Relay Hub (app → hub → NexbillAgent). Divalidasi di hub DAN diulang oleh agent.
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * Bahasa layar kunci & pesan di PC (sama dengan bahasa dashboard). Dikirim bersama SETIAP perintah
+ * bertanda tangan (bahasa outlet, outlets.preferredLang); PC menyimpannya. PC Agent/NexbillAgent lama
+ * mengabaikannya — aman untuk versi campuran.
+ */
+export const PC_LANGS = ["id", "en", "ms", "th", "vi", "fil"] as const;
+export type PcLang = (typeof PC_LANGS)[number];
+export function toPcLang(value: unknown): PcLang | undefined {
+  return typeof value === "string" && (PC_LANGS as readonly string[]).includes(value) ? (value as PcLang) : undefined;
+}
+
 export const PC_RELAY_ACTIONS = ["pcScan", "pcPair", "pcState", "pcUnlock", "pcLock", "pcMessage", "pcPower"] as const;
 export type PcRelayAction = (typeof PC_RELAY_ACTIONS)[number];
 
@@ -216,6 +227,8 @@ export interface RelayPcParams {
   text?: string;
   /** pcPower */
   power?: PcPowerAction;
+  /** Semua aksi bertanda tangan: bahasa tampilan di PC (lihat PC_LANGS). */
+  lang?: PcLang;
 }
 
 /** Hasil aksi PC di balasan agent / dispatch. */
@@ -255,7 +268,8 @@ export function validatePcDispatch(
   const id = validatePcId(pc.id);
   const key = validatePcKey(pc.key);
   if (!id || !key) return { ok: false, error: "PC ini belum dipasangkan dengan benar — pasangkan ulang dari halaman PC Gaming." };
-  const base = { id, key };
+  const lang = toPcLang(pc.lang);
+  const base: RelayPcParams = lang ? { id, key, lang } : { id, key };
   switch (action) {
     case "pcState":
       return { ok: true, ip: target, port: p, pc: base };

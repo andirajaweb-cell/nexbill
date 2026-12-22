@@ -115,4 +115,12 @@ describe("validatePcDispatch", () => {
     expect(v("pcPower", "10.0.0.5", { id: ID, key: KEY, power: "format" }).ok).toBe(false);
     expect(v("pcPower", "10.0.0.5", { id: ID, key: KEY, power: "restart" })).toMatchObject({ pc: { power: "restart" } });
   });
+
+  it("bahasa PC ikut perintah bertanda tangan; kode tak dikenal dibuang; pcPair tanpa bahasa", () => {
+    expect(v("pcLock", "10.0.0.5", { id: ID, key: KEY, lang: "th" })).toEqual({ ok: true, ip: "10.0.0.5", port: 8739, pc: { id: ID, key: KEY, lang: "th", reason: "staff" } });
+    expect(v("pcUnlock", "10.0.0.5", { id: ID, key: KEY, remainingMs: null, lang: "fil" })).toMatchObject({ pc: { lang: "fil" } });
+    expect(v("pcState", "10.0.0.5", { id: ID, key: KEY, lang: "xx" })).toEqual({ ok: true, ip: "10.0.0.5", port: 8739, pc: { id: ID, key: KEY } });
+    expect(v("pcPair", "10.0.0.5", { code: "482913", lang: "en" })).toMatchObject({ pc: { code: "482913" } });
+    expect(v("pcPair", "10.0.0.5", { code: "482913", lang: "en" })).not.toMatchObject({ pc: { lang: "en" } });
+  });
 });

@@ -176,6 +176,7 @@ export const DEFAULT_MAPPING_SEED: DefaultMappingSeed[] = [
   { module: "asset", transactionKey: "controller", accountCode: "1231", label: "Asset — Controller" },
   { module: "asset", transactionKey: "furniture", accountCode: "1241", label: "Asset — Furniture" },
   { module: "asset", transactionKey: "vehicle", accountCode: "1245", label: "Asset — Vehicle" },
+  { module: "asset", transactionKey: "pc", accountCode: "1251", label: "Asset — PC Gaming / Komputer" },
   { module: "asset", transactionKey: "other", accountCode: "1244", label: "Asset — Lainnya" },
   // Utang dari Pembelian Aset yang belum/baru sebagian dibayar (lib/accounting/asset-purchase.ts).
   // Bisa dipindah ke 2220 Equipment Financing bila pembeliannya lewat leasing/cicilan panjang.
@@ -185,12 +186,14 @@ export const DEFAULT_MAPPING_SEED: DefaultMappingSeed[] = [
   { module: "asset_accum_depr", transactionKey: "controller", accountCode: "1293", label: "Akumulasi Penyusutan — Equipment (Controller)" },
   { module: "asset_accum_depr", transactionKey: "furniture", accountCode: "1293", label: "Akumulasi Penyusutan — Equipment (Furniture)" },
   { module: "asset_accum_depr", transactionKey: "vehicle", accountCode: "1293", label: "Akumulasi Penyusutan — Equipment (Vehicle)" },
+  { module: "asset_accum_depr", transactionKey: "pc", accountCode: "1294", label: "Akumulasi Penyusutan — IT (PC Gaming)" },
   { module: "asset_accum_depr", transactionKey: "other", accountCode: "1294", label: "Akumulasi Penyusutan — IT/Lainnya" },
   { module: "depreciation", transactionKey: "playstation", accountCode: "6810", label: "Beban Penyusutan — PS" },
   { module: "depreciation", transactionKey: "tv", accountCode: "6820", label: "Beban Penyusutan — TV" },
   { module: "depreciation", transactionKey: "controller", accountCode: "6830", label: "Beban Penyusutan — Equipment (Controller)" },
   { module: "depreciation", transactionKey: "furniture", accountCode: "6830", label: "Beban Penyusutan — Equipment (Furniture)" },
   { module: "depreciation", transactionKey: "vehicle", accountCode: "6830", label: "Beban Penyusutan — Equipment (Vehicle)" },
+  { module: "depreciation", transactionKey: "pc", accountCode: "6840", label: "Beban Penyusutan — IT (PC Gaming)" },
   { module: "depreciation", transactionKey: "other", accountCode: "6840", label: "Beban Penyusutan — IT/Lainnya" },
   // Every value in payments.method has its own row here — this is what makes each digital
   // channel (GoPay/DANA/BukuPay/Fastpay/QRIS/Card/Transfer) land in its own GL account

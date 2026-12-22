@@ -10,6 +10,7 @@ import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-accounting";
 import type { listAssetPurchases } from "@/lib/accounting/asset-purchase";
+import { PC_DEFAULT_LIFE_MONTHS, pcAssetLines, pcSeatsWithoutAsset, type AssetLinkLike, type UnitForAsset } from "@/lib/assets/pc-assets";
 
 /**
  * Tab "Pembelian Aset" — satu dokumen pembelian berisi beberapa barang + ongkos kirim/pemasangan.
@@ -25,6 +26,7 @@ const CATEGORY_OPTIONS: { value: string; labelKey: string; label: string; life: 
   { value: "controller", labelKey: "assets.category.controller", label: "Controller", life: 12 },
   { value: "furniture", labelKey: "assets.category.furniture", label: "Furniture", life: 48 },
   { value: "vehicle", labelKey: "assets.category.vehicle", label: "Kendaraan", life: 96 },
+  { value: "pc", labelKey: "assets.category.pc", label: "PC Gaming / Komputer", life: PC_DEFAULT_LIFE_MONTHS },
   { value: "other", labelKey: "assets.category.other", label: "Lainnya", life: 48 },
 ];
 const STATUS: Record<string, { badge: string; labelKey: string; label: string }> = {
@@ -42,7 +44,7 @@ const FUNDING = [
 
 type PurchaseRow = Awaited<ReturnType<typeof listAssetPurchases>>[number];
 interface Option { id: string; name: string; archivedAt?: string | null }
-interface Lookups { suppliers: Option[]; rentalUnits: Option[]; cashBankAccounts: Option[] }
+interface Lookups { suppliers: Option[]; rentalUnits: (Option & UnitForAsset)[]; cashBankAccounts: Option[]; assets: AssetLinkLike[] }
 
 interface ItemForm { name: string; category: string; qty: string; unitCost: string; usefulLifeMonths: string; salvageValue: string; rentalUnitId: string }
 /** What was paid at purchase time (DP / full payment), i.e. paidAmount minus later instalments. */
@@ -58,7 +60,7 @@ export function AssetPurchaseTab({ role, onChanged }: { role: StaffRole; onChang
   const { t, lang } = useDashboardLang();
   const canManage = hasPermission(role, "manage_assets");
   const canCancel = canManage && hasPermission(role, "approve_expenses");
-  const [lookups, setLookups] = useState<Lookups>({ suppliers: [], rentalUnits: [], cashBankAccounts: [] });
+  const [lookups, setLookups] = useState<Lookups>({ suppliers: [], rentalUnits: [], cashBankAccounts: [], assets: [] });
   const [rows, setRows] = useState<PurchaseRow[] | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm());
@@ -68,7 +70,7 @@ export function AssetPurchaseTab({ role, onChanged }: { role: StaffRole; onChang
 
   const load = () => {
     fetchJsonArray<PurchaseRow>(`/api/asset-purchases`).then(setRows);
-    fetchJsonObject<Partial<Lookups>>(`/api/assets`).then((d) => d && setLookups({ suppliers: d.suppliers ?? [], rentalUnits: d.rentalUnits ?? [], cashBankAccounts: d.cashBankAccounts ?? [] }));
+    fetchJsonObject<Partial<Lookups>>(`/api/assets`).then((d) => d && setLookups({ suppliers: d.suppliers ?? [], rentalUnits: d.rentalUnits ?? [], cashBankAccounts: d.cashBankAccounts ?? [], assets: d.assets ?? [] }));
   };
   useEffect(load, []);
 
@@ -80,6 +82,29 @@ export function AssetPurchaseTab({ role, onChanged }: { role: StaffRole; onChang
   const landed = (i: (typeof items)[number]) => (i.q > 0 ? (i.q * i.c + (subtotal > 0 ? (extra * i.q * i.c) / subtotal : extra / items.length)) / i.q : 0);
   const unitCount = items.reduce((s, i) => s + i.q, 0);
   const needsCash = form.funding === "paid" || form.funding === "partial";
+
+  // Seat PC Gaming yang belum terdaftar sebagai aset (lib/assets/pc-assets.ts) — diisi sekaligus, satu baris per seat.
+  const pcMissing = pcSeatsWithoutAsset(lookups.rentalUnits, lookups.assets);
+  const fillFromPcSeats = async () => {
+    const raw = await showPrompt(
+      t("assets.purchase.pcPrompt", "Harga per PC (Rp) untuk {n} seat PC yang belum terdaftar. Bisa diubah per baris sesudahnya.").replace("{n}", String(pcMissing.length)),
+      { required: true, confirmLabel: t("assets.purchase.pcFill", "Isi baris") }
+    );
+    if (raw === null) return;
+    const cost = Number(String(raw).replace(/[^\d]/g, ""));
+    if (!(cost > 0)) return showAlert(t("assets.purchase.alertItems", "Setiap baris wajib punya nama, qty, harga satuan, dan umur ekonomis."));
+    const lines: ItemForm[] = pcAssetLines(pcMissing, cost).map((l) => ({
+      name: l.name,
+      category: l.category,
+      qty: "1",
+      unitCost: String(l.unitCost),
+      usefulLifeMonths: String(l.usefulLifeMonths),
+      salvageValue: "",
+      rentalUnitId: l.rentalUnitId,
+    }));
+    const kept = form.items.filter((i) => i.name.trim() || i.unitCost);
+    setForm({ ...form, items: [...kept, ...lines] });
+  };
 
   const setItem = (idx: number, patch: Partial<ItemForm>) => setForm({ ...form, items: form.items.map((it, i) => (i === idx ? { ...it, ...patch } : it)) });
 
@@ -209,7 +234,19 @@ export function AssetPurchaseTab({ role, onChanged }: { role: StaffRole; onChang
           </div>
 
           <div className="space-y-2">
-            <div className="text-xs font-medium text-neutral-400">{t("assets.purchase.items", "Barang yang dibeli")}</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-medium text-neutral-400">{t("assets.purchase.items", "Barang yang dibeli")}</div>
+              {pcMissing.length > 0 && (
+                <button type="button" className="text-xs text-cyan-300 hover:underline" onClick={() => void fillFromPcSeats()}>
+                  {t("assets.purchase.pcFillButton", "Isi dari seat PC Gaming ({n} belum terdaftar)").replace("{n}", String(pcMissing.length))}
+                </button>
+              )}
+            </div>
+            {pcMissing.length > 0 && (
+              <p className="text-[11px] text-neutral-500">
+                {t("assets.purchase.pcHint", "PC yang sudah dimiliki sebelum memakai NEXBILL: pilih pendanaan \"Saldo awal\". Umur bawaan PC {m} bulan.").replace("{m}", String(PC_DEFAULT_LIFE_MONTHS))}
+              </p>
+            )}
             {form.items.map((it, idx) => {
               const pv = items[idx];
               return (
@@ -245,7 +282,7 @@ export function AssetPurchaseTab({ role, onChanged }: { role: StaffRole; onChang
                     <input type="number" min={0} className={inputCls} value={it.salvageValue} onChange={(e) => setItem(idx, { salvageValue: e.target.value })} />
                   </label>
                   <label className="sm:col-span-2 text-xs text-neutral-500 space-y-1">
-                    <span>{t("assets.purchase.rentalUnit", "Unit PS (qty 1)")}</span>
+                    <span>{t("assets.purchase.rentalUnit", "Unit PS / seat PC (qty 1)")}</span>
                     <select className={inputCls} value={it.rentalUnitId} disabled={Number(it.qty) !== 1} onChange={(e) => setItem(idx, { rentalUnitId: e.target.value })}>
                       <option value="">—</option>
                       {lookups.rentalUnits.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}

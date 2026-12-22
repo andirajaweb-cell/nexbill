@@ -27,6 +27,7 @@ const CATEGORY_KEY: Record<string, [string, string]> = {
   controller: ["assets.category.controller", "Controller"],
   furniture: ["assets.category.furniture", "Furniture"],
   vehicle: ["assets.category.vehicle", "Kendaraan"],
+  pc: ["assets.category.pc", "PC Gaming / Komputer"],
   other: ["assets.category.other", "Lainnya"],
 };
 const STATUS_KEY: Record<string, [string, string]> = {

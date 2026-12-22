@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { SITE_URL } from "@/lib/site-config";
 import { aiConfigured } from "@/lib/ai/models";
@@ -137,10 +138,39 @@ async function runSiteAudit() {
   };
 }
 
+/** Aksi yang bisa mengubah tampilan nexbill.id/artikel → cache halaman artikel dibuang supaya langsung tampil. */
+const ARTICLE_MUTATIONS = new Set([
+  "updateContent",
+  "improve",
+  "enrichArticle",
+  "publish",
+  "unpublish",
+  "deleteContent",
+  "createStaticOverride",
+  "restoreStaticArticle",
+  "deleteMedia",
+  "replaceMedia",
+]);
+
 export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const res = await handlePost(body);
+  if (res.status < 400) {
+    try {
+      if (ARTICLE_MUTATIONS.has(String(body.action ?? ""))) {
+        revalidatePath("/artikel", "layout"); // hub, topik, dan semua /artikel/<slug>
+        revalidatePath("/sitemap.xml");
+      }
+    } catch {
+      // revalidasi gagal → halaman tetap diperbarui oleh ISR (±5 menit)
+    }
+  }
+  return res;
+}
+
+async function handlePost(body: Record<string, unknown>) {
   try {
     const admin = await requirePlatformAdmin();
-    const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const s = (v: unknown) => (typeof v === "string" ? v : "");
     switch (body.action) {
       case "importKeywords": {

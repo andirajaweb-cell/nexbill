@@ -29,15 +29,15 @@ import { onStockIn, onStockOut } from "@/lib/inventory/costing";
 const round = (n: number) => Math.round(n);
 
 async function assetAccountId(outletId: string, category: string): Promise<string> {
-  const fallback: Record<string, string> = { playstation: "1214", tv: "1221", controller: "1231", furniture: "1241", vehicle: "1245", other: "1244" };
+  const fallback: Record<string, string> = { playstation: "1214", tv: "1221", controller: "1231", furniture: "1241", vehicle: "1245", pc: "1251", other: "1244" };
   return getMappedAccountId(outletId, "asset", category, fallback[category] ?? "1244");
 }
 async function accumDeprAccountId(outletId: string, category: string): Promise<string> {
-  const fallback: Record<string, string> = { playstation: "1291", tv: "1292", controller: "1293", furniture: "1293", vehicle: "1293", other: "1294" };
+  const fallback: Record<string, string> = { playstation: "1291", tv: "1292", controller: "1293", furniture: "1293", vehicle: "1293", pc: "1294", other: "1294" };
   return getMappedAccountId(outletId, "asset_accum_depr", category, fallback[category] ?? "1294");
 }
 async function deprExpenseAccountId(outletId: string, category: string): Promise<string> {
-  const fallback: Record<string, string> = { playstation: "6810", tv: "6820", controller: "6830", furniture: "6830", vehicle: "6830", other: "6840" };
+  const fallback: Record<string, string> = { playstation: "6810", tv: "6820", controller: "6830", furniture: "6830", vehicle: "6830", pc: "6840", other: "6840" };
   return getMappedAccountId(outletId, "depreciation", category, fallback[category] ?? "6840");
 }
 
@@ -50,7 +50,7 @@ async function getCashBankGlAccountId(cashBankAccountId: string): Promise<string
 export interface CreateFixedAssetInput {
   outletId: string;
   name: string;
-  category: "playstation" | "tv" | "controller" | "furniture" | "vehicle" | "other";
+  category: "playstation" | "tv" | "controller" | "furniture" | "vehicle" | "pc" | "other";
   rentalUnitId?: string;
   acquisitionDate?: string;
   acquisitionCost: number;

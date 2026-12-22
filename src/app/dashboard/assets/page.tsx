@@ -27,10 +27,10 @@ const TAB_DEFS = [
 type Tab = (typeof TAB_DEFS)[number]["value"];
 
 const CATEGORY_LABEL: Record<string, string> = {
-  playstation: "PlayStation", tv: "TV", controller: "Controller", furniture: "Furniture", vehicle: "Kendaraan", other: "Lainnya",
+  playstation: "PlayStation", tv: "TV", controller: "Controller", furniture: "Furniture", vehicle: "Kendaraan", pc: "PC Gaming / Komputer", other: "Lainnya",
 };
 const CATEGORY_LABEL_KEY: Record<string, string> = {
-  playstation: "assets.category.playstation", tv: "assets.category.tv", controller: "assets.category.controller", furniture: "assets.category.furniture", vehicle: "assets.category.vehicle", other: "assets.category.other",
+  playstation: "assets.category.playstation", tv: "assets.category.tv", controller: "assets.category.controller", furniture: "assets.category.furniture", vehicle: "assets.category.vehicle", pc: "assets.category.pc", other: "assets.category.other",
 };
 const STATUS_BADGE: Record<string, string> = { active: "success", under_maintenance: "pending", disposed: "failed" };
 const STATUS_LABEL: Record<string, string> = { active: "Aktif", under_maintenance: "Maintenance", disposed: "Dilepas (Disposed)" };

@@ -45,9 +45,10 @@ import { assertSupplierUsable } from "@/lib/inventory/suppliers";
  * sini), dan postJournal menolak akun COA outlet lain (assertPostableAccountIds + trigger 0019).
  */
 
-export type AssetCategory = "playstation" | "tv" | "controller" | "furniture" | "vehicle" | "other";
-const CATEGORIES: AssetCategory[] = ["playstation", "tv", "controller", "furniture", "vehicle", "other"];
-const ASSET_FALLBACK: Record<AssetCategory, string> = { playstation: "1214", tv: "1221", controller: "1231", furniture: "1241", vehicle: "1245", other: "1244" };
+/** "pc" = PC gaming/warnet (seat PC Gaming) → 1251 Computer / 1294 Akum. Penyusutan IT / 6840 Beban Penyusutan IT. */
+export type AssetCategory = "playstation" | "tv" | "controller" | "furniture" | "vehicle" | "pc" | "other";
+const CATEGORIES: AssetCategory[] = ["playstation", "tv", "controller", "furniture", "vehicle", "pc", "other"];
+const ASSET_FALLBACK: Record<AssetCategory, string> = { playstation: "1214", tv: "1221", controller: "1231", furniture: "1241", vehicle: "1245", pc: "1251", other: "1244" };
 export const OPENING_BALANCE_EQUITY_CODE = "3400";
 
 const round = (n: number) => Math.round(n);
@@ -130,7 +131,7 @@ function validateItems(items: AssetPurchaseItemInput[]) {
     if (!(Number(it.unitCost) > 0)) throw new Error(`${row}: harga satuan harus lebih dari 0.`);
     if (!Number.isInteger(Number(it.usefulLifeMonths)) || Number(it.usefulLifeMonths) <= 0) throw new Error(`${row}: umur ekonomis (bulan) harus lebih dari 0.`);
     if ((Number(it.salvageValue) || 0) < 0) throw new Error(`${row}: nilai sisa tidak boleh negatif.`);
-    if (it.rentalUnitId && Number(it.qty) !== 1) throw new Error(`${row}: unit PS terkait hanya bisa dipilih untuk qty 1.`);
+    if (it.rentalUnitId && Number(it.qty) !== 1) throw new Error(`${row}: unit/seat terkait hanya bisa dipilih untuk qty 1.`);
   }
 }
 

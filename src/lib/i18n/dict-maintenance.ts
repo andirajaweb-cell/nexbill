@@ -11,6 +11,7 @@ registerDict({
   "maintenance.category.tv": { id: "TV", en: "TV", ms: "TV", th: "ทีวี", fil: "TV", vi: "TV" },
   "maintenance.category.controller": { id: "Controller / Aksesoris", en: "Controller / Accessories", ms: "Kawalan / Aksesori", th: "จอยควบคุม / อุปกรณ์เสริม", fil: "Controller / Accessories", vi: "Tay cầm / Phụ kiện" },
   "maintenance.category.furniture": { id: "Furniture", en: "Furniture", ms: "Perabot", th: "เฟอร์นิเจอร์", fil: "Kasangkapan", vi: "Nội thất" },
+  "maintenance.category.pc": { id: "PC Gaming / Komputer", en: "Gaming PC / Computer", ms: "PC Gaming / Komputer", th: "พีซีเกมมิ่ง / คอมพิวเตอร์", fil: "Gaming PC / Computer", vi: "PC Gaming / Máy tính" },
   "maintenance.category.vehicle": { id: "Kendaraan", en: "Vehicle", ms: "Kenderaan", th: "ยานพาหนะ", fil: "Sasakyan", vi: "Phương tiện" },
   "maintenance.category.other": { id: "Lainnya", en: "Other", ms: "Lain-lain", th: "อื่นๆ", fil: "Iba pa", vi: "Khác" },
 

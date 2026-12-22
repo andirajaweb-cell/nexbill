@@ -19,6 +19,7 @@ const CATEGORY_ALIASES: Record<AssetCategoryCode, string[]> = {
   controller: ["controller", "stik", "stick", "joystick", "gamepad", "kawalan", "tay cầm", "จอย"],
   furniture: ["furniture", "mebel", "kursi", "meja", "sofa", "perabot", "kasangkapan", "nội thất", "เฟอร์นิเจอร์"],
   vehicle: ["vehicle", "kendaraan", "kenderaan", "motor", "mobil", "sasakyan", "phương tiện", "ยานพาหนะ"],
+  pc: ["pc", "pc gaming", "gaming pc", "komputer", "computer", "kompyuter", "máy tính", "คอมพิวเตอร์", "พีซีเกมมิ่ง", "pc gaming / komputer"],
   other: ["other", "lainnya", "lain-lain", "lain", "iba pa", "khác", "อื่นๆ", "อื่น ๆ"],
 };
 
@@ -135,7 +136,7 @@ export function parseAssetRows(rows: unknown[][], ctx: AssetImportContext): Asse
 
     if (!name) { fail("Nama aset kosong."); continue; }
     const category = resolveAssetCategory(catRaw);
-    if (!category) { fail(`Kategori "${String(catRaw ?? "")}" tidak dikenali. Pakai: PlayStation, TV, Controller, Furniture, Kendaraan, Lainnya.`); continue; }
+    if (!category) { fail(`Kategori "${String(catRaw ?? "")}" tidak dikenali. Pakai: PlayStation, TV, Controller, Furniture, Kendaraan, PC, Lainnya.`); continue; }
     const qty = qtyRaw === undefined || qtyRaw === null || String(qtyRaw).trim() === "" ? 1 : Number(qtyRaw);
     if (!Number.isInteger(qty) || qty < 1 || qty > 100) { fail("Qty harus bilangan bulat 1–100."); continue; }
     const unitCost = parseAmount(costRaw);

@@ -4,7 +4,7 @@
  * sedang dilihat di layar. Diuji di asset-filter.test.ts.
  */
 
-export const ASSET_CATEGORIES = ["playstation", "tv", "controller", "furniture", "vehicle", "other"] as const;
+export const ASSET_CATEGORIES = ["playstation", "tv", "controller", "furniture", "vehicle", "pc", "other"] as const;
 export type AssetCategoryCode = (typeof ASSET_CATEGORIES)[number];
 export const ASSET_STATUSES = ["active", "under_maintenance", "disposed"] as const;
 export type AssetStatusCode = (typeof ASSET_STATUSES)[number];

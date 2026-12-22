@@ -10,7 +10,9 @@ import { seoPost, useSeoView } from "./api";
  *  - Buat gambar dengan AI (Google Gemini)
  *  - Sisipkan ke isi artikel di posisi kursor, ubah alt/keterangan, ganti berkas, hapus
  *  - Sisipkan video YouTube
- * Sisipkan & ubah alt hanya mengubah isian editor (tekan Simpan); Ganti & Hapus langsung tersimpan.
+ * Semua aksi yang mengubah isi artikel (Sisipkan, Ubah alt, Ganti, Hapus) LANGSUNG tersimpan — termasuk isian
+ * editor lain yang belum disimpan. Pada artikel yang sudah terbit, perubahan tampil di website ±5 menit kemudian.
+ * Berkas yang baru diunggah ditawarkan langsung untuk disisipkan: unggah saja tidak membuatnya tampil di artikel.
  */
 
 interface MediaItem {
@@ -69,13 +71,17 @@ export function ArticleMediaPanel({
   insertAtCursor,
   persist,
   afterPersist,
+  published = false,
 }: {
   contentId: string;
+  /** Artikel sudah terbit → perubahan langsung tampil di website. */
+  published?: boolean;
   body: string;
   setBody: (next: string) => void;
-  insertAtCursor: (line: string) => void;
-  /** Simpan isian editor dulu sebelum aksi yang mengubah artikel di server (ganti/hapus). */
-  persist: () => Promise<boolean>;
+  /** Sisipkan di posisi kursor; mengembalikan isi artikel yang baru. */
+  insertAtCursor: (line: string) => string;
+  /** Simpan isian editor (opsional dengan isi artikel terbaru) — dipanggil sebelum/sesudah aksi media. */
+  persist: (bodyOverride?: string) => Promise<boolean>;
   afterPersist: () => void;
 }) {
   const [data, reload] = useSeoView<{ items: MediaItem[]; geminiConfigured: boolean }>("media", `&id=${encodeURIComponent(contentId)}`);
@@ -102,15 +108,42 @@ export function ArticleMediaPanel({
     }
   };
 
+  /** Sisipkan baris-baris media lalu langsung simpan artikel. */
+  const commitInsert = async (lines: string[]) => {
+    if (!lines.length) return;
+    const next = insertAtCursor(lines.join("\n\n"));
+    if (await persist(next)) {
+      afterPersist();
+      await showAlert(`${lines.length > 1 ? `${lines.length} media` : "Media"} disisipkan & artikel tersimpan.${published ? " Tampil di website dalam ±5 menit." : " Tampil di website setelah artikel diterbitkan."}`);
+    }
+  };
+
   const onUpload = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
     const list = Array.from(files).slice(0, 10);
-    for (let i = 0; i < list.length; i++) await uploadOne(list[i], `Mengunggah ${list.length > 1 ? `${i + 1}/${list.length} ` : ""}${list[i].name}…`);
+    const done: { file: File; url: string }[] = [];
+    for (let i = 0; i < list.length; i++) {
+      const url = await uploadOne(list[i], `Mengunggah ${list.length > 1 ? `${i + 1}/${list.length} ` : ""}${list[i].name}…`);
+      if (url) done.push({ file: list[i], url });
+    }
     setProgress(null);
     setBusy(false);
     if (uploadRef.current) uploadRef.current.value = "";
     reload();
+    if (!done.length) return;
+    // Unggah saja belum membuat media tampil di artikel — tawarkan langsung disisipkan.
+    if (done.length === 1) {
+      const f = done[0];
+      const item: MediaItem = { name: f.file.name, path: "", url: f.url, kind: f.file.type.startsWith("video/") ? "video" : "image", size: f.file.size, createdAt: null };
+      if (await showConfirm("Berkas terunggah ke pustaka media. Sisipkan ke artikel sekarang (di posisi kursor terakhir)?", { confirmLabel: "Sisipkan" })) {
+        await insert(item, altFromName(f.file.name));
+      }
+      return;
+    }
+    if (await showConfirm(`${done.length} berkas terunggah. Sisipkan semuanya ke artikel sekarang (di posisi kursor terakhir)? Teks alt diambil dari nama berkas — bisa diubah lewat "Ubah alt".`, { confirmLabel: "Sisipkan semua" })) {
+      await commitInsert(done.map((f) => mdLine(f.url, altFromName(f.file.name), "")));
+    }
   };
 
   const insert = async (m: MediaItem, defaultAlt?: string) => {
@@ -123,7 +156,7 @@ export function ArticleMediaPanel({
     if (alt === null) return;
     const caption = await showPrompt("Keterangan di bawah media (opsional, boleh dikosongkan):", { title: "Sisipkan ke artikel", confirmLabel: "Sisipkan" });
     if (caption === null) return;
-    insertAtCursor(mdLine(m.url, alt, caption));
+    await commitInsert([mdLine(m.url, alt, caption)]);
   };
 
   const editMeta = async (m: MediaItem) => {
@@ -133,7 +166,9 @@ export function ArticleMediaPanel({
     if (alt === null) return;
     const caption = await showPrompt("Keterangan (kosongkan untuk menghapus):", { title: "Ubah alt & keterangan", defaultValue: match[2] ?? "", confirmLabel: "Terapkan" });
     if (caption === null) return;
-    setBody(body.replace(lineRe(m.url), mdLine(m.url, alt, caption)));
+    const next = body.replace(lineRe(m.url), mdLine(m.url, alt, caption));
+    setBody(next);
+    if (await persist(next)) afterPersist();
   };
 
   const remove = async (m: MediaItem) => {
@@ -194,7 +229,7 @@ export function ArticleMediaPanel({
     }
     const title = await showPrompt("Judul video:", { title: "Sisipkan video YouTube", required: true, confirmLabel: "Sisipkan" });
     if (!title) return;
-    insertAtCursor(mdLine(url.trim(), title, ""));
+    await commitInsert([mdLine(url.trim(), title, "")]);
   };
 
   return (
@@ -241,6 +276,12 @@ export function ArticleMediaPanel({
       )}
 
       {progress && <div className="text-xs text-cyan-300">{progress}</div>}
+
+      {items.some((m) => !body.includes(m.url)) && (
+        <p className="rounded border border-amber-400/30 bg-amber-400/5 px-2 py-1.5 text-xs text-amber-200">
+          {items.filter((m) => !body.includes(m.url)).length} media belum dipakai di isi artikel, jadi belum tampil di website. Letakkan kursor di isi artikel, lalu tekan &ldquo;Sisipkan&rdquo; pada media tersebut.
+        </p>
+      )}
 
       {items.length > 0 ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">

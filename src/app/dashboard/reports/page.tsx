@@ -247,8 +247,21 @@ function RentalTab({ outletId }: { outletId: string }) {
 }
 
 /** Laporan PC Gaming (tugas #12): pendapatan, jam main, dan okupansi per seat & per zona — termasuk seat yang belum dipakai. */
+/** Senin dulu (lebih lazim untuk jadwal outlet); indeks data 0 = Minggu. */
+const PC_HEAT_DAYS = [1, 2, 3, 4, 5, 6, 0];
+/** Warna sel jam sibuk menurut okupansi %. */
+function heatCellClass(v: number | null): string {
+  if (v === null) return "bg-transparent";
+  if (v <= 0) return "bg-white/[0.03]";
+  if (v < 20) return "bg-cyan-500/15";
+  if (v < 40) return "bg-cyan-500/30";
+  if (v < 60) return "bg-cyan-500/50";
+  if (v < 80) return "bg-amber-500/60";
+  return "bg-rose-500/70";
+}
+
 function PcGamingTab({ outletId }: { outletId: string }) {
-  const { t } = useDashboardLang();
+  const { t, lang } = useDashboardLang();
   const { formatMoney: rupiah } = useCurrency();
   const [data, setData] = useState<any>(null);
   const period = useReportPeriod();
@@ -262,6 +275,11 @@ function PcGamingTab({ outletId }: { outletId: string }) {
   const hours = (m: number) => `${(m / 60).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${t("reports.pc.hoursSuffix", "jam")}`;
   const pct = (v: number | null) => (v === null || v === undefined ? "—" : `${v}%`);
   const noZone = t("reports.pc.noZone", "Tanpa zona");
+  // Okupansi utama: terhadap jam buka (shift kasir) bila ada, selain itu terhadap 24 jam.
+  const hasOpen = data.occupancyOpenPct !== null && data.occupancyOpenPct !== undefined;
+  const occ = (row: { occupancyPct: number | null; occupancyOpenPct?: number | null }) => pct(hasOpen ? (row.occupancyOpenPct ?? null) : row.occupancyPct);
+  const dayName = (d: number) => new Date(Date.UTC(2026, 0, 4 + d)).toLocaleDateString(DATE_LOCALE[lang], { weekday: "short", timeZone: "UTC" });
+  const hourRange = (h: number) => `${String(h).padStart(2, "0")}.00–${String((h + 1) % 24).padStart(2, "0")}.00`;
 
   return (
     <div className="space-y-4">
@@ -273,8 +291,21 @@ function PcGamingTab({ outletId }: { outletId: string }) {
         <Card><div className="text-xs text-neutral-500">{t("reports.pc.playTime", "Total jam main")}</div><div className="text-xl font-bold">{hours(data.totalMinutes)}</div></Card>
         <Card>
           <div className="text-xs text-neutral-500">{t("reports.pc.occupancy", "Okupansi rata-rata")}</div>
-          <div className="text-xl font-bold">{pct(data.occupancyPct)}</div>
-          <div className="text-[11px] text-neutral-500">{t("reports.pc.occupancyBasis", "Dari 24 jam per hari × seat aktif")}</div>
+          {hasOpen ? (
+            <>
+              <div className="text-xl font-bold">{pct(data.occupancyOpenPct)}</div>
+              <div className="text-[11px] text-neutral-500">
+                {t("reports.pc.occupancyOpenBasis", "Dari jam buka (shift kasir): {h}").replace("{h}", hours(data.openMinutes ?? 0))}
+              </div>
+              <div className="text-[11px] text-neutral-500">{t("reports.pc.occupancy24", "Dasar 24 jam: {p}").replace("{p}", pct(data.occupancyPct))}</div>
+            </>
+          ) : (
+            <>
+              <div className="text-xl font-bold">{pct(data.occupancyPct)}</div>
+              <div className="text-[11px] text-neutral-500">{t("reports.pc.occupancyBasis", "Dari 24 jam per hari × seat aktif")}</div>
+              <div className="text-[11px] text-neutral-500">{t("reports.pc.occupancyNoShift", "Buka & tutup shift kasir untuk melihat okupansi terhadap jam buka.")}</div>
+            </>
+          )}
         </Card>
       </div>
 
@@ -290,7 +321,7 @@ function PcGamingTab({ outletId }: { outletId: string }) {
                   <td className="text-right">{z.seats}</td>
                   <td className="text-right">{z.sessionsCount}</td>
                   <td className="text-right">{hours(z.totalMinutes)}</td>
-                  <td className="text-right">{pct(z.occupancyPct)}</td>
+                  <td className="text-right">{occ(z)}</td>
                   <td className="text-right">{rupiah(z.revenuePerSeat)}</td>
                   <td className="text-right font-medium">{rupiah(z.revenue)}</td>
                 </tr>
@@ -303,7 +334,7 @@ function PcGamingTab({ outletId }: { outletId: string }) {
       <Card>
         <h2 className="font-medium mb-3">{t("reports.pc.perSeat", "Per seat PC")}</h2>
         <table className="w-full text-sm">
-          <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("reports.pc.seat", "Seat")}</th><th>{t("reports.pc.zone", "Zona")}</th><th className="text-right">{t("reports.table.sessions", "Sesi")}</th><th className="text-right">{t("reports.pc.playTime", "Total jam main")}</th><th className="text-right">{t("reports.rental.avgDuration", "Rata-rata Durasi")}</th><th className="text-right">{t("reports.pc.occupancyShort", "Okupansi")}</th><th className="text-right">{t("reports.table.revenue", "Pendapatan")}</th></tr></thead>
+          <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("reports.pc.seat", "Seat")}</th><th>{t("reports.pc.zone", "Zona")}</th><th className="text-right">{t("reports.table.sessions", "Sesi")}</th><th className="text-right">{t("reports.pc.playTime", "Total jam main")}</th><th className="text-right">{t("reports.rental.avgDuration", "Rata-rata Durasi")}</th><th className="text-right">{t("reports.pc.busiestHour", "Jam tersibuk")}</th><th className="text-right">{t("reports.pc.occupancyShort", "Okupansi")}</th><th className="text-right">{t("reports.table.revenue", "Pendapatan")}</th><th className="text-right" title={t("reports.pc.paybackHint", "Pendapatan seumur seat ÷ harga perolehan aset PC-nya (menu Fixed Asset).")}>{t("reports.pc.payback", "Balik modal")}</th></tr></thead>
           <tbody>
             {data.perUnit.map((u: any) => (
               <tr key={u.unitId} className="border-b border-neutral-900">
@@ -312,14 +343,69 @@ function PcGamingTab({ outletId }: { outletId: string }) {
                 <td className="text-right">{u.sessionsCount}</td>
                 <td className="text-right">{hours(u.totalMinutes)}</td>
                 <td className="text-right">{u.avgDurationMinutes} {t("reports.minutesSuffix", "menit")}</td>
-                <td className="text-right">{pct(u.occupancyPct)}</td>
+                <td className="text-right text-neutral-400">{u.busiestHour === null || u.busiestHour === undefined ? "—" : hourRange(u.busiestHour)}</td>
+                <td className="text-right">{occ(u)}</td>
                 <td className="text-right font-medium">{rupiah(u.revenue)}</td>
+                <td className={`text-right ${u.paybackPct !== null && u.paybackPct >= 100 ? "text-emerald-400" : "text-neutral-300"}`} title={u.assetCost ? `${rupiah(u.lifetimeRevenue ?? 0)} / ${rupiah(u.assetCost)}` : undefined}>
+                  {pct(u.paybackPct)}
+                </td>
               </tr>
             ))}
-            {data.perUnit.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-neutral-500">{t("reports.pc.noSeats", "Belum ada seat PC. Tambahkan di menu PC Gaming.")}</td></tr>}
+            {data.perUnit.length === 0 && <tr><td colSpan={9} className="py-4 text-center text-neutral-500">{t("reports.pc.noSeats", "Belum ada seat PC. Tambahkan di menu PC Gaming.")}</td></tr>}
           </tbody>
         </table>
+        {data.perUnit.length > 0 && data.perUnit.every((u: { assetCost: number | null }) => !u.assetCost) && (
+          <p className="mt-3 text-xs text-neutral-500">
+            {t("reports.pc.paybackEmpty", "Balik modal muncul setelah PC didaftarkan sebagai aset: Fixed Asset › Pembelian Aset › \"Isi dari seat PC Gaming\".")}
+          </p>
+        )}
       </Card>
+
+      {data.peakHours && (
+        <Card>
+          <h2 className="font-medium mb-1">{t("reports.pc.peakHours", "Jam sibuk")}</h2>
+          <p className="mb-3 text-xs text-neutral-500">{t("reports.pc.peakHoursHint", "Rata-rata seat PC yang terpakai per hari & jam (waktu outlet) selama periode ini. Pakai untuk menentukan jam happy hour, tarif malam, dan jadwal staf.")}</p>
+          {data.peakHours.top.length > 0 ? (
+            <div className="mb-3 flex flex-wrap gap-2 text-xs">
+              <span className="text-neutral-500">{t("reports.pc.peakTop", "Teramai:")}</span>
+              {data.peakHours.top.map((x: { day: number; hour: number; pct: number }) => (
+                <span key={`${x.day}-${x.hour}`} className="rounded-full bg-white/5 px-2 py-0.5">
+                  {dayName(x.day)} {hourRange(x.hour)} · {x.pct}%
+                </span>
+              ))}
+            </div>
+          ) : (
+            <p className="mb-3 text-xs text-neutral-500">{t("reports.pc.peakEmpty", "Belum ada sesi PC di periode ini.")}</p>
+          )}
+          <div className="overflow-x-auto">
+            <table className="border-separate border-spacing-[2px] text-[10px]">
+              <thead>
+                <tr>
+                  <th />
+                  {Array.from({ length: 24 }, (_, h) => (
+                    <th key={h} className="w-6 text-center font-normal text-neutral-500">{String(h).padStart(2, "0")}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PC_HEAT_DAYS.map((d) => (
+                  <tr key={d}>
+                    <td className="pr-2 text-neutral-400">{dayName(d)}</td>
+                    {data.peakHours.occupancy[d].map((v: number | null, h: number) => (
+                      <td key={h} title={`${dayName(d)} ${hourRange(h)}: ${pct(v)}`} className={`h-5 w-6 rounded-sm ${heatCellClass(v)}`} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-neutral-500">
+            <span>0%</span>
+            {[10, 30, 50, 70, 90].map((v) => <span key={v} className={`inline-block h-3 w-5 rounded-sm ${heatCellClass(v)}`} />)}
+            <span>100%</span>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

@@ -58,6 +58,7 @@ function MaintenancePageInner() {
     controller: t("maintenance.category.controller", "Controller / Aksesoris"),
     furniture: t("maintenance.category.furniture", "Furniture"),
     vehicle: t("maintenance.category.vehicle", "Kendaraan"),
+    pc: t("maintenance.category.pc", "PC Gaming / Komputer"),
     other: t("maintenance.category.other", "Lainnya"),
   };
   const STATUS_LABEL: Record<string, string> = {

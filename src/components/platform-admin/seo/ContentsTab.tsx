@@ -84,27 +84,32 @@ function EditorForm({ d, id, reload, onClose, onChanged }: { d: Detail; id: stri
   const [preview, setPreview] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const load = async () => reload();
-  /** Sisipkan satu baris media sebagai paragraf sendiri di posisi kursor (atau di akhir artikel). */
-  const insertAtCursor = (line: string) => {
+  /**
+   * Sisipkan baris media sebagai paragraf sendiri di posisi kursor (atau di akhir artikel). Mengembalikan isi
+   * artikel yang baru supaya panel Media bisa langsung menyimpannya (state React belum ter-update saat itu).
+   */
+  const insertAtCursor = (line: string): string => {
+    const body = form.bodyMd;
+    const el = bodyRef.current;
+    // Kursor terakhir di textarea tetap tercatat walau fokus pindah ke dialog; tanpa textarea (mode pratinjau) → akhir artikel.
+    const pos = el ? Math.min(el.selectionStart ?? body.length, body.length) : body.length;
+    const lineEnd = body.indexOf("\n", pos);
+    const at = lineEnd === -1 ? body.length : lineEnd;
+    const before = body.slice(0, at).replace(/\s+$/, "");
+    const after = body.slice(at).replace(/^\s+/, "");
+    const next = `${before}${before ? "\n\n" : ""}${line}${after ? `\n\n${after}` : "\n"}`;
     setPreview(false);
-    setForm((f) => {
-      const el = bodyRef.current;
-      // Kursor terakhir di textarea tetap tercatat walau fokus pindah ke dialog; tanpa textarea (mode pratinjau) → akhir artikel.
-      const pos = el ? Math.min(el.selectionStart ?? f.bodyMd.length, f.bodyMd.length) : f.bodyMd.length;
-      const lineEnd = f.bodyMd.indexOf("\n", pos);
-      const at = lineEnd === -1 ? f.bodyMd.length : lineEnd;
-      const before = f.bodyMd.slice(0, at).replace(/\s+$/, "");
-      const after = f.bodyMd.slice(at).replace(/^\s+/, "");
-      return { ...f, bodyMd: `${before}${before ? "\n\n" : ""}${line}${after ? `\n\n${after}` : "\n"}` };
-    });
+    setForm((f) => ({ ...f, bodyMd: next }));
+    return next;
   };
 
   const c = d.content;
   const issues = parse<{ level: string; message: string }[]>(c.seoIssuesJson, []);
 
-  const save = async (silent = false) => {
+  /** bodyOverride: isi artikel terbaru dari panel Media (sisipkan/ubah alt) yang belum masuk state. */
+  const save = async (silent = false, bodyOverride?: string) => {
     setBusy("save");
-    const r = await seoPost("updateContent", { id, patch: { ...form, faq, social, youtube: yt } });
+    const r = await seoPost("updateContent", { id, patch: { ...form, ...(bodyOverride !== undefined ? { bodyMd: bodyOverride } : {}), faq, social, youtube: yt } });
     setBusy(null);
     if (r) {
       await load();
@@ -252,7 +257,8 @@ function EditorForm({ d, id, reload, onClose, onChanged }: { d: Detail; id: stri
               body={form.bodyMd}
               setBody={(bodyMd) => setForm((f) => ({ ...f, bodyMd }))}
               insertAtCursor={insertAtCursor}
-              persist={() => save(true)}
+              persist={(bodyOverride) => save(true, bodyOverride)}
+              published={c.status === "published"}
               afterPersist={() => {
                 void load();
                 onChanged();
