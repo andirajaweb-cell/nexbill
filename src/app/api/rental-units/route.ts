@@ -64,6 +64,9 @@ export async function POST(req: NextRequest) {
         tvType: body.tvType ?? "smart_tv",
         hourlyRate: body.hourlyRate ?? 0,
         note: body.note ?? null,
+        // Modul PC Gaming (migrasi 0043): seat PC dikirim dengan unitKind "pc" + pcSpec; unit konsol tetap "console".
+        unitKind: body.unitKind === "pc" ? "pc" : "console",
+        pcSpec: typeof body.pcSpec === "string" && body.pcSpec.trim() ? body.pcSpec.trim().slice(0, 200) : null,
       })
       .returning();
     return NextResponse.json(row);

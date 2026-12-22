@@ -57,6 +57,7 @@ describe("rentalMappingKey", () => {
     expect(rentalMappingKey("ps5")).toBe("ps5");
     expect(rentalMappingKey("ps5_slim")).toBe("ps5"); // same collapsing behavior as ps4_pro
     expect(rentalMappingKey("ps6")).toBe("ps6");
+    expect(rentalMappingKey("pc")).toBe("pc"); // seat PC gaming → akun 4190 sendiri
   });
 
   it("falls back legacy/unknown console types (ps2, null, undefined) to the catch-all 'other' bucket", () => {

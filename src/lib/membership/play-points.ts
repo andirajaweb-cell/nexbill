@@ -2,7 +2,7 @@ import { db } from "@/db/client";
 import { loyaltyPlayPointRates } from "@/db/schema";
 import { eq, and } from "drizzle-orm";
 
-export type ConsoleType = "ps2" | "ps3" | "ps4" | "ps4_pro" | "ps5" | "ps5_slim" | "ps6" | "wii" | "xbox" | "driving_simulator";
+export type ConsoleType = "ps2" | "ps3" | "ps4" | "ps4_pro" | "ps5" | "ps5_slim" | "ps6" | "wii" | "xbox" | "driving_simulator" | "pc";
 
 /**
  * Default play-point rates (points awarded per finished, fully-paid rental session), keyed by
@@ -27,6 +27,8 @@ export const DEFAULT_PLAY_POINTS: Record<ConsoleType, number> = {
   wii: 3,
   xbox: 1,
   driving_simulator: 2,
+  // Seat PC gaming/warnet (modul PC Gaming): setara konsol modern. Bisa diubah per outlet.
+  pc: 1,
 };
 
 export async function getPlayPoints(outletId: string, consoleType: string): Promise<number> {

@@ -20,8 +20,13 @@
  * jadi penjaganya harus di hub, dan hub harus tahu persis apa yang mampu dilakukan tiap agent.
  */
 
-/** Setiap perintah yang dikenal hub. Perintah di luar daftar ini DITOLAK hub, tidak diteruskan. */
-export const RELAY_ACTIONS = ["turnOn", "turnOff", "getState", "openScreensaver", "switchHdmi", "getTvInfo"] as const;
+import { PC_RELAY_ACTIONS } from "@/lib/pc-agent/protocol";
+
+/**
+ * Setiap perintah yang dikenal hub. Perintah di luar daftar ini DITOLAK hub, tidak diteruskan.
+ * v1.9: aksi `pc*` untuk NEXBILL PC Agent (seat PC gaming/warnet) — lihat lib/pc-agent/protocol.ts.
+ */
+export const RELAY_ACTIONS = ["turnOn", "turnOff", "getState", "openScreensaver", "switchHdmi", "getTvInfo", ...PC_RELAY_ACTIONS] as const;
 export type RelayAction = (typeof RELAY_ACTIONS)[number];
 
 /**
@@ -52,7 +57,11 @@ export type RelayAction = (typeof RELAY_ACTIONS)[number];
  * "smart_tv_lan2" (agent v1.8+): juga TV VIDAA (Hisense/Toshiba, broker MQTT bawaan TV) dan Coocaa
  * (Coolita OS, protokol Coolink) dengan `tvPlatform` "vidaa"/"coocaa".
  */
-export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan", "smart_tv_lan2"] as const;
+/**
+ * "pc_lock" (agent v1.9+): mengunci/membuka NEXBILL PC Agent di seat PC gaming/warnet lewat LAN
+ * (aksi pcScan/pcPair/pcState/pcUnlock/pcLock/pcMessage/pcPower), termasuk lewat Kontrol Lokal.
+ */
+export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan", "smart_tv_lan2", "pc_lock"] as const;
 export type RelayCapability = (typeof RELAY_CAPABILITIES)[number];
 
 export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
@@ -62,6 +71,13 @@ export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
   openScreensaver: "open_screensaver",
   switchHdmi: "switch_hdmi",
   getTvInfo: "tv_info",
+  pcScan: "pc_lock",
+  pcPair: "pc_lock",
+  pcState: "pc_lock",
+  pcUnlock: "pc_lock",
+  pcLock: "pc_lock",
+  pcMessage: "pc_lock",
+  pcPower: "pc_lock",
 };
 
 /**
@@ -138,6 +154,9 @@ export type ActionCheck = { ok: true } | { ok: false; error: string };
 export function checkActionAllowed(capabilities: readonly RelayCapability[], action: RelayAction, agentVersion: string): ActionCheck {
   const needed = ACTION_REQUIRES[action];
   if (capabilities.includes(needed)) return { ok: true };
+  if (needed === "pc_lock") {
+    return { ok: false, error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol PC Gaming. Perbarui NexbillAgent ke versi 1.9 atau lebih baru.` };
+  }
   return {
     ok: false,
     error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum mendukung perintah "${action}". Perbarui NexbillAgent ke versi terbaru.`,

@@ -35,6 +35,18 @@ describe("pengelompokan", () => {
     expect(g[1].versions[2].files.map((f) => f.variant)).toEqual(["en", "id"]);
     expect(g[2].versions.map((v) => v.files[0].path)).toEqual(["/g/panduan-b.html", "/g/panduan-a.html"]);
   });
+  it("NexbillAgent .exe telanjang disembunyikan bila ada .zip versi sama; versi hanya-.exe tetap tampil", () => {
+    const g = groupDownloads([
+      e("/a/NexbillAgent-1.8.0.zip", "nexbill-agent", "1.8.0", "2026-12-20"),
+      e("/a/NexbillAgent-1.8.0.exe", "nexbill-agent", "1.8.0", "2026-12-21"),
+      e("/a/NexbillAgent-1.5.0.exe", "nexbill-agent", "1.5.0", "2026-11-24"),
+    ]);
+    const agent = g.find((x) => x.tool === "nexbill-agent")!;
+    const v180 = agent.versions.find((v) => v.version === "1.8.0")!;
+    expect(v180.files.map((f) => f.path)).toEqual(["/a/NexbillAgent-1.8.0.zip"]);
+    const v150 = agent.versions.find((v) => v.version === "1.5.0")!;
+    expect(v150.files.map((f) => f.path)).toEqual(["/a/NexbillAgent-1.5.0.exe"]);
+  });
   it("compareVersions, guideSlug, formatBytes", () => {
     expect(compareVersions("1.10.0", "1.9.9")).toBeGreaterThan(0);
     expect(compareVersions("1.4", "1.4.0")).toBe(0);

@@ -16,6 +16,7 @@ import { PlanCompare } from "./plan-compare";
 import { PricingWhatsappCta, WhatsappFab } from "./whatsapp-contact";
 import { DEMO_PUBLIC_EMAIL, DEMO_PUBLIC_PASSWORD } from "@/lib/demo-public";
 import { AppShowcase } from "./landing-showcase";
+import { TvControlSections } from "./landing-tv-control";
 import { LazyVideo } from "./lazy-video";
 
 // NOTE: a <Script src=".../model-viewer.min.js"> tag used to live in the JSX below, loaded
@@ -1212,6 +1213,10 @@ function LandingPageInner() {
           </div>
         </div>
       </section>
+
+      {/* SECTION: KONTROL TV TANPA ADB, NEXBILL TV, SEMUA MEREK TV, FITUR INTI, PELANGGAN, CEK KOMPATIBILITAS
+          (landing-tv-control.tsx, 2026-12-21) — klaim dijaga sesuai kode; tanpa menyebut pesaing. */}
+      <TvControlSections />
 
       {/* SECTION: GAP KOMPETITIF — "Hanya di NEXBILL" (diperbarui 2026-10-11; baris Kalender Bisnis
           ditambah 2026-11-02 dari tabel katalog yang dicek ulang 29 Okt 2026).

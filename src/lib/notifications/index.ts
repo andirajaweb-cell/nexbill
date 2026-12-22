@@ -15,7 +15,7 @@ import "@/lib/i18n/dict-staff";
 import "@/lib/i18n/dict-downloads";
 import { downloadManifestFiles, loadDownloadSettings } from "@/lib/downloads/server";
 import { downloadNotices } from "@/lib/downloads/settings";
-import { downloadGuideName, downloadToolName } from "@/lib/downloads/labels";
+import { downloadGuideName, downloadToolName, downloadToolNotice } from "@/lib/downloads/labels";
 
 export type NotificationSeverity = "info" | "warning" | "critical";
 
@@ -361,7 +361,7 @@ async function downloadItems(lang: LangCode): Promise<NotificationItem[]> {
       n.tool === "guides"
         ? translate(lang, "notifications.download.guideTitle", "{name} diperbarui").replace("{name}", downloadGuideName(n.path, tr))
         : translate(lang, "notifications.download.versionTitle", "{name} versi {version} tersedia").replace("{name}", downloadToolName(n.tool, tr)).replace("{version}", n.version ?? ""),
-    message: n.note ?? translate(lang, "notifications.download.message", "Unduh atau buka di menu Downloads. Versi sebelumnya tetap tersedia di sana."),
+    message: n.note ?? `${downloadToolNotice(n.tool, tr)} ${translate(lang, "notifications.download.message", "Unduh atau buka di menu Downloads. Versi sebelumnya tetap tersedia di sana.")}`,
     link: "/dashboard/downloads",
     createdAt: n.uploadedAt,
     read: false,

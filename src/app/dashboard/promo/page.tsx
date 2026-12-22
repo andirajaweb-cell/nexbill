@@ -4,12 +4,13 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
-import { fetchJsonArray } from "@/lib/api/fetch-json";
+import { fetchJsonArray, fetchJsonObject } from "@/lib/api/fetch-json";
 import { showAlert, showConfirm } from "@/lib/ui/dialog";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-promo";
 import { PageGuide } from "@/components/dashboard/PageGuide";
 import "@/lib/i18n/dict-setup";
+import "@/lib/i18n/dict-pc-rate";
 
 interface BundleItem {
   id?: string;
@@ -56,6 +57,13 @@ export default function PromoPage() {
   const [editBundle, setEditBundle] = useState<BundleItem[]>([]);
   const [editPickProductId, setEditPickProductId] = useState("");
   const [editPickQty, setEditPickQty] = useState(1);
+  // Modul PC Gaming aktif → paket bisa khusus seat PC (consoleType "pc").
+  const [pcEnabled, setPcEnabled] = useState(false);
+  useEffect(() => {
+    fetchJsonObject<{ flags: { key: string; effectiveEnabled: boolean }[] }>("/api/feature-flags")
+      .then((d) => setPcEnabled(!!d?.flags.find((f) => f.key === "PC_RENTAL_ENABLED")?.effectiveEnabled))
+      .catch(() => setPcEnabled(false));
+  }, []);
 
   const load = () => fetchJsonArray("/api/promos").then(setPromos);
   useEffect(() => {
@@ -184,6 +192,7 @@ export default function PromoPage() {
             <option value="ps3">PS3</option>
             <option value="ps4">PS4</option>
             <option value="ps5">PS5</option>
+            {(pcEnabled || form.consoleType === "pc") && <option value="pc">{t("promo.consolePc", "PC Gaming")}</option>}
           </select>
           <input type="number" className="rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-2 text-sm" placeholder={t("promo.durationPlaceholder", "Durasi (menit)")}
             value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })} />
@@ -234,6 +243,7 @@ export default function PromoPage() {
                     <option value="ps3">PS3</option>
                     <option value="ps4">PS4</option>
                     <option value="ps5">PS5</option>
+                    {(pcEnabled || editForm.consoleType === "pc") && <option value="pc">{t("promo.consolePc", "PC Gaming")}</option>}
                   </select>
                   <input type="number" className="rounded-lg bg-neutral-800 border border-neutral-700 px-3 py-2 text-sm" placeholder={t("promo.durationPlaceholder", "Durasi (menit)")}
                     value={editForm.durationMinutes} onChange={(e) => setEditForm({ ...editForm, durationMinutes: Number(e.target.value) })} />

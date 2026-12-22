@@ -7,6 +7,7 @@ const ctx = (role: StaffRole, extra: Partial<Parameters<typeof visibleNav>[0]> =
   can: (p: Permission) => (DEFAULT_ROLE_PERMISSIONS[role] ?? []).includes(p),
   homeRentalEnabled: true,
   ppobEnabled: true,
+  pcRentalEnabled: false,
   multiOutlet: false,
   ...extra,
 });
@@ -44,6 +45,9 @@ describe("visibleNav", () => {
 
   it("module switches and multi-outlet entry", () => {
     expect(hrefs(visibleNav(ctx("owner", { homeRentalEnabled: false, ppobEnabled: false })))).not.toContain("/dashboard/ppob");
+    expect(hrefs(visibleNav(ctx("owner")))).not.toContain("/dashboard/rentalPC");
+    expect(hrefs(visibleNav(ctx("owner", { pcRentalEnabled: true })))).toContain("/dashboard/rentalPC");
+    expect(hrefs(visibleNav(ctx("cashier", { pcRentalEnabled: true })))).toContain("/dashboard/rentalPC");
     expect(hrefs(visibleNav(ctx("owner", { multiOutlet: true })))).toContain("/dashboard/semua-outlet");
     expect(hrefs(visibleNav(ctx("cashier", { multiOutlet: true })))).not.toContain("/dashboard/semua-outlet");
     expect(hrefs(visibleNav(ctx("superuser")))).toContain("/dashboard/admin");

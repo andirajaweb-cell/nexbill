@@ -64,6 +64,36 @@ describe("buildLocalUnits", () => {
   });
 });
 
+describe("buildLocalUnits — seat PC (PC Agent, agent 1.9)", () => {
+  const KEY = "ir-aqaYBXAoeGM95ZjttH5RD2YiztlDPeLS2JBxbKz0";
+  const pc = (agent: string, extra: Record<string, unknown> = {}) =>
+    JSON.stringify({ relayAgentId: agent, pcId: "pc7f3a9c21d0e4b8aa", ip: "192.168.1.80", port: 8739, key: KEY, ...extra });
+
+  it("hands the PC (with its key) only to the agent that paired it", () => {
+    const units = [{ id: "p1", name: "PC-01", deviceId: "d1" }];
+    const mine = buildLocalUnits({ units, devices: [{ id: "d1", protocol: "pc_agent_relay", config: pc("a") }], screens: [], agentId: "a" });
+    expect(mine.covered).toEqual([{ id: "p1", name: "PC-01", device: { kind: "pc_agent", ip: "192.168.1.80", port: 8739, pcId: "pc7f3a9c21d0e4b8aa", key: KEY } }]);
+    const other = buildLocalUnits({ units, devices: [{ id: "d1", protocol: "pc_agent_relay", config: pc("a") }], screens: [], agentId: "b" });
+    expect(other.covered).toEqual([]);
+    expect(other.uncovered[0].reason).toBe("other_agent");
+  });
+
+  it("refuses a PC with a public IP or a broken pairing", () => {
+    const units = [{ id: "p1", name: "PC-01", deviceId: "d1" }, { id: "p2", name: "PC-02", deviceId: "d2" }];
+    const { covered, uncovered } = buildLocalUnits({
+      units,
+      devices: [
+        { id: "d1", protocol: "pc_agent_relay", config: pc("a", { ip: "8.8.8.8" }) },
+        { id: "d2", protocol: "pc_agent_relay", config: pc("a", { key: "pendek" }) },
+      ],
+      screens: [],
+      agentId: "a",
+    });
+    expect(covered).toEqual([]);
+    expect(uncovered.map((u) => u.reason)).toEqual(["no_local_ip", "unsupported"]);
+  });
+});
+
 describe("invalidRelayTvConfig (v1.6 Samsung/LG)", () => {
   it("accepts Android, Samsung and LG configs with an empty or valid MAC", () => {
     expect(invalidRelayTvConfig(tv("a"))).toBeNull();

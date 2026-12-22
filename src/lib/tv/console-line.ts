@@ -13,11 +13,12 @@ const LABEL: Record<string, string> = {
   xbox: "Xbox",
   wii: "Wii",
   driving_simulator: "Driving Simulator",
+  pc: "PC Gaming",
 };
 
 /** Keluarga untuk baris ringkas di screensaver (PS4 Pro → PS4, PS5 Slim → PS5). */
 const FAMILY: Record<string, string> = { ps4_pro: "ps4", ps5_slim: "ps5" };
-const ORDER = ["ps2", "ps3", "ps4", "ps5", "ps6", "xbox", "wii", "driving_simulator"];
+const ORDER = ["ps2", "ps3", "ps4", "ps5", "ps6", "xbox", "wii", "driving_simulator", "pc"];
 
 export function consoleLabel(type: string | null | undefined): string | null {
   if (!type) return null;

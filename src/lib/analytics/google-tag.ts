@@ -14,7 +14,11 @@ export const GOOGLE_TAG_ENABLED = /^GTM-[A-Z0-9]+$/.test(GTM_ID);
 
 const CONSENT_COOKIE = "nb_cookie_consent";
 
-/** Skrip inline sebelum gtm.js: dataLayer, gtag(), consent default (ikut pilihan yang tersimpan), gtag('js'). */
+/**
+ * Skrip inline sebelum gtm.js: dataLayer, gtag(), consent default (ikut pilihan yang tersimpan), lalu event
+ * `gtm.js` + `gtm.start` PERSIS seperti snippet resmi GTM — event inilah yang menjalankan pemicu "All Pages"
+ * (Page View) di container. Consent default HARUS lebih dulu supaya tag pertama sudah tahu status izinnya.
+ */
 export function googleTagBootstrapScript(): string {
   return [
     "window.dataLayer=window.dataLayer||[];",
@@ -23,6 +27,7 @@ export function googleTagBootstrapScript(): string {
     `var nbOk=/(?:^|; )${CONSENT_COOKIE}=accepted(?:;|$)/.test(document.cookie);`,
     "var nbC=nbOk?'granted':'denied';",
     "gtag('consent','default',{ad_storage:nbC,analytics_storage:nbC,ad_user_data:nbC,ad_personalization:nbC,wait_for_update:500});",
+    "dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});",
     "gtag('js',new Date());",
   ].join("");
 }

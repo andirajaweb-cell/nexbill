@@ -14,6 +14,7 @@ import { showAlert, showConfirm } from "@/lib/ui/dialog";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import "@/lib/i18n/dict-devices";
 import "@/lib/i18n/dict-devices-cozylife";
+import "@/lib/i18n/dict-pc-agent";
 import { DeviceSetupGuide } from "./setup-guide";
 import { LocalControlCard } from "./local-control-card";
 import { DeviceMethodsAndRisks } from "./methods-and-risks";
@@ -85,6 +86,7 @@ const PROTOCOL_LABEL_KEYS: Record<string, { key: string; fallback: string }> = {
   android_tv_relay: { key: "devices.form.protocol.tv", fallback: "TV (Android/Google TV, Samsung, LG)" },
   android_tv_adb: { key: "devices.form.protocol.androidTvAdb", fallback: "Android TV / Google TV (ADB Jaringan langsung)" },
   cozylife_relay: { key: "devices.form.protocol.cozylife", fallback: "Smart plug CozyLife (lewat NexbillAgent)" },
+  pc_agent_relay: { key: "devices.form.protocol.pcAgent", fallback: "PC Gaming — NEXBILL PC Agent (lewat NexbillAgent)" },
 };
 
 /** Pulls { deviceId, switchCode, accountId } out of a device's config JSON — malformed/empty config just reads as "unset" rather than throwing. */

@@ -1,4 +1,4 @@
-import { computeSessionCharge } from "@/lib/rental/charge";
+import { computeSessionCharge, effectiveRoundingMinutes } from "@/lib/rental/charge";
 import { pickPricingRule, ruleRateFor, type PricingRuleInput } from "@/lib/rental/rate-rules";
 import type { OfflineAction } from "./protocol";
 import type { OfflineLocalControl } from "@/lib/relay/local-control";
@@ -21,6 +21,8 @@ export interface SnapUnit {
   hourlyRate: number;
   status: string;
   hasDevice: boolean;
+  /** Pembulatan billing seat ini (rental_units.billing_rounding_minutes); kosong = ikut outlet. */
+  roundingMinutes?: number | null;
 }
 
 export interface SnapSession {
@@ -216,7 +218,8 @@ export function deriveLocalState(snapshot: OfflineSnapshot, actions: OfflineActi
         const s = sessions.get(a.sessionId);
         if (!s) break;
         sessions.delete(a.sessionId);
-        finished.push({ session: s, endedAt: a.at, estimate: estimateSession(s, rounding, Date.parse(a.at)), cashPaid: 0 });
+        const unitRounding = effectiveRoundingMinutes(unitById.get(s.rentalUnitId)?.roundingMinutes, rounding);
+        finished.push({ session: s, endedAt: a.at, estimate: estimateSession(s, unitRounding, Date.parse(a.at)), cashPaid: 0 });
         break;
       }
       case "payCash": {

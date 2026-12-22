@@ -325,7 +325,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Memilih cara kawalan yang tepat",
         steps: [
           "Android TV / Google TV → gunakan NexbillAgent (tanpa alat tambahan). TV boleh dihidupkan, dimatikan, dan ditukar ke HDMI PlayStation secara automatik.",
-          "TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) → gunakan NexbillAgent melalui WiFi (tanpa smart plug): TV bertukar ke HDMI konsol apabila sesi bermula dan siap sedia apabila tamat. Pasangkan sekali di skrin \"NEXBILL - Hubungkan TV\" pada PC agent.",
+          "TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) → gunakan NexbillAgent melalui WiFi (tanpa smart plug): TV bertukar ke HDMI konsol apabila sesi bermula dan siap sedia apabila tamat. Pasangkan sekali di skrin \"NEXBILL - Hubungkan TV\" pada PC agent. Smart plug masih boleh digunakan sebagai alternatif jika lebih praktikal (cth. tiada PC yang sentiasa hidup) atau sebagai laluan sandaran.",
           "TV analog/tiub, TV digital biasa, dan smart TV lain yang belum disokong (cth. Viva OS) → memerlukan smart plug yang memutuskan/menyambung bekalan elektriknya.",
           "Jika outlet mempunyai unit dengan TV bukan Android yang belum disambungkan ke smart plug, halaman ini memaparkan amaran dan butang \"Lihat Cadangan Smart Plug\" ke produk yang sesuai.",
         ],
@@ -545,7 +545,7 @@ export const OPERASIONAL: HelpCategory[] = [
       "Satu TV hanya untuk satu outlet: TV yang masih berdaftar di outlet lain ditolak semasa pairing. Untuk memindahkan TV ke outlet lain, Pemilik outlet lama mesti memadam skrin TV itu di Tetapan → TV Screensaver terlebih dahulu (pautan yang tidak aktif lebih 30 hari dilepaskan secara automatik).",
       "Satu skrin hanya untuk satu TV: memasukkan kod baharu untuk skrin yang sama pada TV lain akan memutuskan TV sebelumnya.",
       "Jangan kongsi PIN skrin dengan pelanggan. Lupa PIN → Pemilik/Pengurus menukarnya di Tetapan → TV Screensaver.",
-      "TV bukan Android (VIDAA, webOS, Tizen) tidak boleh memasang aplikasi ini — gunakan NexbillAgent (Samsung, LG, VIDAA, Coocaa) atau palam pintar di Kawalan Peranti.",
+      "TV bukan Android (VIDAA, webOS, Tizen) tidak boleh memasang aplikasi ini — gunakan NexbillAgent (Samsung, LG, VIDAA, Coocaa), atau palam pintar di Kawalan Peranti sebagai alternatif yang lebih mudah.",
     ],
     roles: "Juruwang memasang aplikasi, memasukkan kod pairing dan menggunakan panel juruwang di TV. Membuat skrin & kod pairing serta menetapkan PIN skrin: Pemilik, Superuser, Pengurus.",
   },

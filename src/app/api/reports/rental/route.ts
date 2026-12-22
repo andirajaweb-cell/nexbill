@@ -16,7 +16,10 @@ export async function GET(req: NextRequest) {
     const outletId = session.outletId;
     // "YYYY-MM-DD" → batas hari WIB (lib/reports/range.ts) — dulu hari terakhir periode hilang.
     const { from, to } = normalizeReportRange(req.nextUrl.searchParams.get("from"), req.nextUrl.searchParams.get("to"));
-    return NextResponse.json(await computeRentalReport(outletId, from, to));
+    // kind=console → unit PS saja (tab Rental); kind=pc → seat PC (tab PC Gaming); kosong → semua.
+    const kindParam = req.nextUrl.searchParams.get("kind");
+    const kind = kindParam === "pc" || kindParam === "console" ? kindParam : undefined;
+    return NextResponse.json(await computeRentalReport(outletId, from, to, kind));
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   }

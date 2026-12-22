@@ -10,6 +10,7 @@ import { resolveTuyaDeviceConfig } from "@/lib/devices/tuya-accounts-service";
 import { hasInvalidTasmotaLocalIp, invalidRelayTvConfig } from "@/lib/relay/local-control";
 import { checkFallbackDevice } from "@/lib/devices/failover-service";
 import { invalidCozylifeConfig } from "@/lib/devices/cozylife";
+import { PC_DEVICE_PROTOCOL, redactDeviceConfig } from "@/lib/pc-agent/protocol";
 
 /**
  * All outlets share ONE physical MQTT broker (single global MQTT_BROKER_URL env var — see
@@ -40,7 +41,8 @@ export async function GET() {
     // Always the caller's own outlet — never trust a client-supplied outletId here, this
     // includes device control endpoints.
     const rows = await db.select().from(devices).where(eq(devices.outletId, session.outletId));
-    return NextResponse.json(rows);
+    // Kunci perangkat seat PC (hasil pairing) tidak pernah dikirim ke browser.
+    return NextResponse.json(rows.map((r) => ({ ...r, config: redactDeviceConfig(r.protocol, r.config) })));
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
   }
@@ -54,6 +56,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Role kamu tidak punya izin menambah perangkat." }, { status: 403 });
     }
     const body = await req.json();
+    // Seat PC dibuat oleh pairing (POST /api/rental-pc/pair) yang menyimpan kunci perangkat hasil ECDH —
+    // tidak bisa dibuat manual dari Kontrol Perangkat.
+    if (body.protocol === PC_DEVICE_PROTOCOL) {
+      return NextResponse.json({ error: "PC Gaming dipasangkan dari halaman PC Gaming (tombol Pasangkan PC)." }, { status: 400 });
+    }
     // Trial/subscription gate — smart-plug protocols are blocked pre-purchase,
     // TV protocols are allowed without a device cap during trial. See
     // lib/subscription/service.ts for the full rule set.

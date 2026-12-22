@@ -25,6 +25,7 @@ registerDict({
   "nav.group.admin": { id: "Pengaturan & Bantuan", en: "Settings & Help", ms: "Tetapan & Bantuan", th: "ตั้งค่าและช่วยเหลือ", fil: "Settings at Tulong", vi: "Cài đặt & Trợ giúp" },
   "nav.summary": { id: "Ringkasan", en: "Overview", ms: "Ringkasan", th: "ภาพรวม", fil: "Buod", vi: "Tổng quan" },
   "nav.rental": { id: "Rental PS", en: "PS Rental", ms: "Sewa PS", th: "เช่า PS", fil: "Upa ng PS", vi: "Cho thuê PS" },
+  "nav.rentalPc": { id: "PC Gaming / Warnet", en: "PC Gaming / Net Café", ms: "PC Gaming / Siber", th: "PC Gaming / ร้านเน็ต", fil: "PC Gaming / Net Café", vi: "PC Gaming / Quán net" },
   "nav.billingBoard": { id: "Live Billing Board", en: "Live Billing Board", ms: "Papan Bil Langsung", th: "บอร์ดบิลสด", fil: "Live Billing Board", vi: "Bảng tính giờ trực tiếp" },
   "nav.booking": { id: "Booking", en: "Booking", ms: "Tempahan", th: "การจอง", fil: "Pagpapareserba", vi: "Đặt chỗ" },
   "nav.pos": { id: "Kasir (POS)", en: "Cashier (POS)", ms: "Juruwang (POS)", th: "แคชเชียร์ (POS)", fil: "Cashier (POS)", vi: "Thu ngân (POS)" },

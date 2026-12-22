@@ -31,6 +31,7 @@ export const NAV_GROUPS: { id: NavGroup; key: string; fallback: string }[] = [
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", key: "nav.summary", group: "operations" },
   { href: "/dashboard/rental", key: "nav.rental", group: "operations" },
+  { href: "/dashboard/rentalPC", key: "nav.rentalPc", group: "operations" },
   { href: "/dashboard/billing-board", key: "nav.billingBoard", group: "operations" },
   { href: "/dashboard/booking", key: "nav.booking", group: "operations", anyOf: ["manage_bookings"] },
   { href: "/dashboard/pos", key: "nav.pos", group: "operations" },
@@ -77,6 +78,8 @@ export interface NavContext {
   can: (p: Permission) => boolean;
   homeRentalEnabled: boolean;
   ppobEnabled: boolean;
+  /** Modul PC Gaming/Warnet (flag PC_RENTAL_ENABLED). Papan /dashboard/rentalPC disembunyikan bila OFF. */
+  pcRentalEnabled: boolean;
   /** Akun yang terhubung ke lebih dari satu outlet → menu "Semua Outlet". */
   multiOutlet: boolean;
 }
@@ -88,6 +91,7 @@ export function visibleNav(ctx: NavContext): { group: (typeof NAV_GROUPS)[number
   const allowed = (it: NavItem) => {
     if (it.href === "/dashboard/home-rental" && !ctx.homeRentalEnabled) return false;
     if (it.href === "/dashboard/ppob" && !ctx.ppobEnabled) return false;
+    if (it.href === "/dashboard/rentalPC" && !ctx.pcRentalEnabled) return false;
     if (superuser) return true;
     if (kitchenOnly) return KITCHEN_ONLY.has(it.href);
     // AI Business Assistant: Owner/Superuser saja (assertAiRoleAllowed di server).

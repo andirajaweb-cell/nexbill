@@ -597,7 +597,7 @@ export const STARTER_ANSWERS: StarterAnswer[] = [
     topic: "Kontrol perangkat (Agent & smart plug)",
     question: "Cara kontrol TV mana yang cocok untuk outlet saya?",
     answer:
-      "Android TV / Google TV: paling mudah aplikasi NEXBILL TV (tanpa PC/ADB). Alternatif: Relay Agent (NexbillAgent di PC Windows atau HP Android) yang menyalakan/mematikan TV lewat jaringan. TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa: NexbillAgent di PC lewat WiFi, tanpa smart plug. TV analog, TV digital biasa, dan smart TV lain: smart plug yang memutus/menyambung listriknya. Tanpa kontrol pun sesi tetap berjalan; TV dinyalakan manual dengan remote.",
+      "Android TV / Google TV: paling mudah aplikasi NEXBILL TV (tanpa PC/ADB). Alternatif: Relay Agent (NexbillAgent di PC Windows atau HP Android) yang menyalakan/mematikan TV lewat jaringan. TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa: NexbillAgent di PC lewat WiFi, tanpa smart plug (smart plug tetap bisa jadi alternatif yang lebih praktis atau jalur cadangan). TV analog, TV digital biasa, dan smart TV lain: smart plug yang memutus/menyambung listriknya. Tanpa kontrol pun sesi tetap berjalan; TV dinyalakan manual dengan remote.",
   },
   {
     key: "agent-token",

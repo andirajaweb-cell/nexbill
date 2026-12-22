@@ -33,6 +33,20 @@ export function downloadToolDesc(tool: DownloadTool, t: T): string {
   }
 }
 
+/** Satu baris di notifikasi rilis: untuk apa & di mana dipasang (siapa yang perlu mengunduh). */
+export function downloadToolNotice(tool: DownloadTool, t: T): string {
+  switch (tool) {
+    case "nexbill-tv":
+      return t("downloads.tool.nexbill-tv.notice", "Dipasang di TV Android bilik (bukan di PC), untuk outlet yang pakai Android/Google TV. Di TV, pasang lewat aplikasi Downloader: nexbill.id/tvapk.");
+    case "nexbill-agent":
+      return t("downloads.tool.nexbill-agent.notice", "Dipasang di PC Windows kasir. Perbarui bila agent lama belum bisa mengontrol TV Samsung, LG, VIDAA, atau Coocaa — begitu terpasang, versi berikutnya datang sendiri.");
+    case "guides":
+      return t("downloads.tool.guides.notice", "Panduan untuk pemilik, kasir, dan teknisi — buka di browser atau simpan sebagai PDF.");
+    default:
+      return t("downloads.tool.ps3-driver.notice", "Dipasang di PC Windows bila stik PS3 tidak terbaca di warnet/PC. Tidak perlu untuk konsol PlayStation biasa.");
+  }
+}
+
 /** Nama panduan; panduan baru tanpa terjemahan memakai nama berkasnya. */
 export function downloadGuideName(path: string, t: T): string {
   const slug = guideSlug(path);

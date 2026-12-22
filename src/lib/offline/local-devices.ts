@@ -27,6 +27,12 @@ export interface AgentCommandBody {
   power?: "on" | "off";
   /** Sisa waktu relatif (ms); null = tanpa batas waktu. */
   remainingMs?: number | null;
+  /**
+   * Sesi baru saja DIJEDA. Agent 1.9+ mengunci seat PC ("DIJEDA"); TV/plug tetap seperti biasa (menyala),
+   * dan agent lama mengabaikan kolom ini. Tanpa penanda ini `remainingMs: null` saat jeda tidak bisa
+   * dibedakan dari "main bebas" — PC yang ditinggal akan terbuka tanpa batas.
+   */
+  paused?: boolean;
 }
 
 export interface PlannedCommand {
@@ -73,7 +79,7 @@ export function planDeviceCommands(
       const turnOn = s.origin === "offline" && s.status === "running";
       out.push({ unitId: u.id, body: turnOn ? { power: "on", remainingMs } : { remainingMs }, next });
     } else if (prev.status !== s.status) {
-      out.push({ unitId: u.id, body: s.status === "running" ? { power: "on", remainingMs } : { remainingMs: null }, next });
+      out.push({ unitId: u.id, body: s.status === "running" ? { power: "on", remainingMs } : { remainingMs: null, paused: true }, next });
     } else if (prev.endsAt !== endsAt) {
       out.push({ unitId: u.id, body: { remainingMs }, next });
     }

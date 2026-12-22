@@ -291,7 +291,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       addonTag: "Opsional", addonTitle: "Smart Plug Terintegrasi Sistem NEXBILL", addonFromPrefix: "Mulai dari ", addonPriceSuffix: "/unit, sekali beli",
       addonDesc: "Satu-satunya biaya di luar langganan — untuk kontrol otomatis nyala/mati TV & konsol",
       compatNeedLabel: "Perlu Smart Plug:", compatNeedText: "TV analog/tabung, TV digital biasa, & smart TV lain yang belum didukung (mis. Viva OS)",
-      compatSkipLabel: "Tidak perlu:", compatSkipText: "Android TV, TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) — dikontrol langsung lewat software NEXBILL (TV masuk standby lewat WiFi)",
+      compatSkipLabel: "Tidak perlu:", compatSkipText: "Android TV, TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) — dikontrol langsung lewat software NEXBILL (TV masuk standby lewat WiFi); smart plug tetap bisa jadi alternatif atau jalur cadangan",
     },
     faq: {
       kicker: "FAQ", headline: "Pertanyaan yang wajar ditanyakan sebelum pakai NEXBILL.",
@@ -529,7 +529,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       addonTag: "Optional", addonTitle: "Smart Plug Integrated with NEXBILL", addonFromPrefix: "Starting from ", addonPriceSuffix: "/unit, one-time purchase",
       addonDesc: "The only cost beyond your subscription — for automatic TV & console on/off control",
       compatNeedLabel: "Smart Plug needed:", compatNeedText: "Analog/CRT TVs, standard digital TVs, & other smart TVs not yet supported (e.g. Viva OS)",
-      compatSkipLabel: "Not needed:", compatSkipText: "Android TV, Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) and Coocaa (Coolita OS) TVs — controlled directly through NEXBILL's software (the TV goes to standby over WiFi)",
+      compatSkipLabel: "Not needed:", compatSkipText: "Android TV, Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) and Coocaa (Coolita OS) TVs — controlled directly through NEXBILL's software (the TV goes to standby over WiFi); a smart plug can still serve as an alternative or backup path",
     },
     faq: {
       kicker: "FAQ", headline: "Fair questions to ask before using NEXBILL.",
@@ -767,7 +767,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       addonTag: "Pilihan", addonTitle: "Smart Plug Bersepadu dengan Sistem NEXBILL", addonFromPrefix: "Bermula dari ", addonPriceSuffix: "/unit, bayaran sekali",
       addonDesc: "Satu-satunya kos di luar langganan — untuk kawalan automatik hidup/mati TV & konsol",
       compatNeedLabel: "Perlukan Smart Plug:", compatNeedText: "TV analog/tiub, TV digital biasa, & smart TV lain yang belum disokong (cth. Viva OS)",
-      compatSkipLabel: "Tidak perlu:", compatSkipText: "Android TV, TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) — dikawal terus melalui perisian NEXBILL (TV masuk siap sedia melalui WiFi)",
+      compatSkipLabel: "Tidak perlu:", compatSkipText: "Android TV, TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), dan Coocaa (Coolita OS) — dikawal terus melalui perisian NEXBILL (TV masuk siap sedia melalui WiFi); smart plug masih boleh jadi alternatif atau laluan sandaran",
     },
     faq: {
       kicker: "Soalan Lazim", headline: "Soalan wajar ditanya sebelum guna NEXBILL.",
@@ -1008,7 +1008,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       addonTag: "ทางเลือกเสริม", addonTitle: "สมาร์ทปลั๊กที่เชื่อมต่อกับระบบ NEXBILL", addonFromPrefix: "เริ่มต้นที่ ", addonPriceSuffix: "/ชิ้น ซื้อครั้งเดียว",
       addonDesc: "ค่าใช้จ่ายเดียวนอกเหนือจากค่าสมัครสมาชิก — สำหรับควบคุมเปิด/ปิดทีวีและเครื่องเล่นอัตโนมัติ",
       compatNeedLabel: "ต้องใช้สมาร์ทปลั๊ก:", compatNeedText: "ทีวีอนาล็อก/จอตู้ ทีวีดิจิทัลทั่วไป และสมาร์ททีวีอื่นที่ยังไม่รองรับ (เช่น Viva OS)",
-      compatSkipLabel: "ไม่จำเป็น:", compatSkipText: "Android TV, ทีวี Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) และ Coocaa (Coolita OS) — ควบคุมได้โดยตรงผ่านซอฟต์แวร์ NEXBILL (ทีวีเข้าสแตนด์บายผ่าน WiFi)",
+      compatSkipLabel: "ไม่จำเป็น:", compatSkipText: "Android TV, ทีวี Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) และ Coocaa (Coolita OS) — ควบคุมได้โดยตรงผ่านซอฟต์แวร์ NEXBILL (ทีวีเข้าสแตนด์บายผ่าน WiFi) ยังใช้สมาร์ทปลั๊กเป็นทางเลือกหรือเส้นทางสำรองได้",
     },
     faq: {
       kicker: "คำถามที่พบบ่อย", headline: "คำถามที่ควรถามก่อนใช้ NEXBILL",
@@ -1249,7 +1249,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       addonTag: "Tùy chọn", addonTitle: "Smart Plug Tích hợp với Hệ thống NEXBILL", addonFromPrefix: "Bắt đầu từ ", addonPriceSuffix: "/thiết bị, mua một lần",
       addonDesc: "Chi phí duy nhất ngoài gói đăng ký — dùng để điều khiển bật/tắt TV & máy chơi game tự động",
       compatNeedLabel: "Cần Smart Plug:", compatNeedText: "TV analog/CRT, TV kỹ thuật số thông thường, & smart TV khác chưa được hỗ trợ (vd. Viva OS)",
-      compatSkipLabel: "Không cần:", compatSkipText: "Android TV, TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) và Coocaa (Coolita OS) — điều khiển trực tiếp qua phần mềm NEXBILL (TV về chế độ chờ qua WiFi)",
+      compatSkipLabel: "Không cần:", compatSkipText: "Android TV, TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) và Coocaa (Coolita OS) — điều khiển trực tiếp qua phần mềm NEXBILL (TV về chế độ chờ qua WiFi); vẫn có thể dùng ổ cắm thông minh làm phương án thay thế hoặc dự phòng",
     },
     faq: {
       kicker: "Hỏi đáp", headline: "Những câu hỏi nên đặt ra trước khi dùng NEXBILL.",
@@ -1490,7 +1490,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
       addonTag: "Opsyonal", addonTitle: "Smart Plug na Naka-integrate sa Sistema ng NEXBILL", addonFromPrefix: "Simula sa ", addonPriceSuffix: "/unit, isang beses na bili",
       addonDesc: "Ang tanging gastos sa labas ng subscription — para sa automatic na on/off na kontrol ng TV & konsol",
       compatNeedLabel: "Kailangan ang Smart Plug:", compatNeedText: "Analog/tube TV, karaniwang digital TV, & ibang smart TV na hindi pa suportado (hal. Viva OS)",
-      compatSkipLabel: "Hindi kailangan:", compatSkipText: "Android TV, Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), at Coocaa (Coolita OS) na TV — direktang kinokontrol ng software ng NEXBILL (nag-standby ang TV sa WiFi)",
+      compatSkipLabel: "Hindi kailangan:", compatSkipText: "Android TV, Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba), at Coocaa (Coolita OS) na TV — direktang kinokontrol ng software ng NEXBILL (nag-standby ang TV sa WiFi); puwede pa ring gumamit ng smart plug bilang alternatibo o backup",
     },
     faq: {
       kicker: "FAQ", headline: "Mga tanong na makatwirang itanong bago gamitin ang NEXBILL.",

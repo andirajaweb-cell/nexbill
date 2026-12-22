@@ -1,4 +1,5 @@
 import { isLanTvPlatform, isPrivateLanIPv4, normalizeMac, validateTvPlatform, type LanTvPlatform } from "./capabilities";
+import { validatePcId, validatePcKey, validatePcPort } from "@/lib/pc-agent/protocol";
 
 /**
  * Kontrol Lokal — TV & smart plug tetap bisa dinyalakan/dimatikan saat INTERNET outlet putus tapi
@@ -29,7 +30,12 @@ export const LOCAL_CONTROL_PORT = 8737;
 export type LocalDevice =
   | { kind: "android_tv"; ip: string; port: number; hdmiPort: number | null; platform?: LanTvPlatform; mac?: string }
   | { kind: "tasmota"; ip: string }
-  | { kind: "cozylife"; ip: string };
+  | { kind: "cozylife"; ip: string }
+  /**
+   * Agent 1.9+: NEXBILL PC Agent (seat PC gaming). "on" = buka + sisa waktu, "off" = kunci, jeda = kunci
+   * "DIJEDA" (lib/pc-agent/protocol.ts). `key` hanya dikirim ke agent yang memasangkan PC itu (WSS).
+   */
+  | { kind: "pc_agent"; ip: string; port: number; pcId: string; key: string };
 
 export interface LocalControlUnit {
   id: string;
@@ -147,6 +153,8 @@ export function withTasmotaLocalIp(config: string | null, ip: string | null): st
  * - Tasmota: oleh agent mana pun di outlet, asal IP lokal plug diketahui.
  * - CozyLife (cozylife_relay): hanya oleh agent yang dipilih di perangkat itu (agent yang satu LAN
  *   dengan plug-nya). Agent lama tanpa dukungan CozyLife mengabaikan unit ini.
+ * - PC Agent (pc_agent_relay): hanya oleh agent yang memasangkan PC itu — kunci perangkatnya hanya
+ *   dibagikan ke agent tersebut.
  * - Tuya/eWeLink: tidak bisa (perintah lewat cloud pabrikan).
  */
 export function buildLocalUnits(input: {
@@ -200,6 +208,17 @@ export function buildLocalUnits(input: {
       if (cfg.relayAgentId !== input.agentId) uncovered.push({ ...base, reason: "other_agent" });
       else if (!isPrivateLanIPv4(cfg.ip)) uncovered.push({ ...base, reason: "no_local_ip" });
       else covered.push({ id: unit.id, name: unit.name, device: { kind: "cozylife", ip: (cfg.ip as string).trim() } });
+      continue;
+    }
+    if (device.protocol === "pc_agent_relay") {
+      const cfg = parseJson(device.config);
+      const pcId = validatePcId(cfg.pcId);
+      const key = validatePcKey(cfg.key);
+      const port = validatePcPort(cfg.port);
+      if (cfg.relayAgentId !== input.agentId) uncovered.push({ ...base, reason: "other_agent" });
+      else if (!isPrivateLanIPv4(cfg.ip)) uncovered.push({ ...base, reason: "no_local_ip" });
+      else if (!pcId || !key || port === null) uncovered.push({ ...base, reason: "unsupported" });
+      else covered.push({ id: unit.id, name: unit.name, device: { kind: "pc_agent", ip: (cfg.ip as string).trim(), port, pcId, key } });
       continue;
     }
     if (device.protocol === "tasmota_mqtt") {

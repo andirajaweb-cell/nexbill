@@ -6,7 +6,9 @@ export type DeviceProtocol =
   | "android_tv_adb"
   | "android_tv_relay"
   /** v1.7: smart plug CozyLife lewat NexbillAgent di LAN (lib/devices/cozylife.ts). */
-  | "cozylife_relay";
+  | "cozylife_relay"
+  /** v1.9: NEXBILL PC Agent di seat PC gaming/warnet lewat NexbillAgent (lib/devices/adapters/pc-agent-relay.ts). */
+  | "pc_agent_relay";
 export type DevicePowerState = "on" | "off" | "unknown";
 
 export interface DeviceRecord {

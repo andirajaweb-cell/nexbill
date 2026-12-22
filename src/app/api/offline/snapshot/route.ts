@@ -61,7 +61,7 @@ export async function GET() {
       serverTime: new Date().toISOString(),
       outlet: { id: outlet.id, name: outlet.name, billingRoundingMinutes: outlet.billingRoundingMinutes ?? 1 },
       staff: { id: session.sub, name: session.name },
-      units: unitRows.map((u) => ({ id: u.id, name: u.name, consoleType: u.consoleType, hourlyRate: u.hourlyRate, status: u.status, hasDevice: !!u.deviceId })),
+      units: unitRows.map((u) => ({ id: u.id, name: u.name, consoleType: u.consoleType, hourlyRate: u.hourlyRate, status: u.status, hasDevice: !!u.deviceId, roundingMinutes: u.billingRoundingMinutes ?? null })),
       sessions: sessionRows.map((s) => ({
         id: s.id,
         rentalUnitId: s.rentalUnitId,

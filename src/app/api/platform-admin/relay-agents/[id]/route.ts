@@ -11,7 +11,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     await requirePlatformAdmin();
     const { id } = await params;
 
-    const allDevices = await db.select().from(devices).where(inArray(devices.protocol, ["android_tv_relay", "cozylife_relay"] as any));
+    const allDevices = await db.select().from(devices).where(inArray(devices.protocol, ["android_tv_relay", "cozylife_relay", "pc_agent_relay"] as any));
     const inUse = allDevices.some((d) => {
       try {
         return d.config && JSON.parse(d.config).relayAgentId === id;

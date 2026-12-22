@@ -56,6 +56,7 @@ export function rentalMappingKey(consoleType?: string | null): string {
   if (consoleType === "ps4" || consoleType === "ps4_pro") return "ps4";
   if (consoleType === "ps5" || consoleType === "ps5_slim") return "ps5";
   if (consoleType === "ps6") return "ps6";
+  if (consoleType === "pc") return "pc"; // seat PC gaming/warnet → 4190
   return "other";
 }
 
@@ -153,7 +154,7 @@ const FNB_COGS_FALLBACK: Record<string, string> = { food: "5110", drink: "5120",
 const MERCH_REVENUE_FALLBACK: Record<string, string> = { merchandise: "4310", accessory: "4320" };
 const MERCH_COGS_FALLBACK: Record<string, string> = { merchandise: "5210", accessory: "5220" };
 const ADDON_REVENUE_FALLBACK: Record<string, string> = { controller: "4351", headset: "4352", vr: "4353", other: "4354" };
-const RENTAL_REVENUE_FALLBACK: Record<string, string> = { ps3: "4105", ps4: "4110", ps5: "4120", ps6: "4125" };
+const RENTAL_REVENUE_FALLBACK: Record<string, string> = { ps3: "4105", ps4: "4110", ps5: "4120", ps6: "4125", pc: "4190" };
 
 /**
  * Resolves the revenue account (as an accountId, ready to drop straight into a JournalLineInput)
@@ -186,6 +187,15 @@ async function revenueAccountIdForItem(
     if (isMember) return getMappedAccountId(outletId, "rental", "member", "4180", dbc);
     const key = rentalMappingKey(rentalConsoleType);
     const fallbackCode = RENTAL_REVENUE_FALLBACK[key] ?? "4170";
+    if (key === "pc") {
+      // Akun 4190 dibuat otomatis untuk outlet lama saat dashboard dibuka (seedChartOfAccounts di
+      // /api/outlets/default). Bila belum ada, jangan sampai penjualan gagal tercatat: pakai 4170.
+      try {
+        return await getMappedAccountId(outletId, "rental", "pc", fallbackCode, dbc);
+      } catch {
+        return getMappedAccountId(outletId, "rental", "other", "4170", dbc);
+      }
+    }
     return getMappedAccountId(outletId, "rental", key, fallbackCode, dbc);
   }
   if (itemType === "accessory") {

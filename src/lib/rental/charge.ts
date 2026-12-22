@@ -15,6 +15,17 @@ export function roundUpMinutes(minutes: number, incrementMinutes: number): numbe
   return Math.ceil(minutes / incrementMinutes) * incrementMinutes;
 }
 
+/**
+ * Pembulatan yang berlaku untuk satu unit: pembulatan unit itu sendiri (rental_units.billing_rounding_minutes,
+ * mis. seat PC per menit sementara PS per 15 menit) bila diisi, selain itu pembulatan outlet. Dipakai
+ * stopRentalSession, Live Billing Board, dan perkiraan Mode Offline — semuanya HARUS memakai fungsi ini
+ * supaya perkiraan tidak pernah berbeda dari tagihan akhir.
+ */
+export function effectiveRoundingMinutes(unitRounding: number | null | undefined, outletRounding: number | null | undefined): number {
+  if (typeof unitRounding === "number" && Number.isInteger(unitRounding) && unitRounding >= 1) return unitRounding;
+  return typeof outletRounding === "number" && outletRounding > 0 ? outletRounding : 1;
+}
+
 export interface SessionChargeInput {
   /**
    * The package/promo this session runs under, or null for an ordinary session.

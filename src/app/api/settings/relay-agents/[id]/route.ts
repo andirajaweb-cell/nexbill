@@ -20,7 +20,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     // Guard: block delete while any device still references this agent, so a TV
     // doesn't silently lose its control path. Devices store the agent id inside
     // their JSON config, so this is a text scan rather than a real FK check.
-    const allDevices = await db.select().from(devices).where(inArray(devices.protocol, ["android_tv_relay", "cozylife_relay"] as any));
+    const allDevices = await db.select().from(devices).where(inArray(devices.protocol, ["android_tv_relay", "cozylife_relay", "pc_agent_relay"] as any));
     const inUse = allDevices.some((d) => {
       try {
         return d.config && JSON.parse(d.config).relayAgentId === id;

@@ -99,6 +99,7 @@ export function Sidebar() {
   // (module left ON), at the cost of a brief flash-of-visible-menu in the rare case an outlet
   // actually turned it off — an acceptable tradeoff since that's the minority state.
   const [ppobEnabled, setPpobEnabled] = useState(true);
+  const [pcRentalEnabled, setPcRentalEnabled] = useState(false);
   // Unread count for the "Chat" nav item's badge — see /dashboard/chat and the outletLastReadAt
   // column on supportThreads. Polled independently here (not tied to the chat page's own faster
   // 5s poll) since the sidebar is mounted on every dashboard page, not just /dashboard/chat.
@@ -121,6 +122,7 @@ export function Sidebar() {
         setHomeRentalEnabled(!!d?.flags.find((f) => f.key === "HOME_RENTAL_ENABLED")?.effectiveEnabled);
         const ppobFlag = d?.flags.find((f) => f.key === "PPOB_ENABLED");
         setPpobEnabled(ppobFlag ? ppobFlag.effectiveEnabled : true);
+        setPcRentalEnabled(!!d?.flags.find((f) => f.key === "PC_RENTAL_ENABLED")?.effectiveEnabled);
       })
       .catch(() => setHomeRentalEnabled(false));
   }, [user]);
@@ -133,6 +135,7 @@ export function Sidebar() {
     can: (p) => hasPermission(role, p),
     homeRentalEnabled,
     ppobEnabled,
+    pcRentalEnabled,
     multiOutlet: !!(user?.linkedOutlets && user.linkedOutlets.length > 1),
   });
 

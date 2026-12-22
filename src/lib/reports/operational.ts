@@ -1,4 +1,5 @@
 import { db } from "@/db/client";
+import { occupancyPct, periodMinutes, summarizeZones } from "./occupancy";
 import { orders, orderItems, payments, rentalSessions, rentalUnits, products, stockMovements, customers, membershipTiers, recipes } from "@/db/schema";
 import { and, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
 import { computeItemCogs } from "@/lib/accounting/postings";
@@ -132,8 +133,14 @@ export async function computeSalesReport(outletId: string, from?: string, to?: s
 }
 
 /** Rental report: per-unit revenue/session-count/avg-duration + overall utilization for a period. */
-export async function computeRentalReport(outletId: string, from?: string, to?: string) {
-  const units = await db.select().from(rentalUnits).where(eq(rentalUnits.outletId, outletId));
+/**
+ * `kind`: "console" = unit PlayStation/konsol saja (tab Rental), "pc" = seat PC gaming saja (tab PC Gaming,
+ * termasuk seat yang belum dipakai sama sekali, okupansi, dan ringkasan per zona), kosong = semua unit.
+ */
+export async function computeRentalReport(outletId: string, from?: string, to?: string, kind?: "console" | "pc") {
+  const allUnits = await db.select().from(rentalUnits).where(eq(rentalUnits.outletId, outletId));
+  const units = kind ? allUnits.filter((u) => (kind === "pc" ? u.unitKind === "pc" : u.unitKind !== "pc")) : allUnits;
+  const kindUnitIds = new Set(units.map((u) => u.id));
   // Jumlah sesi dihitung di hari sesi SELESAI (Business Date order-nya). Menit & pendapatan sesi yang
   // melewati tengah malam dibagi per menit ke tiap tanggal (lib/rental/day-split.ts) — sama dengan
   // Transaction Center dan jurnal Laba Rugi. Sesi yang tagihannya dibatalkan tidak dihitung.
@@ -151,7 +158,7 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
       ? (await db.select({ id: orders.rentalSessionId }).from(orders).where(and(inArray(orders.rentalSessionId, sessionIds), eq(orders.status, "cancelled")))).map((o) => o.id)
       : []
   );
-  const sessions = sessionsAll.filter((s) => !cancelledSessionIds.has(s.id));
+  const sessions = sessionsAll.filter((s) => !cancelledSessionIds.has(s.id) && (!kind || kindUnitIds.has(s.rentalUnitId)));
 
   const unitById = new Map(units.map((u) => [u.id, u]));
   const perUnitMap = new Map<string, { unitName: string; consoleType: string; sessionsCount: number; revenue: number; totalMinutes: number; endedMinutes: number }>();
@@ -191,21 +198,47 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
     perUnitMap.set(s.rentalUnitId, cur);
   }
 
+  // Laporan PC: seat aktif yang belum dipakai sama sekali tetap ditampilkan (okupansi 0%) — justru itu
+  // yang perlu dilihat pemilik warnet.
+  if (kind === "pc") {
+    for (const u of units) {
+      if (u.isActive === false || perUnitMap.has(u.id)) continue;
+      perUnitMap.set(u.id, { unitName: u.name, consoleType: u.consoleType, sessionsCount: 0, revenue: 0, totalMinutes: 0, endedMinutes: 0 });
+    }
+  }
+  const periodMin = periodMinutes(from, to, Date.now());
+
   const perUnit = Array.from(perUnitMap.entries())
     .map(([unitId, v]) => ({
       unitId,
       unitName: v.unitName,
       consoleType: v.consoleType,
+      zone: unitById.get(unitId)?.zone ?? null,
       sessionsCount: v.sessionsCount,
       revenue: Math.round(v.revenue * 100) / 100,
       totalMinutes: Math.round(v.totalMinutes),
       avgDurationMinutes: v.sessionsCount ? Math.round(v.endedMinutes / v.sessionsCount) : 0,
+      occupancyPct: occupancyPct(v.totalMinutes, periodMin),
     }))
     .sort((a, b) => b.revenue - a.revenue);
 
   const avgDurationMinutes = totalSessions ? Math.round(endedMinutes / totalSessions) : 0;
+  const activeUnitCount = units.filter((u) => u.isActive !== false).length;
 
-  return { from, to, unitCount: units.length, totalSessions, totalRevenue: Math.round(totalRevenue * 100) / 100, totalMinutes: Math.round(totalMinutes), avgDurationMinutes, excludedCancelled: cancelledSessionIds.size, perUnit };
+  return {
+    from,
+    to,
+    unitCount: units.length,
+    totalSessions,
+    totalRevenue: Math.round(totalRevenue * 100) / 100,
+    totalMinutes: Math.round(totalMinutes),
+    avgDurationMinutes,
+    excludedCancelled: cancelledSessionIds.size,
+    perUnit,
+    // Okupansi keseluruhan (dasar 24 jam × seat aktif) dan ringkasan zona — dipakai laporan PC Gaming.
+    occupancyPct: occupancyPct(totalMinutes, periodMin === null ? null : periodMin * Math.max(1, activeUnitCount)),
+    perZone: kind === "pc" ? summarizeZones(perUnit, periodMin) : [],
+  };
 }
 
 /**

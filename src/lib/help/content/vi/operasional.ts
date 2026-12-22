@@ -325,7 +325,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Chọn cách điều khiển phù hợp",
         steps: [
           "Android TV / Google TV → dùng NexbillAgent (không cần phần cứng thêm). TV tự bật, tắt và chuyển sang cổng HDMI của PlayStation.",
-          "TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) và Coocaa (Coolita OS) → dùng NexbillAgent qua WiFi (không cần ổ cắm thông minh): TV chuyển sang HDMI máy chơi game khi phiên bắt đầu và về chế độ chờ khi kết thúc. Ghép nối một lần ở màn hình \"NEXBILL - Hubungkan TV\" trên PC agent.",
+          "TV Samsung (Tizen), LG (webOS), VIDAA (Hisense/Toshiba) và Coocaa (Coolita OS) → dùng NexbillAgent qua WiFi (không cần ổ cắm thông minh): TV chuyển sang HDMI máy chơi game khi phiên bắt đầu và về chế độ chờ khi kết thúc. Ghép nối một lần ở màn hình \"NEXBILL - Hubungkan TV\" trên PC agent. Vẫn có thể dùng ổ cắm thông minh làm phương án thay thế khi tiện hơn (vd. không có PC bật liên tục) hoặc làm đường dự phòng.",
           "TV analog/CRT, TV kỹ thuật số thường và smart TV khác chưa được hỗ trợ (vd. Viva OS) → cần ổ cắm thông minh để ngắt/cấp điện.",
           "Nếu cửa hàng có máy dùng TV không phải Android chưa liên kết ổ cắm thông minh, trang này hiện cảnh báo và nút \"Xem ổ cắm thông minh đề xuất\" dẫn tới sản phẩm phù hợp.",
         ],
@@ -545,7 +545,7 @@ export const OPERASIONAL: HelpCategory[] = [
       "Mỗi TV chỉ thuộc một cửa hàng: TV vẫn đăng ký ở cửa hàng khác sẽ bị từ chối khi ghép nối. Muốn chuyển TV sang cửa hàng khác, Chủ cửa hàng cũ phải xóa màn hình của TV đó tại Cài đặt → TV Screensaver trước (liên kết không hoạt động quá 30 ngày được tự động gỡ).",
       "Mỗi màn hình chỉ dành cho một TV: nhập mã mới của cùng màn hình trên TV khác sẽ ngắt TV trước đó.",
       "Không chia sẻ PIN màn hình cho khách. Quên PIN → Chủ/Quản lý đổi tại Cài đặt → TV Screensaver.",
-      "TV không phải Android (VIDAA, webOS, Tizen) không cài được ứng dụng này — dùng NexbillAgent (Samsung, LG, VIDAA, Coocaa) hoặc ổ cắm thông minh trong Điều khiển thiết bị.",
+      "TV không phải Android (VIDAA, webOS, Tizen) không cài được ứng dụng này — dùng NexbillAgent (Samsung, LG, VIDAA, Coocaa), hoặc ổ cắm thông minh trong Điều khiển thiết bị làm phương án đơn giản hơn.",
     ],
     roles: "Thu ngân cài ứng dụng, nhập mã ghép nối và dùng bảng thu ngân trên TV. Tạo màn hình & mã ghép nối và đặt PIN màn hình: Chủ, Superuser, Quản lý.",
   },

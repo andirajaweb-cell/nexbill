@@ -141,6 +141,7 @@ registerDict({
   "coa.4150": { id: "Rental Paket", en: "Package Rental", ms: "Sewaan Pakej", th: "ค่าเช่าแพ็กเกจ", fil: "Package Rental", vi: "Cho thuê theo gói" },
   "coa.4160": { id: "Rental Overtime", en: "Overtime Rental", ms: "Sewaan Lebih Masa", th: "ค่าเช่าล่วงเวลา", fil: "Overtime Rental", vi: "Cho thuê ngoài giờ" },
   "coa.4170": { id: "Rental Lainnya", en: "Other Rental", ms: "Sewaan Lain", th: "ค่าเช่าอื่น", fil: "Ibang Rental", vi: "Cho thuê khác" },
+  "coa.4190": { id: "Pendapatan Rental PC Gaming", en: "PC Gaming Rental Revenue", ms: "Hasil Sewaan PC Gaming", th: "รายได้ค่าเช่าพีซีเกมมิ่ง", fil: "PC Gaming Rental Revenue", vi: "Doanh thu cho thuê PC Gaming" },
   "coa.4180": { id: "Pendapatan Rental Member", en: "Member Rental Revenue", ms: "Hasil Sewaan Ahli", th: "รายได้ค่าเช่าสมาชิก", fil: "Member Rental Revenue", vi: "Doanh thu cho thuê thành viên" },
   "coa.4200": { id: "PENDAPATAN F&B", en: "F&B REVENUE", ms: "HASIL F&B", th: "รายได้ F&B", fil: "F&B REVENUE", vi: "DOANH THU F&B" },
   "coa.4210": { id: "Penjualan Makanan", en: "Food Sales", ms: "Jualan Makanan", th: "ยอดขายอาหาร", fil: "Benta ng Pagkain", vi: "Doanh thu đồ ăn" },

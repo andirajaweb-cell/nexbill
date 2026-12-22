@@ -45,7 +45,8 @@ describe("planDeviceCommands", () => {
     const sent: Record<string, SentDeviceState> = { u1: { sessionId: "s1", status: "running", endsAt: T0 + 60 * MIN } };
     expect(planDeviceCommands([unit(session())], sent, covered, T0 + MIN)).toEqual([]);
     expect(planDeviceCommands([unit(session({ extendedMinutes: 30 }))], sent, covered, T0 + MIN)[0].body).toEqual({ remainingMs: 89 * MIN });
-    expect(planDeviceCommands([unit(session({ status: "paused", pausedAt: new Date(T0).toISOString() }))], sent, covered, T0 + MIN)[0].body).toEqual({ remainingMs: null });
+    // `paused: true` — agent 1.9+ mengunci seat PC saat jeda; TV/plug mengabaikannya (tetap menyala).
+    expect(planDeviceCommands([unit(session({ status: "paused", pausedAt: new Date(T0).toISOString() }))], sent, covered, T0 + MIN)[0].body).toEqual({ remainingMs: null, paused: true });
   });
 
   it("turns the device back on when a paused session resumes", () => {

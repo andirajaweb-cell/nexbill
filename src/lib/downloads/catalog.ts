@@ -90,7 +90,16 @@ export interface DownloadToolGroup {
 export function groupDownloads(files: DownloadEntry[]): DownloadToolGroup[] {
   const out: DownloadToolGroup[] = [];
   for (const tool of DOWNLOAD_TOOLS) {
-    const mine = files.filter((f) => f.tool === tool);
+    let mine = files.filter((f) => f.tool === tool);
+    // Sejak v1.8, satu versi NexbillAgent punya DUA berkas di public/downloads: paket lengkap
+    // NexbillAgent-<versi>.zip (.exe + adb.exe + DLL, untuk pemasangan manual) DAN NexbillAgent-<versi>.exe
+    // telanjang (hanya .exe, dipakai mesin update otomatis lewat URL). Yang telanjang TIDAK boleh tampil
+    // sebagai tombol unduh — tanpa adb.exe ia tidak lengkap untuk pemasangan baru. Sembunyikan .exe bila
+    // ada .zip untuk versi yang sama; versi lama yang hanya ber-.exe (mis. 1.5.0) tetap tampil.
+    if (tool === "nexbill-agent") {
+      const zipVersions = new Set(mine.filter((f) => /\/NexbillAgent-[\d.]+\.zip$/i.test(f.path)).map((f) => f.version));
+      mine = mine.filter((f) => !(/\/NexbillAgent-[\d.]+\.exe$/i.test(f.path) && zipVersions.has(f.version)));
+    }
     if (!mine.length) continue;
     let versions: DownloadVersionGroup[];
     if (tool === "guides") {

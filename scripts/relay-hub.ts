@@ -64,6 +64,7 @@ import {
   RelayDispatchResponse,
 } from "../src/lib/relay/config";
 import { parseLocalInfo } from "../src/lib/relay/local-control";
+import { isPcRelayAction, validatePcDispatch, type RelayPcParams } from "../src/lib/pc-agent/protocol";
 import { mergeLocalInfoJson, sanitizeTvReport } from "../src/lib/relay/tv-discovery";
 import { buildLocalConfigForAgent } from "../src/lib/relay/local-config-service";
 import { describeClose, formatDuration, heartbeatExpired } from "../src/lib/relay/connection-diagnostics";
@@ -442,7 +443,7 @@ wss.on("connection", (ws) => {
         clearTimeout(pending.timer);
         pendingByCommandId.delete(msg.id);
         agent.pendingIds.delete(msg.id);
-        pending.resolve({ ok: msg.ok, state: msg.state, error: msg.error, info: msg.info });
+        pending.resolve({ ok: msg.ok, state: msg.state, error: msg.error, info: msg.info, ...(msg.pc ? { pc: msg.pc } : {}) });
       }
       return;
     }
@@ -532,6 +533,19 @@ const httpServer = createServer((req, res) => {
       return;
     }
 
+    // 2a. v1.9: NEXBILL PC Agent (seat PC gaming). Parameternya divalidasi lib/pc-agent/protocol.ts dan
+    //     HANYA milik aksinya yang diteruskan; perintah PC tidak pernah membawa jenis TV/plug/ADB.
+    let pcFields: { pc?: RelayPcParams } = {};
+    if (isPcRelayAction(payload.action)) {
+      const pcCheck = validatePcDispatch(payload.action, payload.ip, payload.port, payload.pc, isPrivateLanIPv4);
+      if (!pcCheck.ok) {
+        reply({ ok: false, code: "INVALID_PARAMS", error: pcCheck.error });
+        return;
+      }
+      pcFields = { pc: pcCheck.pc };
+      payload = { relayAgentToken: payload.relayAgentToken, action: payload.action, ip: pcCheck.ip, port: pcCheck.port };
+    }
+
     // 2b. v1.6: TV Samsung/LG (tvPlatform) hanya untuk agent yang melaporkan "smart_tv_lan". Agent
     //     lama yang menerima tvPlatform akan mengabaikannya dan mencoba ADB ke TV Samsung/LG — gagal
     //     dengan pesan yang membingungkan — jadi hub menolaknya lebih dulu dengan pesan yang jelas.
@@ -601,7 +615,7 @@ const httpServer = createServer((req, res) => {
     // IP di luar jaringan lokal hanya DICATAT di tahap ini, tidak ditolak. Agent v1.2 yang akan
     // menolaknya. Menolak di hub sekarang bisa memutus outlet yang setup-nya berjalan dengan IP
     // tak lazim, padahal tahap 1 dijanjikan tidak mengubah perilaku apa pun di outlet.
-    if (!isPrivateLanIPv4(payload.ip)) {
+    if (!pcFields.pc && !isPrivateLanIPv4(payload.ip)) {
       console.warn(`[relay-hub] PERHATIAN: perintah "${payload.action}" untuk IP ${payload.ip} (outlet ${agent.outletId}) — bukan IP jaringan lokal. Agent v1.2 akan menolak ini.`);
     }
 
@@ -624,6 +638,7 @@ const httpServer = createServer((req, res) => {
         ...extra,
         ...smartTv,
         ...(plugType ? { plugType } : {}),
+        ...pcFields,
       });
     });
 

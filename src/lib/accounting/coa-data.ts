@@ -170,6 +170,8 @@ export const DEFAULT_COA: CoaDef[] = [
   { code: "4160", name: "Overtime Rental", type: "revenue", parentCode: "4100" },
   { code: "4170", name: "Other Rental", type: "revenue", parentCode: "4100" },
   { code: "4180", name: "Member Rental Revenue", type: "revenue", parentCode: "4100" },
+  // Seat PC gaming/warnet (modul PC Gaming, rental_units.unit_kind "pc", consoleType "pc") — lihat rentalMappingKey.
+  { code: "4190", name: "PC Gaming Rental", type: "revenue", parentCode: "4100" },
   { code: "4200", name: "F&B REVENUE", type: "revenue", parentCode: "4000", isPostingAllowed: false },
   { code: "4210", name: "Food Sales", type: "revenue", parentCode: "4200" },
   { code: "4220", name: "Beverage Sales", type: "revenue", parentCode: "4200" },

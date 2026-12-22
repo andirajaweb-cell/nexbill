@@ -529,8 +529,12 @@ function OnlineRentalPage() {
         fetchJsonArray("/api/rental-units"),
         fetchJsonArray("/api/rental-sessions"),
       ]);
-      setUnits(unitsRows);
-      const active = sessionRows.filter((s: RentalSession) => s.status === "running" || s.status === "paused");
+      // Modul PC Gaming (migrasi 0043): seat PC (unitKind "pc") tampil di papan /dashboard/rentalPC,
+      // bukan di sini. Papan Rental PS hanya menampilkan unit konsol.
+      const consoleUnits = (unitsRows as RentalUnit[]).filter((u) => (u as { unitKind?: string }).unitKind !== "pc");
+      setUnits(consoleUnits);
+      const consoleUnitIds = new Set(consoleUnits.map((u) => u.id));
+      const active = sessionRows.filter((s: RentalSession) => (s.status === "running" || s.status === "paused") && consoleUnitIds.has(s.rentalUnitId));
       setSessions(active);
       // Sesi berbatas waktu yang hilang dari daftar tanpa diakhiri dari halaman ini = diakhiri otomatis
       // oleh server → tampilkan bill-nya supaya kasir langsung bisa memilih metode bayar.

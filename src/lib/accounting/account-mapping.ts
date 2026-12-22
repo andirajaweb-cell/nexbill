@@ -91,6 +91,8 @@ export const DEFAULT_MAPPING_SEED: DefaultMappingSeed[] = [
   { module: "rental", transactionKey: "ps5", accountCode: "4120", label: "Rental PS5" },
   { module: "rental", transactionKey: "ps6", accountCode: "4125", label: "Rental PS6" },
   { module: "rental", transactionKey: "other", accountCode: "4170", label: "Rental Konsol Lain (PS2/lainnya)" },
+  // Seat PC gaming/warnet (consoleType "pc") — akun sendiri, bukan "Rental Lainnya".
+  { module: "rental", transactionKey: "pc", accountCode: "4190", label: "Rental PC Gaming" },
   // Session-scoped: any rental session whose linked customer has an active membership
   // tier posts here instead of the console-based row above, regardless of console type
   // — see isMemberCustomer() in postings.ts. Simple two-way split (member/non-member),

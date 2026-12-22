@@ -134,8 +134,23 @@ export const TV_SCREENSAVER_FLAG_DEFS: FeatureFlagDef[] = [
   },
 ];
 
+/** Modul PC Gaming / Warnet (Fase 1) — seat PC dengan billing/sesi yang sama dengan Rental PS, di papan terpisah /dashboard/rentalPC. */
+export const PC_RENTAL_FLAG_DEFS: FeatureFlagDef[] = [
+  {
+    key: "PC_RENTAL_ENABLED",
+    parentKey: null,
+    label: "PC Gaming / Warnet",
+    description:
+      "Saklar utama modul PC Gaming/Warnet. Jika ON, muncul menu PC Gaming (papan unit PC terpisah dari Rental PS) dengan timer, tarif per jam/paket, F&B satu tagihan, booking, member, dan laporan. Jika OFF, menu dan datanya disembunyikan dari user biasa — unit PC lama tetap aman.",
+    wired: true,
+  },
+  { key: "PC_RENTAL_HAPPY_HOUR", parentKey: "PC_RENTAL_ENABLED", label: "Happy hour & tarif malam PC", description: "Tarif PC otomatis mengikuti jadwal (jam sepi, jam malam, akhir pekan) — memakai aturan tarif yang sama dengan Rental PS.", wired: true },
+  { key: "PC_RENTAL_PREPAID", parentKey: "PC_RENTAL_ENABLED", label: "Prabayar / bayar di muka", description: "Pelanggan membayar di muka (DP) untuk paket waktu PC.", wired: true },
+  { key: "PC_RENTAL_LOCK_AGENT", parentKey: "PC_RENTAL_ENABLED", label: "Kunci PC otomatis (NEXBILL PC Agent)", description: "Mengunci PC di luar sesi dan membukanya saat sesi dimulai, lewat NexbillAgent 1.9+ di PC/HP kasir. Papan PC Gaming mendapat tombol Cari PC, Pasangkan, Kunci, Pesan, Restart, dan Matikan. Aplikasi Windows NEXBILL PC Agent untuk tiap PC masih disiapkan — sementara itu alurnya bisa diuji dengan PC Agent tiruan.", wired: false },
+];
+
 /** Every module's flags in one flat list — add a new module by adding its own *_FLAG_DEFS array above and spreading it in here. */
-export const ALL_FLAG_DEFS: FeatureFlagDef[] = [...HOME_RENTAL_FLAG_DEFS, ...PPOB_FLAG_DEFS, ...TV_SCREENSAVER_FLAG_DEFS];
+export const ALL_FLAG_DEFS: FeatureFlagDef[] = [...HOME_RENTAL_FLAG_DEFS, ...PPOB_FLAG_DEFS, ...TV_SCREENSAVER_FLAG_DEFS, ...PC_RENTAL_FLAG_DEFS];
 
 const FLAG_DEF_BY_KEY = new Map(ALL_FLAG_DEFS.map((f) => [f.key, f]));
 

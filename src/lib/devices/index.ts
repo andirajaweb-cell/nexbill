@@ -6,6 +6,7 @@ import { sonoffAdapter } from "./adapters/sonoff";
 import { androidTvAdapter } from "./adapters/android-tv";
 import { androidTvRelayAdapter } from "./adapters/android-tv-relay";
 import { cozylifeRelayAdapter } from "./adapters/cozylife-relay";
+import { pcAgentRelayAdapter } from "./adapters/pc-agent-relay";
 import { db } from "@/db/client";
 import { devices } from "@/db/schema";
 import { eq } from "drizzle-orm";
@@ -18,6 +19,7 @@ const registry: Record<string, DeviceAdapter> = {
   android_tv_adb: androidTvAdapter,
   android_tv_relay: androidTvRelayAdapter,
   cozylife_relay: cozylifeRelayAdapter,
+  pc_agent_relay: pcAgentRelayAdapter,
 };
 
 function adapterFor(device: DeviceRecord): DeviceAdapter {

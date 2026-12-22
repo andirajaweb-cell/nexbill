@@ -8,6 +8,7 @@ import { describeError } from "@/lib/api/error";
 import { assertDeviceAllowed } from "@/lib/subscription/service";
 import { resolveTuyaDeviceConfig } from "@/lib/devices/tuya-accounts-service";
 import { hasInvalidTasmotaLocalIp, invalidRelayTvConfig } from "@/lib/relay/local-control";
+import { PC_DEVICE_PROTOCOL, redactDeviceConfig } from "@/lib/pc-agent/protocol";
 import { checkFallbackDevice } from "@/lib/devices/failover-service";
 import { invalidCozylifeConfig } from "@/lib/devices/cozylife";
 
@@ -42,6 +43,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       if (body[key] !== undefined) patch[key] = body[key];
     }
     if (Object.keys(patch).length === 0) return NextResponse.json({ error: "Tidak ada perubahan." }, { status: 400 });
+    // Seat PC: konfigurasi (IP, kunci perangkat) hanya dibuat oleh pairing di halaman PC Gaming — di sini
+    // hanya namanya yang boleh diubah. Perangkat lain juga tidak bisa "diubah menjadi" PC Agent.
+    // (kolom protocol di skema belum mencantumkan protokol relay, jadi dibandingkan sebagai string)
+    const existingIsPc = (existing.protocol as string) === PC_DEVICE_PROTOCOL;
+    if ((existingIsPc && (patch.config !== undefined || (patch.protocol !== undefined && patch.protocol !== PC_DEVICE_PROTOCOL))) || (!existingIsPc && patch.protocol === PC_DEVICE_PROTOCOL)) {
+      return NextResponse.json({ error: "PC Gaming dipasangkan dari halaman PC Gaming (tombol Pasangkan PC), bukan diubah di sini." }, { status: 400 });
+    }
     if (typeof patch.protocol === "string") {
       await assertDeviceAllowed(session.outletId, patch.protocol as any, id, session.role);
     }
@@ -74,7 +82,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     }
     const [updated] = await db.update(devices).set(patch).where(eq(devices.id, id)).returning();
     if (!updated) return NextResponse.json({ error: "Perangkat tidak ditemukan." }, { status: 404 });
-    return NextResponse.json({ ...updated, tuyaWarning });
+    return NextResponse.json({ ...updated, config: redactDeviceConfig(updated.protocol, updated.config), tuyaWarning });
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: 400 });
   }

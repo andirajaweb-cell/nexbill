@@ -3,6 +3,7 @@ import { rentalSessions, rentalUnits, customers, orders, orderItems, sessionAcce
 import { eq, and, inArray } from "drizzle-orm";
 import { estimateAccessoryCharge, type AccessoryBillingMode } from "@/lib/rental/accessories";
 import { computeSessionCharge } from "@/lib/rental/pricing";
+import { effectiveRoundingMinutes } from "@/lib/rental/charge";
 import { creditMinutesForSessions } from "@/lib/rental/time-credit";
 
 export interface LiveBillingBoardRow {
@@ -133,7 +134,7 @@ export async function getLiveBillingBoard(outletId: string): Promise<LiveBilling
       extendedMinutes: session.extendedMinutes,
       ratePerHour: session.ratePerHour,
       elapsedMinutes,
-      roundingMinutes,
+      roundingMinutes: effectiveRoundingMinutes(unit?.billingRoundingMinutes, roundingMinutes),
       creditMinutes: creditBySession.get(session.id)?.minutes ?? 0,
     }).subtotal;
 

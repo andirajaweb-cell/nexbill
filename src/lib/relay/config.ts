@@ -61,6 +61,7 @@
 
 import type { RelayAction, RelayCapability, RelayPlugType, TvPlatform } from "./capabilities";
 import type { RelayLocalConfigMessage, RelayLocalConfigRequest, RelayLocalInfo } from "./local-control";
+import type { RelayPcParams, RelayPcResult } from "@/lib/pc-agent/protocol";
 
 // WebSocket port: agents connect here (outbound from the outlet).
 export const RELAY_WS_PORT = Number(process.env.RELAY_WS_PORT || 8081);
@@ -174,6 +175,8 @@ export interface RelayCommandMessage {
   mac?: string;
   /** v1.7: "cozylife" = `ip` adalah smart plug CozyLife (TCP 5555), bukan TV. Hanya turnOn/turnOff/getState. */
   plugType?: RelayPlugType;
+  /** v1.9: parameter aksi pc* (NEXBILL PC Agent), sudah divalidasi hub (validatePcDispatch). */
+  pc?: RelayPcParams;
 }
 
 /** Info TV dari action "getTvInfo". */
@@ -197,6 +200,8 @@ export interface RelayResultMessage {
   state?: "on" | "off" | "unknown";
   error?: string;
   info?: RelayTvInfo;
+  /** v1.9: hasil aksi pc* (status kunci, hasil pairing, PC yang ditemukan). */
+  pc?: RelayPcResult;
 }
 
 /** Agent -> Hub heartbeat / Hub -> Agent reply. */
@@ -236,6 +241,8 @@ export interface RelayDispatchRequest {
   mac?: string;
   /** v1.7: "cozylife" = smart plug CozyLife lewat LAN (agent dengan kemampuan "cozylife_lan"). */
   plugType?: RelayPlugType;
+  /** v1.9: parameter aksi pc* (lib/pc-agent/protocol.ts). */
+  pc?: RelayPcParams;
 }
 
 /**
@@ -262,4 +269,5 @@ export interface RelayDispatchResponse {
   error?: string;
   code?: RelayDispatchErrorCode;
   info?: RelayTvInfo;
+  pc?: RelayPcResult;
 }

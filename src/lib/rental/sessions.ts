@@ -1,6 +1,7 @@
 import { db } from "@/db/client";
 import { rentalSessions, rentalUnits, devices, promos, promoBundleItems, products, outlets, bookings, orders } from "@/db/schema";
 import { pokeTvUnits } from "@/lib/tv/push";
+import { syncPcLockForUnit } from "@/lib/devices/adapters/pc-agent-relay";
 import { eq, and, inArray, lte, gt, ne } from "drizzle-orm";
 import { turnDeviceOn, turnDeviceOff, getDeviceState, type DeviceRecord } from "@/lib/devices";
 import { describeError } from "@/lib/api/error";
@@ -208,6 +209,7 @@ async function unitDevicesOff(unit: UnitRef, chain: DeviceRow[]): Promise<string
 
 const missingDeviceWarning = (unitName: string) => `Unit ${unitName} terhubung ke device yang sudah tidak ada (mungkin terhapus) — atur ulang di halaman Kontrol Perangkat.`;
 import { computeEffectiveHourlyRate, computeSessionCharge, type SessionChargeInput } from "./pricing";
+import { effectiveRoundingMinutes } from "./charge";
 import { openBillForSession, getOpenBillForSession, upsertRentalLineItem, addItemsToBill } from "@/lib/pos/bill";
 import { finalizeAccessoryCharges } from "./accessories";
 import { recordDeposit, confirmDeposit, settleOrderAfterPayment } from "@/lib/payments";
@@ -476,6 +478,9 @@ export async function pauseRentalSession(sessionId: string, at?: string) {
     .returning();
   // NEXBILL TV unit ini langsung ikut (lib/tv/push.ts) — tanpa menunggu polling 5 detik.
   await pokeTvUnits([session.rentalUnitId]);
+  // Seat PC: PC Agent menegakkan timer sendiri, jadi jeda dikirim ke PC-nya (dikunci "DIJEDA").
+  // Saat replay Mode Offline (`at` diisi) dilewati — sinkron merapikan perangkat sekali di akhir.
+  if (!at) await syncPcLockForUnit(session.rentalUnitId);
   return updated;
 }
 
@@ -498,6 +503,8 @@ export async function resumeRentalSession(sessionId: string, at?: string) {
     .returning();
   // NEXBILL TV unit ini langsung ikut (lib/tv/push.ts) — tanpa menunggu polling 5 detik.
   await pokeTvUnits([session.rentalUnitId]);
+  // Seat PC: dibuka lagi dengan sisa waktu yang benar (dilewati saat replay Mode Offline).
+  if (!at) await syncPcLockForUnit(session.rentalUnitId);
   return updated;
 }
 
@@ -514,6 +521,8 @@ export async function extendRentalSession(sessionId: string, additionalMinutes: 
     .returning();
   // NEXBILL TV unit ini langsung ikut (lib/tv/push.ts) — tanpa menunggu polling 5 detik.
   await pokeTvUnits([session.rentalUnitId]);
+  // Seat PC: PC Agent menegakkan timer sendiri — tanpa ini PC terkunci pada waktu selesai yang lama.
+  await syncPcLockForUnit(session.rentalUnitId);
   return updated;
 }
 
@@ -539,7 +548,8 @@ export async function stopRentalSession(sessionId: string, opts: { endedAt?: str
 
   const [unit] = await db.select().from(rentalUnits).where(eq(rentalUnits.id, session.rentalUnitId)).limit(1);
   const [outlet] = await db.select().from(outlets).where(eq(outlets.id, session.outletId)).limit(1);
-  const roundingMinutes = outlet?.billingRoundingMinutes ?? 1;
+  // Pembulatan seat ini (mis. PC per menit) bila diisi, selain itu pembulatan outlet.
+  const roundingMinutes = effectiveRoundingMinutes(unit?.billingRoundingMinutes, outlet?.billingRoundingMinutes);
 
   const now = opts.endedAt ? Date.parse(opts.endedAt) : Date.now();
   if (Number.isNaN(now) || now < new Date(session.startedAt).getTime()) throw new Error("Waktu selesai sesi lebih awal dari waktu mulai.");

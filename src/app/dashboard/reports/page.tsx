@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { fetchJsonObject } from "@/lib/api/fetch-json";
 import { useApi } from "@/lib/api/use-api";
 import "@/lib/i18n/dict-reports";
+import "@/lib/i18n/dict-reports-pc";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { useCurrency } from "@/lib/currency/client";
 import { PeriodBar, resolvePeriodPreset, describePeriod, type PeriodPreset } from "@/components/reports/PeriodPicker";
@@ -21,11 +22,12 @@ const ExpenseTrendChart = dynamic(() => import("@/components/dashboard/ExpenseTr
   loading: () => <div className="h-full animate-pulse rounded-lg bg-white/5" />,
 });
 
-const TABS = ["Penjualan", "Rental", "Home Rental", "Inventori & HPP", "Pelanggan", "Beban", "Kesehatan Keuangan"] as const;
+const TABS = ["Penjualan", "Rental", "PC Gaming", "Home Rental", "Inventori & HPP", "Pelanggan", "Beban", "Kesehatan Keuangan"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_LABEL_KEYS: Record<Tab, { key: string; fallback: string }> = {
   "Penjualan": { key: "reports.tab.sales", fallback: "Penjualan" },
   "Rental": { key: "reports.tab.rental", fallback: "Rental" },
+  "PC Gaming": { key: "reports.tab.pcGaming", fallback: "PC Gaming" },
   "Home Rental": { key: "reports.tab.homeRental", fallback: "Home Rental" },
   "Inventori & HPP": { key: "reports.tab.inventory", fallback: "Inventori & HPP" },
   "Pelanggan": { key: "reports.tab.customers", fallback: "Pelanggan" },
@@ -67,6 +69,10 @@ export default function ReportsPage() {
   useEffect(() => {
     if (outlet) setOutletId(outlet.id);
   }, [outlet]);
+  // Tab "PC Gaming" hanya untuk outlet yang mengaktifkan modul PC Gaming.
+  const { data: flagData } = useApi<{ flags: { key: string; effectiveEnabled: boolean }[] }>("/api/feature-flags");
+  const pcEnabled = !!flagData?.flags.find((f) => f.key === "PC_RENTAL_ENABLED")?.effectiveEnabled;
+  const visibleTabs = TABS.filter((tabId) => tabId !== "PC Gaming" || pcEnabled);
 
   return (
     <div className="space-y-6">
@@ -78,7 +84,7 @@ export default function ReportsPage() {
       <PageGuide page="reports" title={t("reports.title", "Laporan & Analitik")} />
 
       <div className="flex gap-1 border-b border-neutral-800 overflow-x-auto">
-        {TABS.map((tabId) => (
+        {visibleTabs.map((tabId) => (
           <button key={tabId} onClick={() => setTab(tabId)}
             className={`px-3 py-2 text-sm whitespace-nowrap ${tab === tabId ? "border-b-2 border-emerald-500 text-emerald-400" : "text-neutral-500 hover:text-neutral-300"}`}>
             {t(TAB_LABEL_KEYS[tabId].key, TAB_LABEL_KEYS[tabId].fallback)}
@@ -90,6 +96,8 @@ export default function ReportsPage() {
         <SalesTab outletId={outletId} />
       ) : tab === "Rental" ? (
         <RentalTab outletId={outletId} />
+      ) : tab === "PC Gaming" ? (
+        <PcGamingTab outletId={outletId} />
       ) : tab === "Home Rental" ? (
         <HomeRentalTab outletId={outletId} />
       ) : tab === "Inventori & HPP" ? (
@@ -193,7 +201,8 @@ function RentalTab({ outletId }: { outletId: string }) {
   const period = useReportPeriod();
 
   useEffect(() => {
-    fetchJsonObject(`/api/reports/rental?${period.query(outletId)}`).then(setData);
+    // Unit PS/konsol saja — seat PC punya tab "PC Gaming" sendiri.
+    fetchJsonObject(`/api/reports/rental?${period.query(outletId)}&kind=console`).then(setData);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [outletId, period.from, period.to]);
   if (!data) return null;
@@ -230,6 +239,84 @@ function RentalTab({ outletId }: { outletId: string }) {
               </tr>
             ))}
             {data.perUnit.length === 0 && <tr><td colSpan={5} className="py-4 text-center text-neutral-500">{t("reports.rental.noSessions", "Belum ada sesi selesai pada periode ini.")}</td></tr>}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  );
+}
+
+/** Laporan PC Gaming (tugas #12): pendapatan, jam main, dan okupansi per seat & per zona — termasuk seat yang belum dipakai. */
+function PcGamingTab({ outletId }: { outletId: string }) {
+  const { t } = useDashboardLang();
+  const { formatMoney: rupiah } = useCurrency();
+  const [data, setData] = useState<any>(null);
+  const period = useReportPeriod();
+
+  useEffect(() => {
+    fetchJsonObject(`/api/reports/rental?${period.query(outletId)}&kind=pc`).then(setData);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outletId, period.from, period.to]);
+  if (!data) return null;
+
+  const hours = (m: number) => `${(m / 60).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${t("reports.pc.hoursSuffix", "jam")}`;
+  const pct = (v: number | null) => (v === null || v === undefined ? "—" : `${v}%`);
+  const noZone = t("reports.pc.noZone", "Tanpa zona");
+
+  return (
+    <div className="space-y-4">
+      {period.bar}
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card><div className="text-xs text-neutral-500">{t("reports.pc.totalRevenue", "Pendapatan PC")}</div><div className="text-xl font-bold text-emerald-400">{rupiah(data.totalRevenue)}</div></Card>
+        <Card><div className="text-xs text-neutral-500">{t("reports.pc.totalSessions", "Sesi selesai")}</div><div className="text-xl font-bold">{data.totalSessions}</div></Card>
+        <Card><div className="text-xs text-neutral-500">{t("reports.pc.playTime", "Total jam main")}</div><div className="text-xl font-bold">{hours(data.totalMinutes)}</div></Card>
+        <Card>
+          <div className="text-xs text-neutral-500">{t("reports.pc.occupancy", "Okupansi rata-rata")}</div>
+          <div className="text-xl font-bold">{pct(data.occupancyPct)}</div>
+          <div className="text-[11px] text-neutral-500">{t("reports.pc.occupancyBasis", "Dari 24 jam per hari × seat aktif")}</div>
+        </Card>
+      </div>
+
+      {data.perZone.length > 0 && (
+        <Card>
+          <h2 className="font-medium mb-3">{t("reports.pc.perZone", "Per zona")}</h2>
+          <table className="w-full text-sm">
+            <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("reports.pc.zone", "Zona")}</th><th className="text-right">{t("reports.pc.seats", "Seat")}</th><th className="text-right">{t("reports.table.sessions", "Sesi")}</th><th className="text-right">{t("reports.pc.playTime", "Total jam main")}</th><th className="text-right">{t("reports.pc.occupancyShort", "Okupansi")}</th><th className="text-right">{t("reports.pc.revenuePerSeat", "Pendapatan/seat")}</th><th className="text-right">{t("reports.table.revenue", "Pendapatan")}</th></tr></thead>
+            <tbody>
+              {data.perZone.map((z: any) => (
+                <tr key={z.zone ?? "-"} className="border-b border-neutral-900">
+                  <td className="py-2">{z.zone ?? noZone}</td>
+                  <td className="text-right">{z.seats}</td>
+                  <td className="text-right">{z.sessionsCount}</td>
+                  <td className="text-right">{hours(z.totalMinutes)}</td>
+                  <td className="text-right">{pct(z.occupancyPct)}</td>
+                  <td className="text-right">{rupiah(z.revenuePerSeat)}</td>
+                  <td className="text-right font-medium">{rupiah(z.revenue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      <Card>
+        <h2 className="font-medium mb-3">{t("reports.pc.perSeat", "Per seat PC")}</h2>
+        <table className="w-full text-sm">
+          <thead><tr className="text-left text-neutral-500 border-b border-neutral-800"><th className="py-2">{t("reports.pc.seat", "Seat")}</th><th>{t("reports.pc.zone", "Zona")}</th><th className="text-right">{t("reports.table.sessions", "Sesi")}</th><th className="text-right">{t("reports.pc.playTime", "Total jam main")}</th><th className="text-right">{t("reports.rental.avgDuration", "Rata-rata Durasi")}</th><th className="text-right">{t("reports.pc.occupancyShort", "Okupansi")}</th><th className="text-right">{t("reports.table.revenue", "Pendapatan")}</th></tr></thead>
+          <tbody>
+            {data.perUnit.map((u: any) => (
+              <tr key={u.unitId} className="border-b border-neutral-900">
+                <td className="py-2">{u.unitName}</td>
+                <td className="text-neutral-400">{u.zone ?? noZone}</td>
+                <td className="text-right">{u.sessionsCount}</td>
+                <td className="text-right">{hours(u.totalMinutes)}</td>
+                <td className="text-right">{u.avgDurationMinutes} {t("reports.minutesSuffix", "menit")}</td>
+                <td className="text-right">{pct(u.occupancyPct)}</td>
+                <td className="text-right font-medium">{rupiah(u.revenue)}</td>
+              </tr>
+            ))}
+            {data.perUnit.length === 0 && <tr><td colSpan={7} className="py-4 text-center text-neutral-500">{t("reports.pc.noSeats", "Belum ada seat PC. Tambahkan di menu PC Gaming.")}</td></tr>}
           </tbody>
         </table>
       </Card>

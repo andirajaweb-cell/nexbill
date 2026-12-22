@@ -8,6 +8,7 @@ import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { hasAnyPermission } from "@/lib/auth/require-permission";
 import { describeError, errorStatus } from "@/lib/api/error";
 import { assertUnitQuotaAvailable } from "@/lib/subscription/service";
+import { normalizeUnitRounding, normalizeZone } from "@/lib/rental-pc/rules";
 
 /** Same duplicate-name guard as POST /api/rental-units — see that file's comment. */
 async function nameAlreadyUsed(outletId: string, name: string, excludeId: string): Promise<boolean> {
@@ -45,6 +46,17 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     ) {
       return NextResponse.json({ error: "Role kamu tidak punya izin mengarsipkan atau mengaktifkan unit." }, { status: 403 });
     }
+
+    // Pembulatan billing per unit ikut menentukan harga → izin harga, sama dengan tarif per jam.
+    if (body.billingRoundingMinutes !== undefined) {
+      const r = normalizeUnitRounding(body.billingRoundingMinutes);
+      if (!r.ok) return NextResponse.json({ error: "Pembulatan harus kosong (ikut outlet) atau 1–240 menit." }, { status: 400 });
+      if (r.value !== (existing.billingRoundingMinutes ?? null) && !hasPermission(session.role as StaffRole, "manage_pricing_promo")) {
+        return NextResponse.json({ error: "Role kamu tidak punya izin mengubah pembulatan tarif." }, { status: 403 });
+      }
+      body.billingRoundingMinutes = r.value;
+    }
+    if (body.zone !== undefined) body.zone = normalizeZone(body.zone);
 
     if (body.isActive === false && existing.status === "occupied") {
       return NextResponse.json({ error: "Unit sedang dipakai — hentikan sesi dulu sebelum menonaktifkan unit." }, { status: 400 });

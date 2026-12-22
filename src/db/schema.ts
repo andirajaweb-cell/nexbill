@@ -432,8 +432,18 @@ export const rentalUnits = pgTable("rental_units", {
   id: id(),
   outletId: text("outlet_id").notNull().references(() => outlets.id),
   name: text("name").notNull(),
-  consoleType: text("console_type", { enum: ["ps2", "ps3", "ps4", "ps4_pro", "ps5", "ps5_slim", "ps6", "wii", "xbox", "driving_simulator"] }).notNull(),
+  consoleType: text("console_type", { enum: ["ps2", "ps3", "ps4", "ps4_pro", "ps5", "ps5_slim", "ps6", "wii", "xbox", "driving_simulator", "pc"] }).notNull(),
   tvType: text("tv_type", { enum: ["android_tv", "smart_tv", "analog_tv"] }).notNull(),
+  // Modul PC Gaming/Warnet (migrasi 0043): "console" = unit PlayStation/konsol (bawaan, papan
+  // /dashboard/rental); "pc" = seat PC gaming/warnet (papan /dashboard/rentalPC). Mesin sesi/billing sama.
+  unitKind: text("unit_kind", { enum: ["console", "pc"] }).notNull().default("console"),
+  // Spesifikasi PC (CPU/GPU/RAM, dll) yang ditampilkan ke pelanggan — hanya untuk unitKind "pc".
+  pcSpec: text("pc_spec"),
+  // Zona seat (migrasi 0043, mis. "Regular"/"VIP") — label untuk mengelompokkan & mengatur tarif sekaligus.
+  zone: text("zone"),
+  // Pembulatan billing per unit (menit). NULL = ikut outlets.billingRoundingMinutes. Lihat
+  // effectiveRoundingMinutes di lib/rental/charge.ts — dipakai stopRentalSession dan semua perkiraan.
+  billingRoundingMinutes: integer("billing_rounding_minutes"),
   deviceId: text("device_id"),
   hourlyRate: doublePrecision("hourly_rate").notNull().default(0),
   status: text("status", { enum: ["available", "occupied", "booked", "maintenance"] }).notNull().default("available"),
@@ -499,7 +509,7 @@ export const promos = pgTable("promos", {
   name: text("name").notNull(),
   type: text("type", { enum: ["rental_package", "bundle_discount", "happy_hour", "voucher_code"] }).notNull(),
   description: text("description"),
-  consoleType: text("console_type", { enum: ["ps2", "ps3", "ps4", "ps4_pro", "ps5", "ps5_slim", "ps6", "wii", "xbox", "driving_simulator", "any"] }),
+  consoleType: text("console_type", { enum: ["ps2", "ps3", "ps4", "ps4_pro", "ps5", "ps5_slim", "ps6", "wii", "xbox", "driving_simulator", "pc", "any"] }),
   durationMinutes: integer("duration_minutes"),
   packagePrice: doublePrecision("package_price"),
   discountPercent: doublePrecision("discount_percent"),
@@ -1852,7 +1862,7 @@ export const loyaltyPlayPointRates = pgTable(
   {
     id: id(),
     outletId: text("outlet_id").notNull().references(() => outlets.id),
-    consoleType: text("console_type", { enum: ["ps2", "ps3", "ps4", "ps4_pro", "ps5", "ps5_slim", "ps6", "wii", "xbox", "driving_simulator"] }).notNull(),
+    consoleType: text("console_type", { enum: ["ps2", "ps3", "ps4", "ps4_pro", "ps5", "ps5_slim", "ps6", "wii", "xbox", "driving_simulator", "pc"] }).notNull(),
     pointsPerSession: doublePrecision("points_per_session").notNull().default(0),
     ...timestamps,
   },

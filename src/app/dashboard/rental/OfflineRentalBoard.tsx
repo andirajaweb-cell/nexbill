@@ -12,6 +12,7 @@ import "@/lib/i18n/dict-tv-connection";
 import { showAlert, showConfirm } from "@/lib/ui/dialog";
 import { useOfflineData, useSyncing } from "@/lib/offline/hooks";
 import { deriveLocalState, estimateSession, type LocalUnit, type FinishedLocal } from "@/lib/offline/engine";
+import { effectiveRoundingMinutes } from "@/lib/rental/charge";
 import { discardActions, enqueue, getClock, newUuid, serverNowMs } from "@/lib/offline/store";
 import { syncQueue } from "@/lib/offline/sync-client";
 import type { OfflineAction } from "@/lib/offline/protocol";
@@ -238,7 +239,7 @@ function UnitCard(props: {
   const { t } = useDashboardLang();
   const { unit: u, now } = props;
   const s = u.session;
-  const est = s ? estimateSession(s, props.rounding, now) : null;
+  const est = s ? estimateSession(s, effectiveRoundingMinutes(u.roundingMinutes, props.rounding), now) : null;
   const maintenance = !s && u.status === "maintenance";
   const extendOptions = props.presets.length ? props.presets.slice(0, 3).map((p) => p.minutes) : [30, 60];
   const low = est?.remainingMinutes !== null && est?.remainingMinutes !== undefined && est.remainingMinutes <= 5;
