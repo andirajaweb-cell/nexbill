@@ -1,8 +1,8 @@
 {
-  "version": "1.8.0",
-  "url": "https://nexbill.id/downloads/nexbill-agent/NexbillAgent-1.8.0.exe",
-  "sha256": "9f5c2c0534980b80d4b9a7237da55d5b14c73f44f9c85879b8999f3010deefcd",
-  "size": 87917568,
-  "releasedAt": "2026-12-20T23:32:40.118Z",
-  "signature": "GtaSTqW+g0fFQJvZbdlwodurJqPqmyPXK+QbA5M/Cw8cuDf9MM0faKuCSJ8AQh/++QVrUUAdlSpD+EtcebRIAA=="
+  "version": "1.9.0",
+  "url": "https://nexbill.id/downloads/nexbill-agent/NexbillAgent-1.9.0.exe",
+  "sha256": "840ba4fd02b4a3c85758c64ac18a09b5ada5919de7cd4927fa7b778e5ce789b3",
+  "size": 87937024,
+  "releasedAt": "2026-12-22T08:27:17.026Z",
+  "signature": "xuhmVbjmo76iBFRgU3iXmQ5NaSe+FbCLa6o0MS5uUPPibWfBqK9Os2np2haSovgSNUXImdCQ1dv8Zr36KjeDAg=="
 }
