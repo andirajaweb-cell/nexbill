@@ -234,6 +234,23 @@ export function firstArticleImage(md: string): { src: string; alt: string } | nu
   return null;
 }
 
+/**
+ * Buang baris gambar pertama dari isi artikel — dipakai halaman artikel supaya gambar sampul (hero)
+ * tidak tampil dua kali. Hanya membuang gambar; baris video/YouTube dibiarkan.
+ */
+export function removeFirstArticleImage(md: string): string {
+  const lines = md.replace(/\r/g, "").split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const m = parseMediaLine(lines[i].trim());
+    if (m?.kind === "image") {
+      lines.splice(i, 1);
+      while (i < lines.length && lines[i].trim() === "") lines.splice(i, 1); // baris kosong sisa
+      return lines.join("\n").replace(/^\n+/, "");
+    }
+  }
+  return md;
+}
+
 /** Baris "![..](..)" yang sumbernya TIDAK diizinkan (tidak akan tampil). */
 export function blockedMediaLines(md: string): string[] {
   return md

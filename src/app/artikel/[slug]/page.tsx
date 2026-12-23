@@ -7,7 +7,7 @@ import { PillarFooter, PillarNav, pillarFaqJsonLd } from "@/components/pillar/Pi
 import { MarkdownArticle, markdownHeadings } from "@/components/seo/MarkdownArticle";
 import { getArticleRowBySlug } from "@/lib/seo/service";
 import { resolveArticleSource } from "@/lib/articles/overrides";
-import { firstArticleImage, parseJson } from "@/lib/seo/rules";
+import { firstArticleImage, parseJson, removeFirstArticleImage } from "@/lib/seo/rules";
 import {
   STATIC_ARTICLES,
   formatArticleDate,
@@ -54,6 +54,9 @@ interface View {
   keywords: string[];
   topicKey: string | null;
   related: ArticleCard[];
+  /** Gambar sampul (hero) + isi tanpa gambar itu, supaya tidak tampil dua kali. */
+  coverSrc: string | null;
+  coverAlt: string;
 }
 
 async function load(slug: string): Promise<View | null> {
@@ -62,12 +65,15 @@ async function load(slug: string): Promise<View | null> {
   const source = resolveArticleSource(!!s, row?.status ?? null);
   if (source === "hidden" || source === "none") return null;
   if (s && source === "static") {
+    const cover = s.image ? { src: s.image, alt: s.imageAlt || s.title } : firstArticleImage(s.body);
     return {
       slug: s.slug,
       title: s.title,
       metaTitle: s.metaTitle || s.title,
       description: s.description,
-      body: s.body,
+      body: s.image ? s.body : cover ? removeFirstArticleImage(s.body) : s.body,
+      coverSrc: cover?.src ?? null,
+      coverAlt: cover?.alt ?? s.title,
       faq: s.faq,
       publishedAt: s.publishedAt,
       updatedAt: s.updatedAt ?? s.publishedAt,
@@ -76,17 +82,20 @@ async function load(slug: string): Promise<View | null> {
       related: s.related
         .map((r) => staticArticleBySlug(r))
         .filter((r): r is NonNullable<typeof r> => !!r)
-        .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic })),
+        .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic, image: r.image ?? firstArticleImage(r.body)?.src ?? null, imageAlt: r.imageAlt ?? r.title })),
     };
   }
   const a = row;
   if (!a) return null;
+  const dbCover = firstArticleImage(a.bodyMd);
   return {
     slug: a.slug,
     title: a.title,
     metaTitle: a.metaTitle || a.title,
     description: a.metaDescription,
-    body: a.bodyMd,
+    body: dbCover ? removeFirstArticleImage(a.bodyMd) : a.bodyMd,
+    coverSrc: dbCover?.src ?? null,
+    coverAlt: dbCover?.alt ?? a.title,
     faq: parseJson<{ q: string; a: string }[]>(a.faqJson, []),
     // Salinan artikel bawaan tetap memakai tanggal terbit, keyword, topik, dan artikel terkait versi kode.
     publishedAt: s?.publishedAt ?? a.publishedAt ?? a.createdAt,
@@ -97,7 +106,7 @@ async function load(slug: string): Promise<View | null> {
       ? s.related
           .map((r) => staticArticleBySlug(r))
           .filter((r): r is NonNullable<typeof r> => !!r)
-          .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic }))
+          .map((r) => ({ href: staticArticlePath(r.slug), title: r.title, description: r.description, keywords: r.keywords.slice(0, 2), date: r.updatedAt ?? r.publishedAt, topic: r.topic, image: r.image ?? firstArticleImage(r.body)?.src ?? null, imageAlt: r.imageAlt ?? r.title }))
       : [],
   };
 }
@@ -107,8 +116,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const a = await load(slug);
   if (!a) return { title: "Artikel tidak ditemukan", robots: { index: false } };
   const url = `${SITE_URL}/artikel/${a.slug}`;
-  const cover = firstArticleImage(a.body);
-  const coverUrl = cover ? (cover.src.startsWith("/") ? `${SITE_URL}${cover.src}` : cover.src) : null;
+  const coverUrl = a.coverSrc ? (a.coverSrc.startsWith("/") ? `${SITE_URL}${a.coverSrc}` : a.coverSrc) : null;
   return {
     title: a.metaTitle,
     description: a.description ?? undefined,
@@ -122,7 +130,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       publishedTime: a.publishedAt,
       modifiedTime: a.updatedAt,
       // Gambar pertama di isi artikel jadi gambar pratinjau (tanpa gambar → og:image bawaan situs).
-      ...(coverUrl ? { images: [{ url: coverUrl, alt: cover?.alt || a.title }] } : {}),
+      ...(coverUrl ? { images: [{ url: coverUrl, alt: a.coverAlt }] } : {}),
     },
   };
 }
@@ -134,7 +142,6 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
   const url = `${SITE_URL}/artikel/${a.slug}`;
   const topic = a.topicKey ? topicByKey(a.topicKey) : null;
   const headings = markdownHeadings(a.body);
-  const cover = firstArticleImage(a.body);
   const articleLd = {
     "@context": "https://schema.org",
     "@type": "Article",
@@ -145,7 +152,7 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
     dateModified: a.updatedAt,
     mainEntityOfPage: url,
     inLanguage: "id-ID",
-    image: cover ? (cover.src.startsWith("/") ? `${SITE_URL}${cover.src}` : cover.src) : undefined,
+    image: a.coverSrc ? (a.coverSrc.startsWith("/") ? `${SITE_URL}${a.coverSrc}` : a.coverSrc) : undefined,
     author: { "@type": "Organization", name: "NEXBILL", url: SITE_URL },
     publisher: { "@type": "Organization", name: "NEXBILL", logo: { "@type": "ImageObject", url: `${SITE_URL}/brand/nexbill-logo-square.png` } },
   };
@@ -180,6 +187,13 @@ export default async function ArtikelPage({ params }: { params: Promise<{ slug: 
           {updated && <> · diperbarui {formatArticleDate(a.updatedAt)}</>} · {readingMinutes(a.body)} menit baca
         </p>
         {a.description && <p className="mt-5 text-lg leading-relaxed text-neutral-300">{a.description}</p>}
+
+        {a.coverSrc && (
+          <figure className="mt-6 overflow-hidden rounded-2xl border border-white/10">
+            {/* eslint-disable-next-line @next/next/no-img-element -- sampul dari berkas situs / pustaka media */}
+            <img src={a.coverSrc} alt={a.coverAlt} className="aspect-[16/9] w-full object-cover" />
+          </figure>
+        )}
 
         {headings.length >= 3 && (
           <nav aria-label="Daftar isi" className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5">

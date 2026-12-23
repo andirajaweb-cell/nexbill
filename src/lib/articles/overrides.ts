@@ -20,6 +20,9 @@ export interface ArticleOverride {
   metaDescription: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** Gambar pertama isi artikel versi DB (sampul kartu), bila ada. */
+  image?: string | null;
+  imageAlt?: string | null;
 }
 
 export type ArticleSource = "static" | "db" | "hidden" | "none";
@@ -46,7 +49,7 @@ export function applyOverridesToCards(cards: ArticleCard[], overrides: ArticleOv
     const o = slug ? bySlug.get(slug) : undefined;
     const source = resolveArticleSource(true, o?.status ?? null);
     if (source === "hidden") continue;
-    if (source === "db" && o) out.push({ ...c, title: o.title, description: o.metaDescription || c.description, date: o.publishedAt ?? o.updatedAt });
+    if (source === "db" && o) out.push({ ...c, title: o.title, description: o.metaDescription || c.description, date: o.publishedAt ?? o.updatedAt, image: o.image ?? c.image, imageAlt: o.imageAlt ?? c.imageAlt });
     else out.push(c);
   }
   return out;

@@ -5,7 +5,14 @@ import { formatArticleDate, topicByKey, topicPath, type ArticleCard } from "@/li
 export function ArticleCardItem({ card, showTopic = false }: { card: ArticleCard; showTopic?: boolean }) {
   const topic = card.topic ? topicByKey(card.topic) : null;
   return (
-    <li className="group rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition-colors hover:border-cyan-400/40">
+    <li className="group overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03] transition-colors hover:border-cyan-400/40">
+      {card.image && (
+        <Link href={card.href} className="block aspect-[16/9] overflow-hidden bg-white/5" aria-label={card.title}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- sampul dari berkas situs / pustaka media */}
+          <img src={card.image} alt={card.imageAlt || ""} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" />
+        </Link>
+      )}
+      <div className="p-5">
       {(card.keywords.length > 0 || (showTopic && topic)) && (
         <div className="mb-2 flex flex-wrap gap-1.5">
           {showTopic && topic && (
@@ -25,6 +32,7 @@ export function ArticleCardItem({ card, showTopic = false }: { card: ArticleCard
       <div className="mt-3 flex items-center justify-between text-xs text-neutral-500">
         <time dateTime={card.date}>{formatArticleDate(card.date)}</time>
         <Link href={card.href} className="font-semibold text-cyan-300 group-hover:underline" aria-label={`Baca ${card.title}`}>Baca →</Link>
+      </div>
       </div>
     </li>
   );

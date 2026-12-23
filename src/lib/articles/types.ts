@@ -16,6 +16,9 @@ export interface StaticArticle {
   keywords: string[];
   publishedAt: string;
   updatedAt?: string;
+  /** Gambar sampul kartu & hero artikel (opsional). URL berkas situs (/…) atau pustaka media Supabase. */
+  image?: string;
+  imageAlt?: string;
   body: string;
   faq: { q: string; a: string }[];
   /** Slug artikel statis lain yang terkait. */

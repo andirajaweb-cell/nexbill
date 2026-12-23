@@ -1114,33 +1114,6 @@ function LandingPageInner() {
         </div>
       </section>
 
-      {/* SECTION: KALKULATOR KEBOCORAN — tepat setelah SOLUSI (masalah), ajak pengunjung menghitung
-          kebocoran outletnya sendiri di /kalkulator-kebocoran (angka dari isian pengunjung, tanpa klaim). */}
-      <section id="kalkulator-kebocoran" style={{ backgroundColor: 'transparent' }}>
-        <div className="wrap">
-          <div className="section-head">
-            <div className="kicker">{t.leak.kicker}</div>
-            <h2>{t.leak.title}</h2>
-            <p>{t.leak.sub}</p>
-          </div>
-          <div className="feat-grid">
-            {t.leak.items.map((g, i) => (
-              <div className="feat-card" key={i} style={{ backdropFilter: 'blur(10px)', backgroundColor: 'rgba(13, 21, 38, 0.5)' }}>
-                <div className="feat-icon floating-3d-asset" style={{ boxShadow: 'inset 0 4px 6px rgba(255,255,255,0.1), 0 10px 15px -3px rgba(34, 211, 238, 0.3)' }}>
-                  {["💸", "⏱️", "⚡"][i] ?? "✓"}
-                </div>
-                <h3>{g.title}</h3>
-                <p>{g.desc}</p>
-              </div>
-            ))}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', marginTop: '22px' }}>
-            <Link href={`/kalkulator-kebocoran?lang=${lang}`} className="btn btn-primary">{t.leak.cta} →</Link>
-            <p style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: '14px', margin: 0 }}>{t.leak.note}</p>
-          </div>
-        </div>
-      </section>
-
       {/* SECTION: SHOWCASE — horizontal marquee of varied-size cards, bajgartoffice.com style.
           Auto-scrolls left-to-right on its own at a fast tempo (see the gsap.ticker-driven
           autoScrollTick in the effect above), and is also drag/wheel-scrollable — dragging or
@@ -1210,6 +1183,10 @@ function LandingPageInner() {
             <a href="#gap" style={{ display: 'inline-block', marginTop: 14, color: '#22d3ee', fontWeight: 700, fontSize: 14, textDecoration: 'none' }}>
               {t.fitur.gapCta} ↓
             </a>
+            {/* Tautan ke halaman pilar fitur (SEO + sitelink) — penataan 2026-12-23. */}
+            <Link href="/fitur" style={{ display: 'block', marginTop: 10, color: 'var(--text-dim)', fontSize: 13, textDecoration: 'none' }}>
+              {t.nav.mFitur} →
+            </Link>
           </div>
         </div>
       </section>
@@ -1307,6 +1284,34 @@ function LandingPageInner() {
             <Link href={`/login?demo=1&lang=${lang}`} className="btn btn-primary btn-block">{t.demo.cta}</Link>
             <p style={{ fontSize: '12.5px', color: 'var(--text-dim)', textAlign: 'center', margin: 0 }}>{t.demo.note}</p>
             <Link href={`/daftar?lang=${lang}`} style={{ fontSize: '13px', color: '#22d3ee', textAlign: 'center' }}>{t.demo.signup} →</Link>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION: BUKTI — kalkulator kebocoran kas (dulu #kalkulator-kebocoran, dipindah ke sini pada
+          penataan 2026-12-23): tepat SEBELUM harga sebagai "bukti/alat" yang mendorong konversi —
+          pengunjung menghitung potensi kebocoran outletnya sendiri (angka dari isiannya, tanpa klaim). */}
+      <section id="bukti" style={{ backgroundColor: 'transparent' }}>
+        <div className="wrap">
+          <div className="section-head">
+            <div className="kicker">{t.leak.kicker}</div>
+            <h2>{t.leak.title}</h2>
+            <p>{t.leak.sub}</p>
+          </div>
+          <div className="feat-grid">
+            {t.leak.items.map((g, i) => (
+              <div className="feat-card" key={i} style={{ backdropFilter: 'blur(10px)', backgroundColor: 'rgba(13, 21, 38, 0.5)' }}>
+                <div className="feat-icon floating-3d-asset" style={{ boxShadow: 'inset 0 4px 6px rgba(255,255,255,0.1), 0 10px 15px -3px rgba(34, 211, 238, 0.3)' }}>
+                  {["💸", "⏱️", "⚡"][i] ?? "✓"}
+                </div>
+                <h3>{g.title}</h3>
+                <p>{g.desc}</p>
+              </div>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px', marginTop: '22px' }}>
+            <Link href={`/kalkulator-kebocoran?lang=${lang}`} className="btn btn-primary">{t.leak.cta} →</Link>
+            <p style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: '14px', margin: 0 }}>{t.leak.note}</p>
           </div>
         </div>
       </section>

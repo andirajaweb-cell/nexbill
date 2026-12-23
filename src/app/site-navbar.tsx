@@ -2,14 +2,14 @@
 
 // Shared navbar for the marketing site — used on both the homepage (src/app/page.tsx) and any
 // standalone marketing page (e.g. /about) so the menu structure only has to be maintained in one
-// place. Section links point to "/#id" (not "#id") so they resolve correctly regardless of which
-// route the navbar is currently rendered on: from a standalone page like /about, a bare "#fitur"
-// would try to scroll to an element that doesn't exist on that page instead of taking the visitor
-// back to the homepage section.
+// place.
 //
-// Layout: FAQ now sits in the LEFT group alongside Solusi/Fitur/Harga (moved per explicit request)
-// — the right group is lighter as a result (just About + the language switcher + Daftar/Login),
-// which also lets the pill itself run narrower/tighter (see the max-width tuning in landing.css).
+// Struktur menu (Tahap 1 penataan situs, 2026-12-23): menu utama memakai 3 pilar dari cetak biru —
+// "Produk" (dropdown ke halaman pilar /fitur, /kontrol-tv-otomatis, /billing-rental-ps,
+// /aplikasi-rental-ps), lalu Harga (halaman /harga), Demo (/demo), Artikel (/artikel). Dulu menu
+// hanya menunjuk ke anchor beranda (#solusi/#fitur/#harga/#faq) sehingga halaman pilar jadi yatim
+// (hanya ditemukan lewat iklan/pencarian). Anchor beranda tetap ada untuk scroll di beranda, tapi
+// menu kini menunjuk ke HALAMAN penuh supaya kuat untuk SEO & sitelink Google Ads.
 //
 // Language switcher: must be rendered inside a <LanguageProvider> (see landing-i18n.tsx) — both
 // page.tsx and about/page.tsx wrap their whole tree in one, so this component just consumes
@@ -19,23 +19,25 @@ import Link from "next/link";
 import { LANGUAGES, useLanguage } from "./landing-i18n";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
 
+/** Halaman pilar "Produk" — dipakai dropdown desktop & daftar bertingkat di menu mobile. */
+function productLinks(t: ReturnType<typeof useLanguage>["t"]) {
+  return [
+    { href: "/fitur", label: t.nav.mFitur },
+    { href: "/kontrol-tv-otomatis", label: t.nav.mTv },
+    { href: "/billing-rental-ps", label: t.nav.mBilling },
+    { href: "/aplikasi-rental-ps", label: t.nav.mAplikasi },
+  ];
+}
+
 // Pulled out to a real top-level component (was previously defined INSIDE SiteNavbar's own render
-// body) — that's a classic React footgun: a function declared inside another component's render
-// gets a brand-new identity every single render, so React treats it as a completely different
-// component type each time and unmounts + remounts it instead of just updating it. Concretely,
-// clicking the toggle button called setLangOpen -> re-rendered SiteNavbar -> redefined
-// LangDropdown as a new function -> React tore down the just-clicked button's whole subtree and
-// mounted a fresh one, which is exactly the kind of thing that shows up as "the button doesn't do
-// anything" / the option list not opening reliably. A stable top-level component only re-renders
-// (never remounts) when its own state changes, which is what makes a toggle-dropdown actually
-// work predictably.
+// body) — a function declared inside another component's render gets a brand-new identity every
+// render, so React unmounts + remounts it instead of updating it (the "button doesn't do anything"
+// footgun). A stable top-level component only re-renders when its own state changes.
 function LangDropdown({ align }: { align: "left" | "right" }) {
   const { lang, setLang } = useLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Click-outside-to-close: without this, the menu only ever closed by picking a language, so
-  // clicking anywhere else on the page left it hanging open on top of everything (z-index 60).
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: MouseEvent) => {
@@ -77,30 +79,55 @@ function LangDropdown({ align }: { align: "left" | "right" }) {
   );
 }
 
+/** Dropdown "Produk" (desktop) — klik untuk buka, klik di luar untuk tutup; isinya tautan halaman pilar. */
+function ProdukDropdown() {
+  const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  return (
+    <div className="nav-prod" style={{ position: "relative" }} ref={rootRef}>
+      <button type="button" className="nav-prod-btn" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+        {t.nav.produk} <span aria-hidden="true" className="nav-prod-caret">▾</span>
+      </button>
+      {open && (
+        <div className="nav-prod-menu">
+          {productLinks(t).map((l) => (
+            <Link key={l.href} href={l.href} className="nav-prod-item" onClick={() => setOpen(false)}>{l.label}</Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SiteNavbar() {
   const [navOpen, setNavOpen] = useState(false);
   const { t, lang } = useLanguage();
 
-  const sectionLinks = [
-    { href: "/#solusi", label: t.nav.solusi },
-    { href: "/#fitur", label: t.nav.fitur },
-    { href: "/#harga", label: t.nav.harga },
-    { href: "/#faq", label: t.nav.faq },
-  ];
-
   return (
     <nav>
       <div className="wrap">
-        {/* Desktop: floating pill, all links visible — Solusi/Fitur/Harga/FAQ on the left of the
-            logo, About + language switcher + the Daftar/Login capsule on the right. */}
+        {/* Desktop: floating pill — Produk ▾ / Harga / Demo on the left of the logo, Artikel +
+            language switcher + the Daftar/Login capsule on the right. */}
         <div className="nav-pill">
           <div className="nav-pill-links">
-            {sectionLinks.map((l) => (<a key={l.href} href={l.href}>{l.label}</a>))}
+            <ProdukDropdown />
+            <Link href="/harga">{t.nav.harga}</Link>
+            <Link href="/demo">{t.nav.demo}</Link>
           </div>
           <Link href="/" className="logo" aria-label="NEXBILL"><NexbillLogo height={24} alt="NEXBILL" /></Link>
           <div className="nav-pill-links right">
             <Link href="/artikel">{t.nav.artikel}</Link>
-            <Link href="/about">{t.nav.about}</Link>
             <LangDropdown align="right" />
             <div className="nav-cta">
               <Link href={`/daftar?lang=${lang}`} className="nav-cta-primary">{t.nav.daftar}</Link>
@@ -124,9 +151,13 @@ export function SiteNavbar() {
       </div>
       {navOpen && (
         <div className="nav-dropdown">
-          {sectionLinks.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setNavOpen(false)}>{l.label}</a>
+          {/* Produk sebagai sub-daftar bertingkat */}
+          <span className="nav-dropdown-label">{t.nav.produk}</span>
+          {productLinks(t).map((l) => (
+            <Link key={l.href} href={l.href} className="nav-dropdown-sub" onClick={() => setNavOpen(false)}>{l.label}</Link>
           ))}
+          <Link href="/harga" onClick={() => setNavOpen(false)}>{t.nav.harga}</Link>
+          <Link href="/demo" onClick={() => setNavOpen(false)}>{t.nav.demo}</Link>
           <Link href="/artikel" onClick={() => setNavOpen(false)}>{t.nav.artikel}</Link>
           <Link href="/about" onClick={() => setNavOpen(false)}>{t.nav.about}</Link>
           <Link href={`/login?lang=${lang}`} onClick={() => setNavOpen(false)}>{t.nav.masuk}</Link>

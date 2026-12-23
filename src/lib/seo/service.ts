@@ -21,6 +21,7 @@ import {
   auditContent,
   buildChannelPayload,
   DIST_CHANNELS,
+  firstArticleImage,
   guessIntent,
   mentionsCompetitor,
   normalizeKeyword,
@@ -385,10 +386,15 @@ export async function deleteContent(id: string) {
 export async function listArticleOverrides() {
   const slugs = [...STATIC_SLUGS];
   if (!slugs.length) return [];
-  return db
-    .select({ slug: seoContents.slug, status: seoContents.status, title: seoContents.title, metaDescription: seoContents.metaDescription, publishedAt: seoContents.publishedAt, updatedAt: seoContents.updatedAt })
+  const rows = await db
+    .select({ slug: seoContents.slug, status: seoContents.status, title: seoContents.title, metaDescription: seoContents.metaDescription, bodyMd: seoContents.bodyMd, publishedAt: seoContents.publishedAt, updatedAt: seoContents.updatedAt })
     .from(seoContents)
     .where(and(eq(seoContents.lang, "id"), inArray(seoContents.slug, slugs)));
+  // Sampul kartu = gambar pertama isi artikel versi DB (hanya yang diterbitkan yang menggantikan versi kode).
+  return rows.map(({ bodyMd, ...r }) => {
+    const cover = r.status === "published" ? firstArticleImage(bodyMd) : null;
+    return { ...r, image: cover?.src ?? null, imageAlt: cover?.alt ?? null };
+  });
 }
 
 /** Satu baris (status apa pun) untuk slug — /artikel/<slug> memutuskan sumbernya (lib/articles/overrides.ts). */
@@ -493,12 +499,16 @@ export async function getPublishedArticle(slug: string) {
 }
 
 export async function listPublishedArticles() {
-  return db
-    .select({ slug: seoContents.slug, title: seoContents.title, metaDescription: seoContents.metaDescription, publishedAt: seoContents.publishedAt, updatedAt: seoContents.updatedAt })
+  const rows = await db
+    .select({ slug: seoContents.slug, title: seoContents.title, metaDescription: seoContents.metaDescription, bodyMd: seoContents.bodyMd, publishedAt: seoContents.publishedAt, updatedAt: seoContents.updatedAt })
     .from(seoContents)
     .where(and(eq(seoContents.lang, "id"), eq(seoContents.status, "published")))
     .orderBy(desc(seoContents.publishedAt))
     .limit(500);
+  return rows.map(({ bodyMd, ...r }) => {
+    const cover = firstArticleImage(bodyMd);
+    return { ...r, image: cover?.src ?? null, imageAlt: cover?.alt ?? null };
+  });
 }
 
 /* ------------------------------------------------------------------ distribusi (n8n) ---------- */

@@ -60,7 +60,7 @@ export default function HargaPage() {
     >
       <AdsSection kicker="Paket" title="Dua paket, harga jelas" sub="Semua harga per bulan. Tahunan: bayar 10 bulan, aktif 12 bulan.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6">
+          <div id="starter" className="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.03] p-6">
             <div className="text-sm font-semibold uppercase tracking-wider text-neutral-400">Starter</div>
             <div className="mt-2 flex flex-wrap items-baseline gap-1">
               <span className="text-4xl font-black text-white">{rp(P.starterPerUnit)}</span>
@@ -83,7 +83,7 @@ export default function HargaPage() {
             </div>
             <CtaLink cta={{ label: "Mulai dengan Starter", href: "/daftar" }} variant="ghost" className="mt-6 w-full" />
           </div>
-          <div className="rounded-3xl border border-cyan-400/40 bg-gradient-to-b from-blue-500/10 to-transparent p-6">
+          <div id="pro" className="scroll-mt-24 rounded-3xl border border-cyan-400/40 bg-gradient-to-b from-blue-500/10 to-transparent p-6">
             <div className="flex items-center justify-between gap-2">
               <div className="text-sm font-semibold uppercase tracking-wider text-neutral-300">Pro</div>
               <span className="rounded-full bg-cyan-400/15 px-3 py-1 text-xs font-semibold text-cyan-300">Paling lengkap</span>

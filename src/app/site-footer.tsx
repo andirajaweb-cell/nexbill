@@ -31,20 +31,42 @@ export function SiteFooter() {
             <SocialLinks heading={t.footer.followUs} />
           </div>
         </div>
-        <div className="foot-links">
-          <Link href="/#solusi">{t.nav.solusi}</Link>
-          <Link href="/#fitur">{t.nav.fitur}</Link>
-          <Link href="/#harga">{t.nav.harga}</Link>
-          <Link href="/#faq">{t.nav.faq}</Link>
-          <Link href={`/kalkulator-kebocoran?lang=${lang}`}>{t.leak.footerLabel}</Link>
-          <Link href="/artikel">{t.nav.artikel}</Link>
-          <Link href="/about">{t.nav.about}</Link>
-          <Link href={`/login?lang=${lang}`}>{t.nav.login}</Link>
-          <Link href={`/daftar?lang=${lang}`}>{t.nav.daftar}</Link>
-          <Link href="/kebijakan-cookie">{t.cookieBanner.policyLinkLabel}</Link>
-          <Link href="/kebijakan-refund">{t.footer.refundLabel}</Link>
+        {/* Peta situs mini berkolom (Tahap 1, cetak biru) — 3 pilar + Perusahaan, lalu baris legal.
+            Menghubungkan semua halaman pilar agar tidak yatim & membantu Google memetakan situs. */}
+        <div className="foot-cols">
+          <div className="foot-col">
+            <div className="foot-col-head">{t.footer.colProduk}</div>
+            <Link href="/fitur">{t.nav.mFitur}</Link>
+            <Link href="/kontrol-tv-otomatis">{t.nav.mTv}</Link>
+            <Link href="/billing-rental-ps">{t.nav.mBilling}</Link>
+            <Link href="/demo">{t.nav.demo}</Link>
+          </div>
+          <div className="foot-col">
+            <div className="foot-col-head">{t.footer.colSolusi}</div>
+            <Link href="/aplikasi-rental-ps">{t.nav.mAplikasi}</Link>
+            <Link href="/software-rental-ps">{t.nav.mSoftware}</Link>
+            <Link href="/sistem-rental-ps">{t.nav.mSistem}</Link>
+          </div>
+          <div className="foot-col">
+            <div className="foot-col-head">{t.footer.colSumber}</div>
+            <Link href="/artikel">{t.nav.artikel}</Link>
+            <Link href="/blog">{t.nav.mBlog}</Link>
+            <Link href={`/kalkulator-kebocoran?lang=${lang}`}>{t.leak.footerLabel}</Link>
+          </div>
+          <div className="foot-col">
+            <div className="foot-col-head">{t.footer.colPerusahaan}</div>
+            <Link href="/harga">{t.nav.harga}</Link>
+            <Link href="/cara-mulai">{t.nav.mCaraMulai}</Link>
+            <Link href="/about">{t.nav.about}</Link>
+            <Link href={`/daftar?lang=${lang}`}>{t.nav.daftar}</Link>
+          </div>
+        </div>
+        <div className="foot-legal">
           <Link href="/syarat-ketentuan">{t.footer.termsLabel}</Link>
           <Link href="/kebijakan-privasi">{t.footer.privacyLabel}</Link>
+          <Link href="/kebijakan-cookie">{t.cookieBanner.policyLinkLabel}</Link>
+          <Link href="/kebijakan-refund">{t.footer.refundLabel}</Link>
+          <Link href="/hapus-akun">{t.footer.deleteAccountLabel}</Link>
         </div>
         <div className="copyright" style={{ width: "100%", textAlign: "center", marginTop: "32px" }}>
           {t.footer.copyright}

@@ -49,6 +49,8 @@ export default async function ArtikelIndexPage() {
     keywords: [],
     date: a.publishedAt ?? a.updatedAt,
     topic: null,
+    image: a.image,
+    imageAlt: a.imageAlt,
   }));
   const all = sortCards([...applyOverridesToCards(staticCards(), overrides), ...blogCards()]);
   const latest = sortCards([...all, ...aiCards]).slice(0, 6);

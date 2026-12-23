@@ -1,4 +1,5 @@
 import { BLOG_ARTICLES, articlePath } from "@/components/blog/blog-data";
+import { firstArticleImage } from "@/lib/seo/rules";
 import type { StaticArticle, TopicKey } from "./types";
 import { BILLING_ARTICLES } from "./content/billing";
 import { PERANGKAT_ARTICLES } from "./content/perangkat";
@@ -34,6 +35,9 @@ export interface ArticleCard {
   keywords: string[];
   date: string;
   topic: TopicKey | null;
+  /** Gambar sampul (opsional) — tampil di atas tag pada kartu. */
+  image?: string | null;
+  imageAlt?: string | null;
 }
 
 /** Artikel blog (/blog, dua bahasa) ikut tampil di hub Artikel, dikelompokkan ke topik yang cocok. */
@@ -69,6 +73,8 @@ export function staticCards(): ArticleCard[] {
     keywords: a.keywords.slice(0, 2),
     date: a.updatedAt ?? a.publishedAt,
     topic: a.topic,
+    image: a.image ?? firstArticleImage(a.body)?.src ?? null,
+    imageAlt: a.imageAlt ?? firstArticleImage(a.body)?.alt ?? a.title,
   }));
 }
 

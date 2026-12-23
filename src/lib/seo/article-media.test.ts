@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditContent, blockedMediaLines, firstArticleImage, parseMarkdown, parseMediaLine, plainText, safeMediaSrc, youtubeId } from "./rules";
+import { auditContent, blockedMediaLines, firstArticleImage, parseMarkdown, parseMediaLine, plainText, removeFirstArticleImage, safeMediaSrc, youtubeId } from "./rules";
 import { sanitizeArticleMarkdown } from "./article-import";
 
 const SB = "https://abcdefgh.supabase.co/storage/v1/object/public/article-media/c1/foto.webp";
@@ -34,6 +34,12 @@ describe("media artikel", () => {
     expect(firstArticleImage(`## A\n![Video](${SB_VIDEO})\n![Cover](${SB})`)).toEqual({ src: SB, alt: "Cover" });
     expect(firstArticleImage("tanpa gambar")).toBeNull();
     expect(plainText(`Halo ![Cover](${SB}) dunia`)).toBe("Halo dunia");
+  });
+  it("removeFirstArticleImage membuang gambar pertama (sampul), video/teks tetap", () => {
+    expect(removeFirstArticleImage(`![Cover](${SB})\n\nParagraf.`)).toBe("Paragraf.");
+    expect(removeFirstArticleImage(`Intro.\n\n![Cover](${SB})\n\nLanjut.`)).toBe("Intro.\n\nLanjut.");
+    expect(removeFirstArticleImage(`![Video](${SB_VIDEO})\n![Cover](${SB})`)).toBe(`![Video](${SB_VIDEO})`);
+    expect(removeFirstArticleImage("tanpa gambar")).toBe("tanpa gambar");
   });
 
   it("audit memperingatkan gambar dari luar; impor mempertahankan media pustaka", () => {

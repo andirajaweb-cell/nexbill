@@ -29,6 +29,11 @@ describe("applyOverridesToCards", () => {
   it("ringkasan DB kosong → ringkasan versi kode", () => {
     expect(applyOverridesToCards([card("a")], [ov("a", "published", { metaDescription: null })])[0].description).toBe("desc a");
   });
+  it("sampul DB dipakai di kartu; tanpa sampul DB → sampul versi kode tetap", () => {
+    const withImg = { ...card("a"), image: "/code.webp", imageAlt: "kode" };
+    expect(applyOverridesToCards([withImg], [ov("a", "published", { image: "/db.webp", imageAlt: "db" })])[0]).toMatchObject({ image: "/db.webp", imageAlt: "db" });
+    expect(applyOverridesToCards([withImg], [ov("a", "published")])[0]).toMatchObject({ image: "/code.webp" });
+  });
 });
 
 describe("hiddenStaticSlugs", () => {
