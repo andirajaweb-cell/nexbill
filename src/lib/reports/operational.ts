@@ -17,7 +17,8 @@ import { paybackPct } from "@/lib/assets/pc-assets";
 import { computeItemCogs } from "@/lib/accounting/postings";
 import { computeProfitLoss } from "@/lib/accounting/reports";
 import { OUTLET_UTC_OFFSET_MS, outletDateYmd } from "@/lib/time/outlet-time";
-import { allocateByDay, billedMinutesInRange, overlapShare, splitIntervalByDay } from "@/lib/rental/day-split";
+import { billedMinutesInRange, overlapShare } from "@/lib/rental/day-split";
+import { allocateTimeBased } from "@/lib/revenue/rules";
 
 /*
  * Laporan operasional (Laporan & Analitik). Aturan yang dipakai SAMA dengan Transaction Center dan
@@ -82,21 +83,19 @@ async function rentalRevenueByDay(outletId: string, from?: string, to?: string):
     byDay.set(day, round2((byDay.get(day) ?? 0) + amount));
   };
   for (const o of ord) {
-    const total = o.total ?? 0;
-    const bizDay = outletDateYmd(new Date(o.businessDate ?? o.createdAt));
     const sess = o.rentalSessionId ? sessById.get(o.rentalSessionId) : null;
-    if (!sess?.endedAt) {
-      add(bizDay, total); // tanpa sesi/akhir sesi → perilaku lama (penuh di Business Date)
-      continue;
-    }
-    // Sama dengan Laba Rugi: potong di Business Date bila sesi (anehnya) selesai sesudahnya.
-    const end = Date.parse(sess.endedAt) <= Date.parse(o.businessDate ?? o.createdAt) ? sess.endedAt : (o.businessDate ?? o.createdAt);
-    const parts = splitIntervalByDay(sess.startedAt, end);
-    if (parts.length < 2) {
-      add(bizDay, total); // satu hari saja — tak perlu dibagi
-      continue;
-    }
-    for (const a of allocateByDay(total, parts)) add(a.day, a.amount);
+    // Satu sumber kebenaran: aturan alokasi per menit dari Revenue Allocation Engine
+    // (src/lib/revenue/rules.ts allocateTimeBased) — sesi tanpa akhir / satu hari ditangani di sana
+    // (penuh di Business Date). Rancangan & migrasi: docs/REVENUE-ENGINE-DESIGN.md.
+    const allocs = allocateTimeBased({
+      startedAt: sess?.startedAt ?? "",
+      endedAt: sess?.endedAt ?? "",
+      businessDate: o.businessDate ?? o.createdAt,
+      amount: o.total ?? 0,
+      category: "rental",
+      accountCode: null,
+    });
+    for (const a of allocs) add(a.day, a.amount);
   }
   return byDay;
 }
