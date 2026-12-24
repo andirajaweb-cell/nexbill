@@ -6,6 +6,7 @@ import Link from "next/link";
 import { clsx } from "clsx";
 import "@/lib/i18n/dict-rekomendasi-produk";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
+import { useDashboardTheme } from "@/lib/ui/dashboard-theme";
 import { pickProductLang } from "@/lib/affiliate/product-lang";
 
 interface AffiliateProduct {
@@ -64,6 +65,8 @@ function produkSmartPlug(p: { title: string; category: string | null }): boolean
 
 export default function RekomendasiProdukPage() {
   const { t, lang } = useDashboardLang();
+  const { theme } = useDashboardTheme();
+  const isLight = theme === "light";
   const [items, setItems] = useState<AffiliateProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string>(ALL_CATEGORY);
@@ -126,12 +129,17 @@ export default function RekomendasiProdukPage() {
   return (
     <div className="min-h-screen bg-[#05060a]">
       {/* Ambient premium backdrop — soft gold glow instead of the app's usual cyan/purple, kept
-          local to this page (not gm-body) so the rest of the dashboard is untouched. */}
+          local to this page (not gm-body) so the rest of the dashboard is untouched. Theme-aware:
+          the inline gradient can't be reached by the light-mode CSS override (that only retargets
+          class tokens, not inline styles), so the light variant is chosen here in JS — a soft gold
+          glow over a warm light canvas so the page follows the dashboard theme instead of staying
+          dark. */}
       <div
         className="pointer-events-none fixed inset-0 -z-10"
         style={{
-          background:
-            "radial-gradient(900px circle at 15% 0%, rgba(217,180,90,0.10), transparent 60%), radial-gradient(900px circle at 85% 20%, rgba(190,140,50,0.08), transparent 60%), linear-gradient(180deg, #05060a 0%, #0a0906 100%)",
+          background: isLight
+            ? "radial-gradient(900px circle at 15% 0%, rgba(217,180,90,0.14), transparent 60%), radial-gradient(900px circle at 85% 20%, rgba(190,140,50,0.10), transparent 60%), linear-gradient(180deg, #fdfaf3 0%, var(--tl-bg) 100%)"
+            : "radial-gradient(900px circle at 15% 0%, rgba(217,180,90,0.10), transparent 60%), radial-gradient(900px circle at 85% 20%, rgba(190,140,50,0.08), transparent 60%), linear-gradient(180deg, #05060a 0%, #0a0906 100%)",
         }}
       />
 
@@ -150,7 +158,7 @@ export default function RekomendasiProdukPage() {
           <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-500/5 px-3 py-1 text-[11px] uppercase tracking-[0.2em] text-amber-300/90 mb-5">
             <Sparkles size={12} /> {t("rekomendasiProduk.badge", "Kurasi NEXBILL")}
           </div>
-          <h1 className="gm-display text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent">
+          <h1 className={`gm-display text-3xl sm:text-4xl font-bold tracking-tight bg-gradient-to-r bg-clip-text text-transparent ${isLight ? "from-amber-600 via-amber-500 to-orange-600" : "from-amber-200 via-yellow-300 to-amber-400"}`}>
             {t("rekomendasiProduk.heading", "Rekomendasi Produk")}
           </h1>
           <p className="mt-3 text-sm text-neutral-400 max-w-xl mx-auto leading-relaxed">

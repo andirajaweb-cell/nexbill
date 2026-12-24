@@ -70,6 +70,40 @@ const PRESET_KEY: Record<PeriodPreset, string> = {
   custom: "transactions.preset.custom",
 };
 
+/**
+ * Label lintas-batas pada baris transaksi disesuaikan dengan GRANULARITAS periode yang dipilih,
+ * bukan selalu per hari:
+ *  - "daily"  (Hari Ini / Kemarin): pecah per tanggal (tiap tengah malam) — batas periodenya memang
+ *    harian, jadi menampilkan porsi tiap tanggal paling berguna di sini.
+ *  - "period" (Minggu/Bulan/Tahun): badge HANYA muncul untuk sesi yang benar-benar melewati BATAS
+ *    periode (mis. sesi akhir minggu lalu → minggu ini). Sesi yang melewati tengah malam tetapi
+ *    kedua harinya masih di dalam periode yang sama tidak diberi badge (tidak relevan untuk total
+ *    periode itu). Porsi ditampilkan sebagai "Sebelum periode" vs "Dalam periode" + unit periodenya.
+ *  - "none"   (Custom): tidak menampilkan badge lintas-batas (permintaan: custom tidak perlu).
+ * Perhitungan porsinya (amountInPeriod/minutesInPeriod) sudah dihitung per [from,to] di server, jadi
+ * ini murni soal penyajian.
+ */
+type CrossMode = "daily" | "period" | "none";
+const CROSS_MODE: Record<PeriodPreset, CrossMode> = {
+  today: "daily",
+  yesterday: "daily",
+  this_week: "period",
+  last_week: "period",
+  this_month: "period",
+  last_month: "period",
+  this_year: "period",
+  last_year: "period",
+  custom: "none",
+};
+const CROSS_UNIT_KEY: Partial<Record<PeriodPreset, string>> = {
+  this_week: "transactions.crossPeriod.week",
+  last_week: "transactions.crossPeriod.week",
+  this_month: "transactions.crossPeriod.month",
+  last_month: "transactions.crossPeriod.month",
+  this_year: "transactions.crossPeriod.year",
+  last_year: "transactions.crossPeriod.year",
+};
+
 /** Same as row.businessDate/createdAt formatting elsewhere on this page, but including seconds —
  * a cashier double-entering the same sale typically does so within seconds of the first, so the
  * default minute-precision display can make two genuinely distinct transactions look identical. */
@@ -444,6 +478,31 @@ function TransactionListTab({ outletId }: { outletId: string }) {
             <p className="text-[11px] text-neutral-500">{t("transactions.group.cashIn.empty", "Belum ada pembayaran diterima pada periode ini.")}</p>
           )}
         </div>
+
+        {/* Rekonsiliasi: kenapa Pendapatan Diakui (akrual) ≠ Uang Masuk (kas). Selisihnya dipecah
+            jadi porsi sesi lintas periode (angka pasti dari crossDay.net) + sisanya (transaksi belum
+            lunas/sebagian & beda waktu bayar). Dua komponen ini selalu menjumlah ke selisihnya. */}
+        {(() => {
+          const uangMasuk = (s.byPaymentMethod ?? []).reduce((a: number, p: { amount: number }) => a + p.amount, 0);
+          const diff = Math.round(s.grossSales - uangMasuk);
+          if (Math.abs(diff) < 1) return null;
+          const crossNet = Math.round(s.crossDay?.net ?? 0);
+          const other = diff - crossNet;
+          return (
+            <div className="max-w-5xl rounded-lg border border-white/10 bg-white/5 p-3 text-[11px] leading-relaxed text-neutral-400">
+              {t(
+                "transactions.reconcileNote",
+                "Pendapatan Diakui {gross} vs Uang Masuk {cash} berbeda {diff} — ini normal, bukan selisih kas. Rinciannya: porsi sesi lintas periode {cross} + transaksi belum lunas/sebagian & beda waktu bayar {other}. Uang yang benar-benar diterima tetap utuh di Uang Masuk, dan Pendapatan Diakui cocok dengan Laba Rugi."
+              )
+                .replace("{gross}", rupiah(s.grossSales))
+                .replace("{cash}", rupiah(uangMasuk))
+                .replace("{diff}", rupiah(diff))
+                .replace("{cross}", rupiah(crossNet))
+                .replace("{other}", rupiah(other))}
+            </div>
+          );
+        })()}
+
         {s.crossDay && (s.crossDay.movedOut !== 0 || s.crossDay.movedIn !== 0) && (
           <div className="max-w-5xl rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-sky-200 space-y-1.5">
             <div className="font-medium">{t("transactions.crossDay.title", "Sesi lintas tengah malam — dibagi per menit")}</div>
@@ -501,9 +560,9 @@ function TransactionListTab({ outletId }: { outletId: string }) {
                   <td>{row.customerName ?? "-"}{row.memberTier ? ` (${row.memberTier})` : ""}</td>
                   <td>
                     {row.unitName ?? "-"}
-                    {row.crossDay && (
-                      // Sesi lintas tengah malam: porsi RUPIAH + menit per tanggal, lalu porsi yang
-                      // dihitung di periode yang sedang dilihat. Struknya tetap satu (lihat rowHint).
+                    {row.crossDay && CROSS_MODE[preset] === "daily" && (
+                      // Hari Ini / Kemarin: porsi RUPIAH + menit per TANGGAL, lalu porsi yang dihitung
+                      // di periode yang sedang dilihat. Struknya tetap satu (lihat rowHint).
                       <div
                         className="mt-1 inline-block rounded-md border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] leading-snug text-sky-300"
                         title={t("transactions.crossDay.rowHint", "Sesi melewati tengah malam: pendapatan rentalnya dibagi per menit ke tiap tanggal (sama dengan Laba Rugi). Transaksinya tetap satu, di hari sesi selesai.")}
@@ -523,6 +582,32 @@ function TransactionListTab({ outletId }: { outletId: string }) {
                         </div>
                       </div>
                     )}
+                    {(() => {
+                      // Minggu/Bulan/Tahun: badge HANYA untuk sesi yang melewati BATAS periode (ada
+                      // porsi sebelum `from`). Sesi yang kedua harinya masih dalam periode yang sama
+                      // tidak diberi badge. Custom → tidak ada badge sama sekali.
+                      const cd = row.crossDay as { days: { minutes: number }[]; minutesInPeriod: number; amountInPeriod: number; rentalAmount: number } | undefined;
+                      if (!cd || CROSS_MODE[preset] !== "period") return null;
+                      const totalMin = cd.days.reduce((s, d) => s + d.minutes, 0);
+                      const beforeMin = Math.max(0, totalMin - cd.minutesInPeriod);
+                      const beforeAmt = cd.rentalAmount - cd.amountInPeriod;
+                      if (beforeAmt <= 0.5 && beforeMin <= 0) return null; // tidak melewati batas periode
+                      const unit = t(CROSS_UNIT_KEY[preset]!, "periode");
+                      const mnt = (n: number) => t("transactions.crossDay.minutes", "{n} mnt").replace("{n}", String(n));
+                      return (
+                        <div
+                          className="mt-1 inline-block rounded-md border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] leading-snug text-sky-300"
+                          title={t("transactions.crossPeriod.hint", "Sesi ini melewati batas periode: sebagian pendapatannya jatuh di periode sebelumnya. Dibagi per menit (sama dengan Laba Rugi); transaksinya tetap satu.")}
+                        >
+                          <div className="font-medium">{t("transactions.crossPeriod.title", "Lintas {unit}").replace("{unit}", unit)}</div>
+                          <div>
+                            {t("transactions.crossPeriod.before", "Sebelum periode")}: {rupiah(beforeAmt)} ({mnt(beforeMin)})
+                            {" · "}
+                            {t("transactions.crossPeriod.in", "Dalam periode")}: {rupiah(cd.amountInPeriod)} ({mnt(cd.minutesInPeriod)})
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="max-w-[260px] text-xs text-neutral-400">
                     {row.items.length === 0 ? "-" : (

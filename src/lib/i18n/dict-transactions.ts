@@ -265,6 +265,23 @@ registerDict({
   "transactions.crossDay.minutes": { id: "{n} mnt", en: "{n} min", ms: "{n} min", th: "{n} นาที", fil: "{n} min", vi: "{n} phút" },
   "transactions.crossDay.rowBadgeTitle": { id: "Lintas tengah malam", en: "Past midnight", ms: "Melepasi tengah malam", th: "ข้ามเที่ยงคืน", fil: "Lampas hatinggabi", vi: "Qua nửa đêm" },
 
+  // --- Label lintas-BATAS PERIODE (minggu/bulan/tahun) — bukan per hari. Hanya tampil untuk sesi
+  // yang melewati batas periode yang dipilih. ---
+  "transactions.crossPeriod.week": { id: "minggu", en: "week", ms: "minggu", th: "สัปดาห์", fil: "linggo", vi: "tuần" },
+  "transactions.crossPeriod.month": { id: "bulan", en: "month", ms: "bulan", th: "เดือน", fil: "buwan", vi: "tháng" },
+  "transactions.crossPeriod.year": { id: "tahun", en: "year", ms: "tahun", th: "ปี", fil: "taon", vi: "năm" },
+  "transactions.crossPeriod.title": { id: "Lintas {unit}", en: "Across {unit} boundary", ms: "Melepasi {unit}", th: "ข้าม{unit}", fil: "Lampas sa {unit}", vi: "Qua ranh giới {unit}" },
+  "transactions.crossPeriod.before": { id: "Sebelum periode", en: "Before period", ms: "Sebelum tempoh", th: "ก่อนช่วงนี้", fil: "Bago ang panahon", vi: "Trước kỳ" },
+  "transactions.crossPeriod.in": { id: "Dalam periode", en: "In period", ms: "Dalam tempoh", th: "ในช่วงนี้", fil: "Sa loob ng panahon", vi: "Trong kỳ" },
+  "transactions.crossPeriod.hint": {
+    id: "Sesi ini melewati batas periode: sebagian pendapatannya jatuh di periode sebelumnya. Dibagi per menit (sama dengan Laba Rugi); transaksinya tetap satu.",
+    en: "This session crosses the period boundary: part of its revenue falls in the previous period. Split by the minute (same as Profit & Loss); it stays one transaction.",
+    ms: "Sesi ini melepasi sempadan tempoh: sebahagian hasilnya jatuh dalam tempoh sebelumnya. Dibahagi ikut minit (sama dengan Untung Rugi); transaksinya tetap satu.",
+    th: "เซสชันนี้ข้ามขอบเขตของช่วงเวลา: รายได้บางส่วนตกอยู่ในช่วงก่อนหน้า แบ่งตามนาที (ตรงกับงบกำไรขาดทุน) ยังเป็นรายการเดียว",
+    fil: "Lumalampas ang session na ito sa hangganan ng panahon: may bahagi ng kita na nasa nakaraang panahon. Hinati kada minuto (pareho sa Profit & Loss); iisang transaksyon pa rin.",
+    vi: "Phiên này vượt qua ranh giới kỳ: một phần doanh thu rơi vào kỳ trước. Chia theo phút (khớp Lãi lỗ); vẫn là một giao dịch.",
+  },
+
   // --- Pengelompokan kartu ringkasan: Pendapatan Diakui (akrual) vs Uang Masuk (kas) ---
   "transactions.group.recognized.title": { id: "Pendapatan Diakui", en: "Recognized Revenue", ms: "Hasil Diiktiraf", th: "รายได้ที่รับรู้", fil: "Kinikilalang Kita", vi: "Doanh thu ghi nhận" },
   "transactions.group.recognized.subtitle": {
@@ -285,6 +302,14 @@ registerDict({
     vi: "Số tiền thực sự nhận được trong kỳ này, nhóm theo phương thức thanh toán (theo ngày thanh toán). Với phiên qua nửa đêm, toàn bộ khoản thanh toán giữ nguyên ở ngày đã trả — không bị chia.",
   },
   "transactions.group.cashIn.empty": { id: "Belum ada pembayaran diterima pada periode ini.", en: "No payments received in this period yet.", ms: "Belum ada bayaran diterima dalam tempoh ini.", th: "ยังไม่มีการรับชำระเงินในช่วงนี้", fil: "Wala pang bayad na natanggap sa panahong ito.", vi: "Chưa nhận khoản thanh toán nào trong kỳ này." },
+  "transactions.reconcileNote": {
+    id: "Pendapatan Diakui {gross} vs Uang Masuk {cash} berbeda {diff} — ini normal, bukan selisih kas. Rinciannya: porsi sesi lintas periode {cross} + transaksi belum lunas/sebagian & beda waktu bayar {other}. Uang yang benar-benar diterima tetap utuh di Uang Masuk, dan Pendapatan Diakui cocok dengan Laba Rugi.",
+    en: "Recognized Revenue {gross} vs Cash In {cash} differ by {diff} — this is normal, not a cash shortfall. Breakdown: cross-period session portion {cross} + unpaid/partial transactions & payment-timing differences {other}. The money actually received stays intact under Cash In, and Recognized Revenue matches Profit & Loss.",
+    ms: "Hasil Diiktiraf {gross} vs Wang Masuk {cash} berbeza {diff} — ini normal, bukan kekurangan tunai. Perincian: bahagian sesi lintas tempoh {cross} + transaksi belum lunas/sebahagian & beza masa bayaran {other}. Wang yang benar-benar diterima kekal utuh dalam Wang Masuk, dan Hasil Diiktiraf sepadan dengan Untung Rugi.",
+    th: "รายได้ที่รับรู้ {gross} กับ เงินเข้า {cash} ต่างกัน {diff} — เป็นเรื่องปกติ ไม่ใช่เงินขาด รายละเอียด: ส่วนของเซสชันข้ามช่วงเวลา {cross} + รายการที่ยังไม่ชำระ/ชำระบางส่วน และเวลาชำระต่างกัน {other} เงินที่ได้รับจริงยังอยู่ครบใน เงินเข้า และรายได้ที่รับรู้ตรงกับงบกำไรขาดทุน",
+    fil: "Magkaiba ang Kinikilalang Kita {gross} at Pumasok na Pera {cash} ng {diff} — normal ito, hindi kakulangan sa cash. Breakdown: bahagi ng session na lampas-panahon {cross} + mga transaksyong hindi pa/bahagyang bayad at pagkakaiba sa oras ng bayad {other}. Buo pa rin ang perang talagang natanggap sa Pumasok na Pera, at tumutugma ang Kinikilalang Kita sa Profit & Loss.",
+    vi: "Doanh thu ghi nhận {gross} và Tiền vào {cash} chênh nhau {diff} — điều này bình thường, không phải thiếu hụt tiền mặt. Chi tiết: phần phiên vượt kỳ {cross} + giao dịch chưa/thanh toán một phần & chênh lệch thời điểm thanh toán {other}. Số tiền thực nhận vẫn nguyên trong Tiền vào, và Doanh thu ghi nhận khớp Lãi lỗ.",
+  },
   "transactions.crossDay.inPeriod": { id: "Dihitung di periode ini: {amount} ({n} mnt)", en: "Counted in this period: {amount} ({n} min)", ms: "Dikira dalam tempoh ini: {amount} ({n} min)", th: "นับในช่วงนี้: {amount} ({n} นาที)", fil: "Binilang sa panahong ito: {amount} ({n} min)", vi: "Tính trong kỳ này: {amount} ({n} phút)" },
   "transactions.crossDay.title": { id: "Sesi lintas tengah malam — dibagi per menit", en: "Sessions past midnight — split by minute", ms: "Sesi melepasi tengah malam — dibahagi ikut minit", th: "เซสชันข้ามเที่ยงคืน — แบ่งตามนาที", fil: "Mga session lampas hatinggabi — hinati kada minuto", vi: "Phiên qua nửa đêm — chia theo phút" },
   "transactions.crossDay.summary": { id: "Gross Sales = total baris tabel {table} − porsi menit di luar periode {out} + porsi sesi yang selesai sesudah periode {in} = {gross}. Rental Revenue ikut disesuaikan, sama dengan Laba Rugi.", en: "Gross Sales = table rows total {table} − minutes outside this period {out} + share of sessions ending after this period {in} = {gross}. Rental Revenue is adjusted the same way, matching Profit & Loss.", ms: "Jualan Kasar = jumlah baris jadual {table} − bahagian minit di luar tempoh {out} + bahagian sesi yang tamat selepas tempoh {in} = {gross}. Hasil Sewa turut diselaraskan, sama dengan Untung Rugi.", th: "ยอดขายรวม = ยอดแถวในตาราง {table} − ส่วนนาทีนอกช่วง {out} + ส่วนของเซสชันที่จบหลังช่วงนี้ {in} = {gross} รายได้ค่าเช่าปรับแบบเดียวกัน ตรงกับงบกำไรขาดทุน", fil: "Gross Sales = kabuuan ng mga hilera {table} − bahaging minuto sa labas ng panahon {out} + bahagi ng session na natapos pagkatapos {in} = {gross}. Inayos din ang Rental Revenue, pareho sa Profit & Loss.", vi: "Doanh thu gộp = tổng các dòng bảng {table} − phần phút ngoài kỳ {out} + phần phiên kết thúc sau kỳ {in} = {gross}. Doanh thu thuê được điều chỉnh tương tự, khớp Lãi lỗ." },
