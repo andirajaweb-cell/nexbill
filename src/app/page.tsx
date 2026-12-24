@@ -251,7 +251,8 @@ function LandingPageInner() {
       return;
     }
 
-    const isPhone = window.matchMedia("(max-width: 767px)").matches;
+    // HP & TABLET (<1024px, sama dengan breakpoint menu hamburger): lewati animasi hero yang berat.
+    const isPhone = window.matchMedia("(max-width: 1023px)").matches;
     let lenis: Lenis | undefined;
     let rafCallback: ((time: number) => void) | undefined;
     const effectCleanups: Array<() => void> = [];
@@ -921,7 +922,7 @@ function LandingPageInner() {
           <div className="hero-grow-video-frame" ref={heroGrowVideoFrameRef}>
             <video muted playsInline loop autoPlay preload="auto" className="hero-grow-video">
               {/* media: HP (≤767px) tidak mengunduh video hero — hero disembunyikan di sana. */}
-              <source src="/videos/rental-ps.mp4" type="video/mp4" media="(min-width: 768px)" />
+              <source src="/videos/rental-ps.mp4" type="video/mp4" media="(min-width: 1024px)" />
             </video>
           </div>
         </div>

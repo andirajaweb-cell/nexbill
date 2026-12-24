@@ -1389,12 +1389,17 @@
 }
 
 /* ============================================================
-   HP (≤767px): tanpa hero stik PS5 & video demo. Halaman langsung dibuka dengan section
+   HP & TABLET (≤1023px): tanpa hero stik PS5 & video demo. Halaman langsung dibuka dengan section
    "Rental PS makin ramai. Jangan biarkan uang & unit lepas kendali" (.intro-section). Ditaruh
    paling akhir supaya menang atas aturan hero/intro di atas. JS-nya (page.tsx, isPhone) juga
    melewati animasi hero & tidak memuat 85 frame stik.
    ============================================================ */
-@media (max-width: 767px) {
+@media (max-width: 1023px) {
+  /* Ambang 1023px = sama dengan breakpoint menu (di bawah 1024px tampil hamburger). Di HP & TABLET
+     hero stik PS5 + video demo dilewati; intro ("Rental PS makin ramai…") jadi konten teratas.
+     !important WAJIB: animasi hero memakai gaya inline GSAP (opacity:0) yang mengalahkan CSS biasa —
+     tanpa !important, saat layar diperkecil setelah halaman terbuka, intro bisa tetap tersembunyi
+     (bug "halaman kosong di HP/tablet"). !important memastikan intro selalu tampil di layar kecil. */
   .nb-landing .hero,
   .nb-landing .hero-mono-sticky,
   .nb-landing .hero-grow-video-frame {
@@ -1402,8 +1407,8 @@
   }
   .nb-landing .intro-copy,
   .nb-landing .intro-media {
-    opacity: 1;
-    visibility: visible;
-    transform: none;
+    opacity: 1 !important;
+    visibility: visible !important;
+    transform: none !important;
   }
 }
