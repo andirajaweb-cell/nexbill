@@ -21,7 +21,8 @@ import { eq, and, sql } from "drizzle-orm";
 import { postJournal, JournalLineInput } from "./journal";
 import { getMappedAccountId, getCashBankAccountIdForPaymentMethod } from "./account-mapping";
 import { isPeriodLocked } from "./periods";
-import { allocateByDay, splitIntervalByDay, wibDay, wibDayEndIso } from "@/lib/rental/day-split";
+import { wibDay, wibDayEndIso } from "@/lib/rental/day-split";
+import { allocateTimeBased } from "@/lib/revenue/rules";
 import { orderUnitCost } from "@/lib/inventory/costing";
 import { isStockTracked } from "@/lib/inventory/stock-tracking-rules";
 
@@ -581,8 +582,12 @@ async function postCrossDayRentalSplit(
   for (const l of withSession) {
     const s = sessions.get(l.sessionId as string);
     if (!s) continue;
-    const end = s.endedAt && Date.parse(s.endedAt) <= Date.parse(businessDate) ? s.endedAt : businessDate;
-    for (const a of allocateByDay(l.amount, splitIntervalByDay(s.startedAt, end))) {
+    // Satu sumber kebenaran: pembagian per menit dari Revenue Allocation Engine (allocateTimeBased).
+    // Hasil per-tanggal SAMA PERSIS dengan allocateByDay sebelumnya (keduanya memakai day-split.ts yang
+    // sama); hari selesai (endDay) tetap di jurnal utama, jadi hanya tanggal SEBELUMNYA yang dipindah.
+    // Rancangan & migrasi: docs/REVENUE-ENGINE-DESIGN.md.
+    const allocs = allocateTimeBased({ startedAt: s.startedAt, endedAt: s.endedAt ?? businessDate, businessDate, amount: l.amount, category: "rental", accountCode: null });
+    for (const a of allocs) {
       if (a.day >= endDay || a.amount <= 0) continue;
       const m = byDay.get(a.day) ?? new Map<string, number>();
       m.set(l.accountId, (m.get(l.accountId) ?? 0) + a.amount);

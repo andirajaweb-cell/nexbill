@@ -249,11 +249,6 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
 
   const unitById = new Map(units.map((u) => [u.id, u]));
   const perUnitMap = new Map<string, { unitName: string; consoleType: string; sessionsCount: number; revenue: number; totalMinutes: number; endedMinutes: number }>();
-  const minutesOf = (s: (typeof sessions)[number]) => {
-    const start = new Date(s.startedAt).getTime();
-    const end = s.endedAt ? new Date(s.endedAt).getTime() : start;
-    return Math.max(0, (end - start - s.accumulatedPauseMs) / 60000);
-  };
   const endIso = (s: (typeof sessions)[number]) => s.endedAt ?? s.startedAt;
   const endsInRange = (s: (typeof sessions)[number]) => (!from || endIso(s) >= from) && (!to || endIso(s) <= to);
   /** Menit tagihan sesi yang jatuh di periode ini (sesi lintas tengah malam dibagi per menit). */
@@ -289,9 +284,9 @@ export async function computeRentalReport(outletId: string, from?: string, to?: 
     totalMinutes += minutes;
     if (ended) {
       cur.sessionsCount += 1;
-      cur.endedMinutes += minutesOf(s);
+      cur.endedMinutes += minutes; // menit DI PERIODE (minutesIn) — konsisten dengan pendapatan per periode
       totalSessions += 1;
-      endedMinutes += minutesOf(s);
+      endedMinutes += minutes;
     }
     perUnitMap.set(s.rentalUnitId, cur);
   }
