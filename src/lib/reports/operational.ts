@@ -17,7 +17,7 @@ import { paybackPct } from "@/lib/assets/pc-assets";
 import { computeItemCogs } from "@/lib/accounting/postings";
 import { computeProfitLoss } from "@/lib/accounting/reports";
 import { OUTLET_UTC_OFFSET_MS, outletDateYmd } from "@/lib/time/outlet-time";
-import { billedMinutesInRange, overlapShare } from "@/lib/rental/day-split";
+import { allocateByDay, billedMinutesInRange, overlapShare, splitIntervalByDay } from "@/lib/rental/day-split";
 
 /*
  * Laporan operasional (Laporan & Analitik). Aturan yang dipakai SAMA dengan Transaction Center dan
@@ -43,6 +43,64 @@ function rangeConditions(column: SQL | unknown, from?: string, to?: string): SQL
   return conditions;
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Pendapatan RENTAL yang diakui per tanggal WIB, dengan sesi lintas tengah malam DIBAGI PER MENIT
+ * (lib/rental/day-split.ts allocateByDay) — SAMA PERSIS dengan jurnal Laba Rugi (postCrossDayRentalSplit)
+ * dan Transaction Center. Dulu Laporan Penjualan menaruh seluruh total order rental di satu hari
+ * (Business Date), sehingga pada periode harian (Hari Ini/Kemarin) yang memotong sesi, angkanya beda
+ * dengan Pusat Transaksi & Laba Rugi. Diperbaiki 2026-12-24.
+ *
+ * Kunci: fetch sesi yang OVERLAP [from,to] (startedAt<=to AND endedAt>=from), bukan hanya yang Business
+ * Date-nya di dalam periode — supaya porsi "kemarin" dari sesi yang selesai "hari ini" tetap muncul saat
+ * melihat "Kemarin". Hanya porsi tanggal di dalam [from,to] yang dihitung. Order non-rental (F&B/produk,
+ * instan) tidak lewat sini — ditangani pemanggil (penuh di Business Date).
+ */
+async function rentalRevenueByDay(outletId: string, from?: string, to?: string): Promise<Map<string, number>> {
+  const endedExpr = sql`COALESCE(${rentalSessions.endedAt}, ${rentalSessions.startedAt})`;
+  const overlap: SQL[] = [];
+  if (from) overlap.push(sql`${endedExpr} >= ${from}`);
+  if (to) overlap.push(sql`${rentalSessions.startedAt} <= ${to}`);
+  const sessions = await db
+    .select({ id: rentalSessions.id, startedAt: rentalSessions.startedAt, endedAt: rentalSessions.endedAt })
+    .from(rentalSessions)
+    .where(and(eq(rentalSessions.outletId, outletId), eq(rentalSessions.status, "finished"), ...overlap));
+  const byDay = new Map<string, number>();
+  if (!sessions.length) return byDay;
+  const sessById = new Map(sessions.map((x) => [x.id, x]));
+  const ord = await db
+    .select({ id: orders.id, total: orders.total, businessDate: orders.businessDate, createdAt: orders.createdAt, rentalSessionId: orders.rentalSessionId })
+    .from(orders)
+    .where(and(eq(orders.outletId, outletId), inArray(orders.status, [...RECOGNIZED_STATUSES]), inArray(orders.rentalSessionId, sessions.map((x) => x.id))));
+  const fromDay = from ? outletDateYmd(new Date(from)) : null;
+  const toDay = to ? outletDateYmd(new Date(to)) : null;
+  const add = (day: string, amount: number) => {
+    if (amount === 0) return;
+    if (fromDay && day < fromDay) return;
+    if (toDay && day > toDay) return;
+    byDay.set(day, round2((byDay.get(day) ?? 0) + amount));
+  };
+  for (const o of ord) {
+    const total = o.total ?? 0;
+    const bizDay = outletDateYmd(new Date(o.businessDate ?? o.createdAt));
+    const sess = o.rentalSessionId ? sessById.get(o.rentalSessionId) : null;
+    if (!sess?.endedAt) {
+      add(bizDay, total); // tanpa sesi/akhir sesi → perilaku lama (penuh di Business Date)
+      continue;
+    }
+    // Sama dengan Laba Rugi: potong di Business Date bila sesi (anehnya) selesai sesudahnya.
+    const end = Date.parse(sess.endedAt) <= Date.parse(o.businessDate ?? o.createdAt) ? sess.endedAt : (o.businessDate ?? o.createdAt);
+    const parts = splitIntervalByDay(sess.startedAt, end);
+    if (parts.length < 2) {
+      add(bizDay, total); // satu hari saja — tak perlu dibagi
+      continue;
+    }
+    for (const a of allocateByDay(total, parts)) add(a.day, a.amount);
+  }
+  return byDay;
+}
+
 async function recognizedOrders(outletId: string, from?: string, to?: string, extra: SQL[] = []) {
   return db
     .select()
@@ -56,13 +114,18 @@ async function recognizedOrders(outletId: string, from?: string, to?: string, ex
  */
 export async function dailyRecognizedRevenue(outletId: string, from?: string, to?: string): Promise<Map<string, number>> {
   const rows = await db
-    .select({ total: orders.total, businessDate: orders.businessDate, createdAt: orders.createdAt })
+    .select({ total: orders.total, businessDate: orders.businessDate, createdAt: orders.createdAt, rentalSessionId: orders.rentalSessionId })
     .from(orders)
     .where(and(eq(orders.outletId, outletId), inArray(orders.status, [...RECOGNIZED_STATUSES]), ...rangeConditions(businessDate, from, to)));
   const map = new Map<string, number>();
+  // Non-rental (instan) tetap penuh di Business Date; rental dibagi per menit (sama dengan Laba Rugi).
   for (const o of rows) {
+    if (o.rentalSessionId) continue;
     const day = outletDateYmd(new Date(o.businessDate ?? o.createdAt));
     map.set(day, (map.get(day) ?? 0) + (o.total ?? 0));
+  }
+  for (const [day, amount] of await rentalRevenueByDay(outletId, from, to)) {
+    map.set(day, round2((map.get(day) ?? 0) + amount));
   }
   return map;
 }
@@ -82,7 +145,10 @@ const REVENUE_GROUP_LABEL: Record<string, string> = {
 export async function computeSalesReport(outletId: string, from?: string, to?: string) {
   const [recognized, pl] = await Promise.all([recognizedOrders(outletId, from, to), computeProfitLoss(outletId, from, to)]);
 
-  const revenueRental = recognized.filter((o) => o.rentalSessionId).reduce((s, o) => s + o.total, 0);
+  // Pendapatan rental diakui per menit (sesi lintas tengah malam dibagi ke tiap tanggal) — sama dengan
+  // Laba Rugi & Pusat Transaksi. POS/F&B (instan) tetap penuh di Business Date.
+  const rentalByDay = await rentalRevenueByDay(outletId, from, to);
+  const revenueRental = round2([...rentalByDay.values()].reduce((s, v) => s + v, 0));
   const revenuePos = recognized.filter((o) => !o.rentalSessionId).reduce((s, o) => s + o.total, 0);
   const totalDiscount = recognized.reduce((s, o) => s + o.discount, 0);
   const totalTax = recognized.reduce((s, o) => s + o.tax, 0);
@@ -90,12 +156,17 @@ export async function computeSalesReport(outletId: string, from?: string, to?: s
   const partial = recognized.filter((o) => o.status === "partial");
 
   const byDayMap = new Map<string, { rental: number; pos: number }>();
+  // POS/F&B penuh di Business Date WIB; rental diambil dari pembagian per menit (rentalByDay).
   for (const o of recognized) {
-    // Kalender WIB atas Business Date — sama dengan tanggal jurnal pendapatannya.
+    if (o.rentalSessionId) continue;
     const day = outletDateYmd(new Date(o.businessDate ?? o.createdAt));
     const cur = byDayMap.get(day) ?? { rental: 0, pos: 0 };
-    if (o.rentalSessionId) cur.rental += o.total;
-    else cur.pos += o.total;
+    cur.pos += o.total;
+    byDayMap.set(day, cur);
+  }
+  for (const [day, amount] of rentalByDay) {
+    const cur = byDayMap.get(day) ?? { rental: 0, pos: 0 };
+    cur.rental = round2(cur.rental + amount);
     byDayMap.set(day, cur);
   }
   const byDay = Array.from(byDayMap.entries())
