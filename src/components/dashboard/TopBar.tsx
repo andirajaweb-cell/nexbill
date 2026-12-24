@@ -11,6 +11,7 @@ import type { NotificationItem } from "@/lib/notifications";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { LanguageSwitcher } from "@/components/dashboard/LanguageSwitcher";
 import { ThemeToggle } from "@/components/dashboard/ThemeToggle";
+import { ThemePicker } from "@/components/dashboard/ThemePicker";
 import { useMobileNav } from "@/components/dashboard/MobileNav";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
 import { showConfirm } from "@/lib/ui/dialog";
@@ -225,6 +226,7 @@ export function TopBar() {
           <span className="text-xs text-amber-400">{t("topbar.invalidSession")}</span>
         )}
         <LanguageSwitcher />
+        <ThemePicker />
         <ThemeToggle />
         <div className="relative" ref={panelRef}>
           <button

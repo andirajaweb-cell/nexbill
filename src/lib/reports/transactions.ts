@@ -4,7 +4,7 @@ import {
   rentalSessions, rentalUnits, products, membershipTiers, ppobTransactions,
 } from "@/db/schema";
 import { sql, inArray, eq } from "drizzle-orm";
-import { overlapShare, billedMinutesInRange, splitIntervalByDay } from "@/lib/rental/day-split";
+import { overlapShare, billedMinutesInRange, splitIntervalByDay, allocateByDay } from "@/lib/rental/day-split";
 // Shared with the accounting engine instead of a hand-copied category list — see that constant's
 // own doc comment for the bug this used to cause (coffee/dessert sales misclassified here).
 import { FNB_CATEGORIES } from "@/lib/accounting/postings";
@@ -337,9 +337,23 @@ export async function computeTransactionList(filters: TransactionFilters) {
       if (sub) rentalSub[sub] -= out;
     }
   }
+  // Lampirkan ke tiap baris + hitung porsi RUPIAH per tanggal (bukan hanya menit) supaya label
+  // lintas-hari di UI bisa menampilkan nilai uang tiap tanggal, mis. "23 Des: Rp9.796 · 24 Des:
+  // Rp12.204". Pakai allocateByDay yang sama dengan jurnal (sisa pembulatan ke tanggal terakhir),
+  // berbobot menit per tanggal, sehingga Σ amount per hari = rentalAmount persis.
+  type CrossDayDisplay = {
+    days: { day: string; minutes: number; amount: number }[];
+    minutesInPeriod: number;
+    amountInPeriod: number;
+    rentalAmount: number;
+  };
   for (const t of transactions) {
     const info = crossDayRows.get(t.id);
-    if (info) (t as typeof t & { crossDay?: typeof info }).crossDay = info;
+    if (!info) continue;
+    const perDay = allocateByDay(info.rentalAmount, info.days.map((d) => ({ day: d.day, ms: d.minutes })));
+    const amountByDay = new Map(perDay.map((p) => [p.day, p.amount]));
+    const days = info.days.map((d) => ({ ...d, amount: amountByDay.get(d.day) ?? 0 }));
+    (t as typeof t & { crossDay?: CrossDayDisplay }).crossDay = { ...info, days };
   }
 
   // Sesi yang berjalan di periode ini tetapi selesai (Business Date) sesudah `to`.

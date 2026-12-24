@@ -64,6 +64,11 @@ html.theme-light {
   --tl-violet: #6d28d9;
   --tl-sky: #0369a1;
   --tl-sky-2: #075985;
+  --tl-fuchsia: #a21caf;
+  --tl-indigo: #4338ca;
+  --tl-lime: #4d7c0f;
+  --tl-orange: #c2410c;
+  --tl-green: #15803d;
 }
 
 /* Ambient dark neon glow/grid backdrop (globals.css .gm-body::before/::after) — hide in light
@@ -81,6 +86,110 @@ html.theme-light .gm-body {
 html.theme-light .gm-body::before,
 html.theme-light .gm-body::after {
   opacity: 0;
+}
+
+/* Gradient page titles (globals.css .gm-gradient-title: cyan→purple→magenta neon). The neon cyan
+   start (#22d3ee) is near-invisible on white, so the first few letters of every page title washed
+   out. Swap to a darker teal→purple→pink gradient (same --tl-* family) — keeps the premium gradient
+   identity but stays legible on a light background. */
+html.theme-light .gm-gradient-title {
+  background: linear-gradient(90deg, #0e7490, #7e22ce 55%, #be185d);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* Neon text-shadow glows blur text on white; drop them in light mode. */
+html.theme-light .gm-text-glow-cyan,
+html.theme-light .gm-text-glow-purple {
+  text-shadow: none;
+}
+
+/* =============================================================================================
+   VARIAN TEMA TERANG YANG BISA DIPILIH (2026-12-24)
+   Dipilih pemilik lewat ikon palet di topbar (ThemePicker → DashboardThemeProvider menyetel
+   atribut data-light-theme di <html>). Prinsip: "canvas + brand" — tiap tema HANYA mengubah
+   warna latar (canvas), permukaan/garis sekunder yang halus, dan judul gradien. Warna STATUS
+   (hijau=sukses, merah=error, amber=peringatan, dst — var --tl-emerald/-red/-amber di atas) dan
+   KARTU (--tl-surface tetap putih) sengaja tidak diubah, supaya makna data tidak bergeser dan
+   keterbacaan tetap terjaga. "classic" = tampilan terang bawaan (tanpa override di bawah).
+
+   Spesifisitas: selector attribute (0,2,x) selalu menang atas aturan `html.theme-light` (0,1-2,x)
+   di atas, jadi urutan di dalam file tidak masalah.
+   ============================================================================================= */
+
+/* Energetic Violet & Soft Lavender — esports / komunitas kreator game. */
+html.theme-light[data-light-theme="violet"] {
+  --tl-bg: #faf5ff;
+  --tl-surface-alt: #f3ebfd;
+  --tl-surface-alt-hover: #e9ddfb;
+  --tl-border: #e7d9f7;
+  --tl-border-strong: #d6bff0;
+}
+html.theme-light[data-light-theme="violet"] .gm-gradient-title {
+  background: linear-gradient(90deg, #6d28d9, #9333ea 55%, #db2777);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Cobalt Blue & Amber Gold — dashboard analitik / leaderboard / reward. */
+html.theme-light[data-light-theme="cobalt"] {
+  --tl-bg: #f8fafc;
+  --tl-surface-alt: #eef2fb;
+  --tl-surface-alt-hover: #e2e9f7;
+  --tl-border: #d9e2f2;
+  --tl-border-strong: #b7c7e6;
+}
+html.theme-light[data-light-theme="cobalt"] .gm-gradient-title {
+  background: linear-gradient(90deg, #1e40af, #2563eb 55%, #d97706);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Electric Orange & Warm Cream — platform turnamen / top-up / toko item. */
+html.theme-light[data-light-theme="orange"] {
+  --tl-bg: #fff7ed;
+  --tl-surface-alt: #fdecd8;
+  --tl-surface-alt-hover: #fbddb8;
+  --tl-border: #f6dcc0;
+  --tl-border-strong: #edc49a;
+}
+html.theme-light[data-light-theme="orange"] .gm-gradient-title {
+  background: linear-gradient(90deg, #c2410c, #ea580c 55%, #d97706);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Mint Green & Clean Slate — tools developer game / monitoring server. */
+html.theme-light[data-light-theme="mint"] {
+  --tl-bg: #f0fdf4;
+  --tl-surface-alt: #e3f7ec;
+  --tl-surface-alt-hover: #d2f0e0;
+  --tl-border: #d0ebda;
+  --tl-border-strong: #a7dcbd;
+}
+html.theme-light[data-light-theme="mint"] .gm-gradient-title {
+  background: linear-gradient(90deg, #065f46, #059669 55%, #0d9488);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Royal Blue & Crimson Red — platform kompetitif / matchmaking / status live. */
+html.theme-light[data-light-theme="royal"] {
+  --tl-bg: #f1f5f9;
+  --tl-surface-alt: #e8eef7;
+  --tl-surface-alt-hover: #dbe6f4;
+  --tl-border: #d5e0f0;
+  --tl-border-strong: #b3c6e4;
+}
+html.theme-light[data-light-theme="royal"] .gm-gradient-title {
+  background: linear-gradient(90deg, #1d4ed8, #2563eb 50%, #dc2626);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 /* Native form-control chrome (select popups, etc.) — see globals.css for the dark-mode version this overrides. */
@@ -257,6 +366,46 @@ html.theme-light [class~="text-sky-300"] { color: var(--tl-sky-2); }
 html.theme-light [class~="text-sky-400"] { color: var(--tl-sky); }
 
 html.theme-light [class~="text-violet-300"] { color: var(--tl-violet); }
+
+/* ---------------------------------------------------------------------------------------------
+   GAP FILL (2026-12-24) — tokens the audit found in use but not yet remapped, so they stayed at
+   their dark-mode pale value and washed out on white. Two sources:
+   (a) Very light shades (-50/-100/-200) used as PLAIN text on the Kalender Bisnis "7 hari ke
+       depan"/akademik cards and a few status chips — these are near-white on dark, invisible on
+       white, so they're pulled down to the same readable ~700 shade the rest of this file uses.
+   (b) /90-/80-/70 opacity variants (incl. the Transaction Center cross-day labels & the
+       Pendapatan Diakui / Uang Masuk group titles) — mapped to the darkened hue at that opacity.
+   Kept in the same elegant, muted palette as the blocks above; no new hues introduced beyond the
+   four utility accents (fuchsia/indigo/lime/orange) added as --tl-* vars for this page. */
+html.theme-light [class~="text-amber-50"] { color: var(--tl-amber-3); }
+html.theme-light [class~="text-amber-500/80"] { color: rgba(180, 83, 9, 0.85); }
+html.theme-light [class~="text-blue-100"] { color: var(--tl-blue); }
+html.theme-light [class~="text-cyan-100"] { color: var(--tl-cyan-3); }
+html.theme-light [class~="text-cyan-200/90"] { color: rgba(22, 78, 99, 0.9); }
+html.theme-light [class~="text-cyan-300/90"] { color: rgba(21, 94, 117, 0.9); }
+html.theme-light [class~="text-emerald-50"] { color: var(--tl-emerald-2); }
+html.theme-light [class~="text-emerald-100"] { color: var(--tl-emerald-2); }
+html.theme-light [class~="text-emerald-300/90"] { color: rgba(4, 120, 87, 0.9); }
+html.theme-light [class~="text-emerald-400/80"] { color: rgba(4, 120, 87, 0.85); }
+html.theme-light [class~="text-emerald-500/80"] { color: rgba(4, 120, 87, 0.85); }
+html.theme-light [class~="text-fuchsia-200"] { color: var(--tl-fuchsia); }
+html.theme-light [class~="text-indigo-100"] { color: var(--tl-indigo); }
+html.theme-light [class~="text-lime-100"],
+html.theme-light [class~="text-lime-200"],
+html.theme-light [class~="text-lime-300"] { color: var(--tl-lime); }
+html.theme-light [class~="text-orange-100"] { color: var(--tl-orange); }
+html.theme-light [class~="text-red-200/80"] { color: rgba(127, 29, 29, 0.85); }
+html.theme-light [class~="text-red-300"] { color: var(--tl-red); }
+html.theme-light [class~="text-rose-100"],
+html.theme-light [class~="text-rose-200"] { color: var(--tl-rose-2); }
+html.theme-light [class~="text-rose-300/90"] { color: rgba(159, 18, 57, 0.9); }
+html.theme-light [class~="text-rose-400/90"] { color: rgba(190, 18, 60, 0.9); }
+html.theme-light [class~="text-sky-100"],
+html.theme-light [class~="text-sky-200"] { color: var(--tl-sky-2); }
+html.theme-light [class~="text-sky-300/70"] { color: rgba(7, 89, 133, 0.78); }
+html.theme-light [class~="text-sky-300/80"] { color: rgba(7, 89, 133, 0.85); }
+html.theme-light [class~="text-violet-100"],
+html.theme-light [class~="text-violet-200"] { color: var(--tl-violet); }
 
 /* ---------------------------------------------------------------------------------------------
    The few accent backgrounds/borders built on a DARK base shade (900/950) rather than a mid-tone

@@ -35,6 +35,17 @@ function paymentGroupLabel(t: (key: string, fallback?: string) => string, group:
   return PAYMENT_GROUP_KEY[group] ? t(PAYMENT_GROUP_KEY[group], group) : group;
 }
 
+/** Satu kartu angka ringkasan — dipakai oleh grup "Pendapatan Diakui" dan "Uang Masuk (Kas)" supaya
+ * kedua kelompok tampil identik, bedanya cuma judul & basis angkanya. */
+function StatCard({ label, value }: { label: string; value: string | number }) {
+  return (
+    <Card className="p-3">
+      <div className="text-xs text-neutral-500">{label}</div>
+      <div className="text-lg font-semibold mt-1">{value}</div>
+    </Card>
+  );
+}
+
 type PeriodPreset = "today" | "yesterday" | "this_week" | "last_week" | "this_month" | "last_month" | "this_year" | "last_year" | "custom";
 const PRESETS: { key: PeriodPreset; label: string }[] = [
   { key: "today", label: "Hari Ini" },
@@ -393,33 +404,45 @@ function TransactionListTab({ outletId }: { outletId: string }) {
       {s && (
         // Catatan & kartu dalam satu blok berjarak tetap — dulu catatan memakai margin negatif
         // (-mb-1) sehingga baris terakhirnya tertimpa deretan kartu di bawahnya.
-        <div className="space-y-3">
+        <div className="space-y-4">
         <p className="max-w-5xl text-[11px] leading-relaxed text-neutral-500">{t("transactions.summaryScopeNote", "Kartu ringkasan di bawah dihitung dari dataset dan periode transaksi yang sama persis dengan tabel di bawahnya (berdasarkan tanggal transaksi dibuat) — bukan dari laporan Accounting/Laba Rugi yang cakupan tanggalnya berbeda (tanggal pengakuan pendapatan). Gross Sales = total seluruh transaksi valid pada tabel, Net Sales = Gross Sales dikurangi Refund. PPOB Revenue dihitung terpisah dari modul PPOB (belum tercatat sebagai baris di tabel ini) dan tidak termasuk dalam Gross/Net Sales. Laporan laba rugi di Accounting tetap terpisah dan tidak berubah.")}</p>
+
+        {/* Hitungan (netral, bukan uang) */}
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-          {[
-            [t("transactions.stat.totalTransactions", "Total Transaksi"), s.totalTransactions, false],
-            [t("transactions.stat.grossSales", "Gross Sales"), rupiah(s.grossSales), false],
-            [t("transactions.stat.netSales", "Net Sales"), rupiah(s.netSales), false],
-            [t("transactions.stat.rentalRevenue", "Rental Revenue"), rupiah(s.rentalRevenue), false],
-            [t("transactions.stat.fnbRevenue", "F&B Revenue"), rupiah(s.fnbRevenue), false],
-            [t("transactions.stat.ppobRevenue", "PPOB Revenue"), rupiah(s.ppobRevenue), false],
-            [t("transactions.stat.otherProducts", "Produk/Lainnya"), rupiah(s.productRevenue), false],
-            [t("transactions.stat.discount", "Diskon"), rupiah(s.discount), false],
-            [t("transactions.stat.tax", "Pajak"), rupiah(s.tax), false],
-            [t("transactions.stat.refund", "Refund"), rupiah(s.refund), false],
-            [statusLabel(t, "cancelled"), s.cancelledTransactions, false],
-          ].map(([label, value]) => (
-            <Card key={label as string} className="p-3">
-              <div className="text-xs text-neutral-500">{label}</div>
-              <div className="text-lg font-semibold mt-1">{value}</div>
-            </Card>
-          ))}
-          {s.byPaymentMethod?.map((p: any) => (
-            <Card key={p.method} className="p-3">
-              <div className="text-xs text-neutral-500">{p.method}</div>
-              <div className="text-lg font-semibold mt-1">{rupiah(p.amount)}</div>
-            </Card>
-          ))}
+          <StatCard label={t("transactions.stat.totalTransactions", "Total Transaksi")} value={s.totalTransactions} />
+          <StatCard label={statusLabel(t, "cancelled")} value={s.cancelledTransactions} />
+        </div>
+
+        {/* Grup 1 — PENDAPATAN DIAKUI (akrual / basis per menit, sama dengan Laba Rugi) */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-emerald-300/90">{t("transactions.group.recognized.title", "Pendapatan Diakui")}</h3>
+          <p className="max-w-5xl text-[11px] leading-relaxed text-neutral-500 mt-0.5 mb-2">{t("transactions.group.recognized.subtitle", "Nilai jasa/barang yang dinikmati pada periode ini. Sewa yang melewati tengah malam dibagi per menit ke tiap tanggal — sama dengan Laba Rugi. Ini yang dipakai untuk melihat untung/pendapatan, bukan isi laci kasir.")}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+            <StatCard label={t("transactions.stat.grossSales", "Gross Sales")} value={rupiah(s.grossSales)} />
+            <StatCard label={t("transactions.stat.netSales", "Net Sales")} value={rupiah(s.netSales)} />
+            <StatCard label={t("transactions.stat.rentalRevenue", "Rental Revenue")} value={rupiah(s.rentalRevenue)} />
+            <StatCard label={t("transactions.stat.fnbRevenue", "F&B Revenue")} value={rupiah(s.fnbRevenue)} />
+            <StatCard label={t("transactions.stat.ppobRevenue", "PPOB Revenue")} value={rupiah(s.ppobRevenue)} />
+            <StatCard label={t("transactions.stat.otherProducts", "Produk/Lainnya")} value={rupiah(s.productRevenue)} />
+            <StatCard label={t("transactions.stat.discount", "Diskon")} value={rupiah(s.discount)} />
+            <StatCard label={t("transactions.stat.tax", "Pajak")} value={rupiah(s.tax)} />
+            <StatCard label={t("transactions.stat.refund", "Refund")} value={rupiah(s.refund)} />
+          </div>
+        </div>
+
+        {/* Grup 2 — UANG MASUK / KAS (basis tanggal bayar, isi laci kasir) */}
+        <div>
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-cyan-300/90">{t("transactions.group.cashIn.title", "Uang Masuk (Kas)")}</h3>
+          <p className="max-w-5xl text-[11px] leading-relaxed text-neutral-500 mt-0.5 mb-2">{t("transactions.group.cashIn.subtitle", "Uang yang benar-benar diterima pada periode ini, dikelompokkan per metode bayar (basis tanggal pembayaran). Untuk sesi lintas tengah malam, seluruh pembayaran tetap utuh di hari dibayar — tidak dibagi.")}</p>
+          {s.byPaymentMethod && s.byPaymentMethod.length > 0 ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              {s.byPaymentMethod.map((p: any) => (
+                <StatCard key={p.method} label={p.method} value={rupiah(p.amount)} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-neutral-500">{t("transactions.group.cashIn.empty", "Belum ada pembayaran diterima pada periode ini.")}</p>
+          )}
         </div>
         {s.crossDay && (s.crossDay.movedOut !== 0 || s.crossDay.movedIn !== 0) && (
           <div className="max-w-5xl rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs text-sky-200 space-y-1.5">
@@ -479,13 +502,21 @@ function TransactionListTab({ outletId }: { outletId: string }) {
                   <td>
                     {row.unitName ?? "-"}
                     {row.crossDay && (
-                      // Sesi lintas tengah malam: menit per tanggal + porsi yang dihitung di periode ini.
+                      // Sesi lintas tengah malam: porsi RUPIAH + menit per tanggal, lalu porsi yang
+                      // dihitung di periode yang sedang dilihat. Struknya tetap satu (lihat rowHint).
                       <div
                         className="mt-1 inline-block rounded-md border border-sky-500/40 bg-sky-500/10 px-1.5 py-0.5 text-[10px] leading-snug text-sky-300"
                         title={t("transactions.crossDay.rowHint", "Sesi melewati tengah malam: pendapatan rentalnya dibagi per menit ke tiap tanggal (sama dengan Laba Rugi). Transaksinya tetap satu, di hari sesi selesai.")}
                       >
-                        {row.crossDay.days.map((d: { day: string; minutes: number }) => `${formatDay(d.day, lang)} ${t("transactions.crossDay.minutes", "{n} mnt").replace("{n}", String(d.minutes))}`).join(" · ")}
+                        <div className="font-medium">{t("transactions.crossDay.rowBadgeTitle", "Lintas tengah malam")}</div>
                         <div>
+                          {row.crossDay.days
+                            .map((d: { day: string; minutes: number; amount: number }) =>
+                              `${formatDay(d.day, lang)}: ${rupiah(d.amount)} (${t("transactions.crossDay.minutes", "{n} mnt").replace("{n}", String(d.minutes))})`
+                            )
+                            .join(" · ")}
+                        </div>
+                        <div className="text-sky-300/70">
                           {t("transactions.crossDay.inPeriod", "Dihitung di periode ini: {amount} ({n} mnt)")
                             .replace("{amount}", rupiah(row.crossDay.amountInPeriod))
                             .replace("{n}", String(row.crossDay.minutesInPeriod))}
