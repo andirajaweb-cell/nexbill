@@ -144,6 +144,13 @@ describe("balasan AI", () => {
     expect(extractJson<number[]>("hasil: [1,2,3] selesai")).toEqual([1, 2, 3]);
     expect(() => extractJson("tanpa json")).toThrow();
   });
+  it("memperbaiki koma menggantung, dan memberi pesan jelas saat balasan terpotong", () => {
+    // artefak umum model: koma sebelum ] / } — diperbaiki, bukan dilempar error mentah.
+    expect(extractJson<number[]>('```json\n[1,2,3,]\n```')).toEqual([1, 2, 3]);
+    expect(extractJson<{ a: number[] }>('{"a":[1,2,],}')).toEqual({ a: [1, 2] });
+    // balasan terpotong (kena batas token) → pesan ramah, bukan "Expected ',' or ']' ...".
+    expect(() => extractJson('[{"k":"a"},{"k":')).toThrow(/terpotong|tidak lengkap/i);
+  });
 });
 
 describe("parseMarkdown — tabel", () => {
