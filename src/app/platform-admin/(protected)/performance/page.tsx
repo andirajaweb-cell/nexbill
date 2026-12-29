@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
+import { LoadError } from "@/components/platform-admin/LoadError";
+import { useAdminData } from "@/components/platform-admin/use-admin-data";
 import { Badge } from "@/components/ui/Badge";
-import { fetchJsonObject } from "@/lib/api/fetch-json";
+
 
 const rupiah = (n: number) => `Rp${Math.round(n ?? 0).toLocaleString("id-ID")}`;
 const STATUS_BADGE: Record<string, string> = { active: "success", grace: "pending", trial: "pending", trial_expired: "failed", suspended: "failed", cancelled: "failed", pending_payment: "pending", free_forever: "success" };
@@ -18,8 +19,7 @@ interface Data {
 }
 
 export default function PlatformPerformancePage() {
-  const [data, setData] = useState<Data | null>(null);
-  useEffect(() => { fetchJsonObject<Data>("/api/platform-admin/performance").then(setData); }, []);
+  const { data, error, reload } = useAdminData<Data>("/api/platform-admin/performance");
 
   return (
     <div className="space-y-6">
@@ -55,7 +55,7 @@ export default function PlatformPerformancePage() {
       <Card>
         <h2 className="gm-heading font-semibold mb-3">Top Outlet berdasarkan Revenue Langganan</h2>
         {!data ? (
-          <p className="text-sm text-neutral-500">Memuat...</p>
+          error ? <LoadError message={error} onRetry={reload} /> : <p className="text-sm text-neutral-500">Memuat...</p>
         ) : data.topOutlets.length === 0 ? (
           <p className="text-sm text-neutral-500">Belum ada data.</p>
         ) : (

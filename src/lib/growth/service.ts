@@ -1,4 +1,4 @@
-import { and, count, eq, gt, gte, inArray, like, lt, sql } from "drizzle-orm";
+import { and, count, eq, exists, gt, gte, inArray, like, lt, sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { activitySyncState, auditLogs, outletMemberships, outlets, platformLeadActivities, platformLeads, rentalSessions, staffUsers, subscriptionInvoices, subscriptions } from "@/db/schema";
 import { attributionOfProfile, signupChannel } from "@/lib/analytics/attribution";
@@ -23,7 +23,8 @@ export async function loadTrialOutlets(): Promise<TrialOutlet[]> {
     db.select({ outletId: subscriptionInvoices.outletId, type: subscriptionInvoices.type, amount: subscriptionInvoices.amount }).from(subscriptionInvoices).where(and(eq(subscriptionInvoices.status, "paid"), gt(subscriptionInvoices.amount, 0))),
     db.select({ id: staffUsers.id, home: staffUsers.outletId, email: staffUsers.email }).from(staffUsers).where(eq(staffUsers.role, "owner")),
     db.select({ staffUserId: outletMemberships.staffUserId, outletId: outletMemberships.outletId }).from(outletMemberships),
-    db.selectDistinct({ outletId: rentalSessions.outletId }).from(rentalSessions),
+    // EXISTS per outlet memakai indeks (outlet_id, started_at); DISTINCT membaca seluruh tabel sesi.
+    db.select({ outletId: outlets.id }).from(outlets).where(exists(db.select({ one: sql`1` }).from(rentalSessions).where(eq(rentalSessions.outletId, outlets.id)))),
   ]);
   const root = businessRoot(owners, members);
   const demo = new Set(owners.filter((o) => isDemoEmail(o.email)).map((o) => o.home));

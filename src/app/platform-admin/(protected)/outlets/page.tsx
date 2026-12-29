@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
+import { LoadError } from "@/components/platform-admin/LoadError";
+import { useAdminData } from "@/components/platform-admin/use-admin-data";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { PasswordInput } from "@/components/ui/PasswordInput";
-import { fetchJsonArray } from "@/lib/api/fetch-json";
 import { showAlert } from "@/lib/ui/dialog";
 import { ChevronDown, ChevronRight, Building2, Plus } from "lucide-react";
 
@@ -39,16 +40,14 @@ interface TreeNode {
 }
 
 export default function PlatformOutletsPage() {
-  const [rows, setRows] = useState<Row[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, error, reload: load } = useAdminData<Row[]>("/api/platform-admin/outlets");
+  const rows = useMemo(() => data ?? [], [data]);
   const [q, setQ] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [busy, setBusy] = useState(false);
 
-  const load = () => fetchJsonArray<Row>("/api/platform-admin/outlets").then((r) => { setRows(r); setLoading(false); });
-  useEffect(() => { load(); }, []);
 
   const createOutlet = async () => {
     setBusy(true);
@@ -147,7 +146,9 @@ export default function PlatformOutletsPage() {
       />
 
       <Card>
-        {loading ? (
+        {error ? (
+          <LoadError message={error} onRetry={load} />
+        ) : !data ? (
           <p className="text-sm text-neutral-500">Memuat...</p>
         ) : visibleTree.length === 0 ? (
           <p className="text-sm text-neutral-500">Tidak ada outlet.</p>

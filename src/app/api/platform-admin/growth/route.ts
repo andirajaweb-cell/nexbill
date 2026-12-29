@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
+import { deadline } from "@/lib/async/deadline";
 import { currentMonthWib, isMonth, parseSpend } from "@/lib/growth/rules";
 import { loadGrowth, saveSpend } from "@/lib/growth/service";
 
@@ -14,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     await requirePlatformAdmin();
     const m = req.nextUrl.searchParams.get("month");
-    return NextResponse.json(await loadGrowth(isMonth(m) ? m : currentMonthWib(Date.now())));
+    return NextResponse.json(await deadline(() => loadGrowth(isMonth(m) ? m : currentMonthWib(Date.now()))));
   } catch (err: unknown) {
     return fail(err);
   }

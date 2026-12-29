@@ -1,7 +1,9 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
+import { LoadError } from "@/components/platform-admin/LoadError";
+import { useAdminData } from "@/components/platform-admin/use-admin-data";
 import { Button } from "@/components/ui/Button";
 import { currentMonthWib, growthChannelLabel, SPEND_CHANNELS, type SpendChannel } from "@/lib/growth/rules";
 import type { GrowthData } from "@/lib/growth/service";
@@ -18,33 +20,23 @@ const SOURCE_SINCE = "2026-12";
 export default function GrowthPage() {
   const [thisMonth] = useState(() => currentMonthWib(Date.now()));
   const [month, setMonth] = useState(thisMonth);
-  const [data, setData] = useState<GrowthData | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, reload } = useAdminData<GrowthData>(`/api/platform-admin/growth?month=${month}`);
   const [spend, setSpend] = useState<Partial<Record<SpendChannel, string>>>({});
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async (m: string) => {
-    try {
-      const res = await fetch(`/api/platform-admin/growth?month=${m}`, { cache: "no-store" });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error ?? `Gagal (${res.status})`);
-      setData(d);
-      setSpend(Object.fromEntries(Object.entries((d as GrowthData).spend).map(([k, v]) => [k, String(v)])));
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }, []);
-  useEffect(() => {
-    void load(month);
-  }, [load, month]);
+  // Isian biaya mengikuti bulan yang dimuat.
+  const [loadedSpend, setLoadedSpend] = useState<GrowthData["spend"] | null>(null);
+  if (data && data.spend !== loadedSpend) {
+    setLoadedSpend(data.spend);
+    setSpend(Object.fromEntries(Object.entries(data.spend).map(([k, v]) => [k, String(v)])));
+  }
 
   const saveSpend = async () => {
     setBusy(true);
     try {
       const res = await fetch("/api/platform-admin/growth", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ month, spend }) });
       if (!res.ok) await showAlert((await res.json().catch(() => ({}))).error ?? "Gagal menyimpan.");
-      else await load(month);
+      else await reload();
     } finally {
       setBusy(false);
     }
@@ -74,7 +66,7 @@ export default function GrowthPage() {
         </label>
       </div>
 
-      {error && <p className="text-sm text-rose-400">{error}</p>}
+      {error && <LoadError message={error} onRetry={reload} />}
       {!data && !error && <p className="text-sm text-neutral-500">Memuat…</p>}
 
       {data && t && (

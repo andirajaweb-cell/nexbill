@@ -17,16 +17,19 @@ async function rootResolver() {
     db.select({ id: staffUsers.id, home: staffUsers.outletId, email: staffUsers.email }).from(staffUsers).where(eq(staffUsers.role, "owner")),
     db.select({ staffUserId: outletMemberships.staffUserId, outletId: outletMemberships.outletId }).from(outletMemberships),
   ]);
-  return { owners, root: businessRoot(owners, members) };
+  return { owners, members, root: businessRoot(owners, members) };
 }
 
-export async function loadLogoBusinesses(): Promise<LogoBusiness[]> {
-  const [{ owners, root }, os, subs, invoices, states] = await Promise.all([
-    rootResolver(),
-    db.select({ id: outlets.id, name: outlets.name, logoUrl: outlets.logoUrl, isActive: outlets.isActive }).from(outlets).orderBy(asc(outlets.createdAt)),
-    db.select({ outletId: subscriptions.outletId }).from(subscriptions).where(inArray(subscriptions.status, ["active", "grace"])),
-    db.select({ outletId: subscriptionInvoices.outletId, type: subscriptionInvoices.type, amount: subscriptionInvoices.amount }).from(subscriptionInvoices).where(and(eq(subscriptionInvoices.status, "paid"), gt(subscriptionInvoices.amount, 0))),
-    db.select({ key: activitySyncState.key, payload: activitySyncState.payload }).from(activitySyncState).where(like(activitySyncState.key, `${CUSTOMER_LOGO_PREFIX}%`)),
+/** onlyOutletId: hanya usaha pemilik outlet itu — dipakai dashboard, supaya tidak membaca semua merchant. */
+export async function loadLogoBusinesses(onlyOutletId?: string): Promise<LogoBusiness[]> {
+  const { owners, members, root } = await rootResolver();
+  const only = onlyOutletId ? root(onlyOutletId) : null;
+  const ids = only ? [...new Set([only, onlyOutletId!, ...members.map((m) => m.outletId).filter((id) => root(id) === only)])] : null;
+  const [os, subs, invoices, states] = await Promise.all([
+    db.select({ id: outlets.id, name: outlets.name, logoUrl: outlets.logoUrl, isActive: outlets.isActive }).from(outlets).where(ids ? inArray(outlets.id, ids) : undefined).orderBy(asc(outlets.createdAt)),
+    db.select({ outletId: subscriptions.outletId }).from(subscriptions).where(and(inArray(subscriptions.status, ["active", "grace"]), ids ? inArray(subscriptions.outletId, ids) : undefined)),
+    db.select({ outletId: subscriptionInvoices.outletId, type: subscriptionInvoices.type, amount: subscriptionInvoices.amount }).from(subscriptionInvoices).where(and(eq(subscriptionInvoices.status, "paid"), gt(subscriptionInvoices.amount, 0), ids ? inArray(subscriptionInvoices.outletId, ids) : undefined)),
+    db.select({ key: activitySyncState.key, payload: activitySyncState.payload }).from(activitySyncState).where(only ? eq(activitySyncState.key, customerLogoKey(only)) : like(activitySyncState.key, `${CUSTOMER_LOGO_PREFIX}%`)),
   ]);
   const active = new Set(subs.map((s) => root(s.outletId)));
   const paid = new Set(invoices.filter(isCustomerPayment).map((i) => root(i.outletId)));
@@ -47,8 +50,7 @@ export async function loadLogoBusinesses(): Promise<LogoBusiness[]> {
 }
 
 export async function logoBusinessOf(outletId: string): Promise<LogoBusiness | null> {
-  const [{ root }, list] = await Promise.all([rootResolver(), loadLogoBusinesses()]);
-  return list.find((b) => b.id === root(outletId)) ?? null;
+  return (await loadLogoBusinesses(outletId))[0] ?? null;
 }
 
 /**
