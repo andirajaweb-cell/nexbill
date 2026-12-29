@@ -87,6 +87,7 @@ export default function PrivacyPolicyPage() {
             <li>Nama outlet/cabang, alamat, telepon, logo, profil usaha saat pendaftaran (jumlah unit, shift, karyawan).</li>
             <li>Data pajak &amp; tagihan bila diisi: NPWP, nama dan alamat penagihan.</li>
             <li>Rekening bank untuk pencairan komisi referral (bila Anda ikut program referral).</li>
+            <li>Cerita/testimoni yang Anda tulis untuk ditampilkan di nexbill.id (bila Anda mengizinkan): isi cerita, nama, kota, nama outlet yang Anda pilih, dan bulan mulai memakai NEXBILL. Izinnya bisa dicabut kapan saja di menu Referral; ceritanya langsung dihapus.</li>
             <li>Riwayat langganan, invoice, metode pembayaran yang dipilih, dan status pembayaran. Kami <strong>tidak menyimpan nomor kartu</strong> — pembayaran diproses oleh penyedia pembayaran.</li>
             <li>Alamat pengiriman untuk pembelian perangkat (smart plug).</li>
           </ul>
@@ -108,6 +109,7 @@ export default function PrivacyPolicyPage() {
           <ul className="list-disc pl-5 space-y-1">
             <li>Halaman booking online outlet: nama, nomor telepon, dan jadwal yang Anda isi saat memesan.</li>
             <li>Halaman QR Pelanggan di bilik: isi pesanan F&amp;B, permintaan tambah waktu, atau panggilan kasir. Tidak perlu login dan tidak meminta data pribadi.</li>
+            <li>Formulir program mitra: nama, nomor WhatsApp, peran, kota, dan catatan yang Anda isi, untuk menghubungi Anda soal kemitraan.</li>
             <li>Formulir kontak/WhatsApp dan pesan yang Anda kirim ke kami (termasuk lewat Instagram atau WhatsApp).</li>
           </ul>
 
@@ -137,6 +139,7 @@ export default function PrivacyPolicyPage() {
             <li>Membuat dan mengelola akun, langganan, invoice, serta memproses pembayaran dan pengiriman perangkat.</li>
             <li>Keamanan: verifikasi login, satu sesi aktif per akun, deteksi penyalahgunaan dan kecurangan (misalnya audit log, deteksi shift berisiko).</li>
             <li>Mengirim email/notifikasi penting: verifikasi email, reset kata sandi, pengingat tagihan dan masa percobaan, pemberitahuan layanan.</li>
+            <li>Mengirim panduan setup lewat email atau kabar lanjutan lewat WhatsApp, <strong>hanya bila Anda menyetujuinya</strong>. Anda bisa berhenti kapan saja lewat tautan di email atau dengan membalas STOP di WhatsApp.</li>
             <li>Dukungan pelanggan dan perbaikan produk berdasarkan masukan dan data penggunaan agregat.</li>
             <li>Fitur AI Business Assistant (bila diaktifkan Owner): ringkasan data usaha outlet dikirim ke penyedia AI untuk menghasilkan analisis dan rekomendasi.</li>
             <li>Memenuhi kewajiban hukum, misalnya pencatatan transaksi dan perpajakan.</li>

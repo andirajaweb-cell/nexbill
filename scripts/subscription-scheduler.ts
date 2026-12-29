@@ -28,6 +28,7 @@ import {
   logEvent,
 } from "../src/lib/subscription/service";
 import { sendEmail, trialReminderEmail, trialExpiredPaymentInfoEmail } from "../src/lib/notifications/email";
+import { sweepOnboardingEmails } from "../src/lib/nurture/email-sweep";
 import { sweepDueAccountDeletions } from "../src/lib/account-deletion/service";
 
 const POLL_INTERVAL_MS = 60 * 60 * 1000; // 1 hour — trial/renewal windows are day-granularity, no need to poll faster
@@ -46,6 +47,13 @@ async function tick() {
       }
       await logEvent(sub.outletId, sub.id, eventType, `Reminder H-${daysLeft} dikirim ke ${email ?? "(tidak ada email)"}`);
     }
+
+    // 1b) Email panduan trial hari 1/3/7 — hanya outlet yang setuju saat mendaftar (lib/nurture/rules.ts).
+    const tips = await sweepOnboardingEmails(process.env.APP_BASE_URL ?? "http://localhost:3000").catch((err) => {
+      console.error("[subscription-scheduler] Email panduan gagal:", err);
+      return 0;
+    });
+    if (tips) console.log(`[subscription-scheduler] ${ranAt} — email panduan trial terkirim: ${tips}`);
 
     // 2) Expire trials whose 30-hari window just closed -> trial_expired, then email payment info.
     const expired = await sweepExpireTrials();

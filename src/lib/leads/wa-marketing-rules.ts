@@ -11,6 +11,8 @@
  *    ditangani manusia) — balasannya hanya dicatat.
  *  - Staf outlet yang nomornya tertaut tetap ke Support 24 jam (lib/whatsapp-support), tidak lewat sini.
  */
+import { FOLLOW_UP_NAME } from "@/lib/nurture/rules";
+import { salesAnswerLines, type SalesAnswer } from "./answer-bank-rules";
 import { resolvePlanMatrix } from "@/lib/subscription/plan-matrix";
 
 export const MARKETING_BOT_NAME = "Bot Marketing WA";
@@ -279,6 +281,7 @@ export function conversationTurns(activities: LeadActivityLite[], maxTurns = HIS
     if (a.content.startsWith(INBOUND_PREFIX)) t = { role: "user", content: a.content.slice(INBOUND_PREFIX.length) };
     else if (a.content.startsWith(BOT_REPLY_PREFIX)) t = { role: "assistant", content: a.content.slice(BOT_REPLY_PREFIX.length) };
     else if (a.content.startsWith(ADMIN_PHONE_PREFIX)) t = { role: "assistant", content: `(admin) ${a.content.slice(ADMIN_PHONE_PREFIX.length)}` };
+    else if (a.createdByName === FOLLOW_UP_NAME) t = { role: "assistant", content: a.content };
     else if (a.createdBy) t = { role: "assistant", content: `(admin) ${a.content}` };
     if (!t || !t.content.trim()) continue;
     t.content = clamp(t.content, 1200);
@@ -304,6 +307,8 @@ export interface MarketingFacts {
   aiAddonMonthly: number;
   trialDays: number;
   siteUrl: string;
+  /** Answer Bank penjualan yang aktif (Platform Admin › Knowledge Gap). */
+  answers?: SalesAnswer[];
 }
 
 export function formatRp(n: number): string {
@@ -344,8 +349,9 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     `- Bayar tahunan: bayar ${f.annualMonthsCharged} bulan, aktif ${f.annualMonthsGranted} bulan.`,
     `- Coba gratis ${f.trialDays} hari: daftar sendiri di ${l.daftar}`,
     `- Halaman harga & perbandingan paket: ${l.harga} · Katalog fitur: ${l.katalog}`,
+    `- Program mitra/referral (untuk teknisi, penjual konsol, komunitas, kreator, atau pemilik rental yang mau mengajak rental lain): aturan & pendaftaran di ${f.siteUrl}/mitra. Bila ditanya soal komisi/kerja sama, arahkan ke halaman itu.`,
     "",
-    "FITUR PER PAKET (hanya klaim yang ada di daftar ini; bila ditanya fitur yang tidak ada di sini, katakan admin akan memastikan dan set handoff=true):",
+    "FITUR PER PAKET (hanya klaim yang ada di daftar ini; bila ditanya fitur yang tidak ada di sini maupun di JAWABAN RESMI TIM, katakan admin akan memastikan dan set handoff=true):",
     ...featureFactLines(f),
     "",
     "KONTROL PERANGKAT (untuk menjawab \"bagaimana TV mati-nyala otomatis?\"):",
@@ -353,6 +359,7 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     "- Saat coba gratis: kontrol TV bisa dicoba di semua TV outlet; smart plug belum bisa dipakai dan terbuka setelah berlangganan. Panduan setup langkah demi langkah tersedia di dashboard dan dibantu tim lewat chat.",
     "- Bila prospek bertanya cara pasang/instalasi/setup: jangan jelaskan semuanya sekaligus — ajak membalas angka *6* (atau kata *pasang*) untuk panduan pemasangan bertahap yang menanyakan jenis TV & perangkat kasir lalu memandu satu langkah per pesan.",
     "",
+    ...salesAnswerLines(f.answers),
     "JUAL SOLUSI, BUKAN FITUR (konsultatif — ini yang membedakan admin hebat dari sekadar daftar fitur):",
     "- Sebelum menyebut fitur, pahami dulu masalahnya. Kalau prospek masih manual/pakai buku, gali sebentar (\"durasi main & pembayaran masih dicatat di buku/kalkulator ya Kak?\") lalu kaitkan ke manfaat nyata di operasional mereka, bukan nama fiturnya.",
     "- Terjemahkan tiap fitur jadi manfaat. Contoh: Live Billing → \"pas rame main di banyak unit, Kakak nggak perlu hitung durasi satu-satu; waktu & tagihan kehitung otomatis\". Kontrol TV/timer → \"TV mati-nyala sendiri sesuai waktu, nggak ada main lebih yang kelewat ditagih\". Laporan → \"omzet & laba langsung kelihatan tanpa rekap manual\".",
@@ -368,7 +375,7 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     `- "Bisa gratis?" → jelaskan coba gratis ${f.trialDays} hari & cara daftar; jangan menjanjikan gratis permanen.`,
     "",
     "SELF-CHECK sebelum mengirim (wajib):",
-    "- Pastikan SETIAP klaim (harga, fitur, cara kerja) benar-benar ada di FAKTA/FITUR/KONTROL di atas. Bila prospek menanyakan sesuatu yang TIDAK tercakup, JANGAN menebak: akui jujur (\"aku pastikan dulu ke tim ya, Kak\"), set handoff=true, dan isi unknownQuestion dengan inti pertanyaannya.",
+    "- Pastikan SETIAP klaim (harga, fitur, cara kerja) benar-benar ada di FAKTA/FITUR/KONTROL/JAWABAN RESMI TIM di atas. Bila prospek menanyakan sesuatu yang TIDAK tercakup, JANGAN menebak: akui jujur (\"aku pastikan dulu ke tim ya, Kak\"), set handoff=true, dan isi unknownQuestion dengan inti pertanyaannya.",
     "- Jangan pernah mengarang harga, diskon, integrasi, jadwal rilis, garansi, atau detail keamanan.",
     "",
     "ATURAN:",
@@ -380,8 +387,10 @@ export function marketingSystemPrompt(f: MarketingFacts): string {
     "- Jika pelanggan ternyata SUDAH memakai NEXBILL dan butuh bantuan teknis/akun → intent=support.",
     "- Jika pelanggan minta berhenti dihubungi → intent=stop, balas singkat dan sopan.",
     "",
+    "IZIN DIKABARI LAGI: bila prospek belum siap memutuskan (mis. \"nanti dulu\", \"pikir-pikir\", \"kabari nanti\"), tanyakan SATU kali: boleh dikabari lagi lewat WhatsApp ini beberapa hari lagi? Jangan bertanya lagi bila sudah pernah dijawab di riwayat. Isi followUpConsent=true HANYA bila prospek jelas mengizinkan atau memintanya sendiri, false bila menolak, selain itu null. Jangan menjanjikan tanggal pasti.",
+    "",
     "FORMAT KELUARAN: HANYA satu objek JSON tanpa teks lain:",
-    '{"reply":"teks balasan WhatsApp","intent":"subscribe|demo|question|human|support|stop|other","handoff":false,"extracted":{"outletName":null,"city":null,"unitCount":null,"currentBilling":null,"contactName":null},"unknownQuestion":null}',
+    '{"reply":"teks balasan WhatsApp","intent":"subscribe|demo|question|human|support|stop|other","handoff":false,"extracted":{"outletName":null,"city":null,"unitCount":null,"currentBilling":null,"contactName":null},"unknownQuestion":null,"followUpConsent":null}',
     "Isi extracted hanya dengan yang disebut pelanggan secara jelas; selain itu null.",
     "unknownQuestion: isi dengan inti pertanyaan prospek yang TIDAK bisa dijawab dari fakta di atas (untuk dicatat & dilengkapi tim); selain itu null.",
   ].join("\n");
@@ -405,6 +414,8 @@ export interface MarketingAiResult {
   /** Inti pertanyaan prospek yang TIDAK terjawab dari fakta (Knowledge Gap) — dicatat ke lead untuk
    * ditinjau tim & melengkapi knowledge base. null bila semua terjawab. */
   unknownQuestion: string | null;
+  /** Prospek mengizinkan (true) / menolak (false) dikabari lagi; null = tidak dibahas. */
+  followUpConsent: boolean | null;
 }
 
 function clamp(s: string, max: number): string {
@@ -447,6 +458,7 @@ export function parseMarketingAi(raw: string): MarketingAiResult | null {
       contactName: cleanStr(ex.contactName, 60),
     },
     unknownQuestion: cleanStr(obj.unknownQuestion, 200),
+    followUpConsent: typeof obj.followUpConsent === "boolean" ? obj.followUpConsent : null,
   };
 }
 

@@ -30,6 +30,8 @@ import { DASHBOARD_URL, notifyOnCall, recordBotError } from "@/lib/telegram/supp
 import { isAcknowledgement, isFollowUpNudge, toWhatsAppText } from "@/lib/whatsapp-support/rules";
 import { waText } from "@/lib/whatsapp-support/text";
 import { logAiMessage } from "./ai-conversations";
+import { activeSalesAnswers } from "./answer-bank";
+import { CONSENT_NO_TAG, CONSENT_YES_TAG, latestConsent } from "@/lib/nurture/rules";
 import { askN8n, N8N_URL } from "./n8n-bridge";
 import { buildN8nPayload } from "./n8n-bridge-rules";
 import { addLeadActivity } from "./service";
@@ -138,7 +140,13 @@ function takeAiQuota(): boolean {
 
 let factsCache: { at: number; facts: MarketingFacts } | null = null;
 
+/** Harga live (cache 10 menit) + Answer Bank penjualan (cache 2 menit, supaya jawaban baru cepat terpakai). */
 export async function loadMarketingFacts(): Promise<MarketingFacts> {
+  const [facts, answers] = await Promise.all([loadPriceFacts(), activeSalesAnswers()]);
+  return { ...facts, answers };
+}
+
+async function loadPriceFacts(): Promise<MarketingFacts> {
   if (factsCache && Date.now() - factsCache.at < 10 * 60_000) return factsCache.facts;
   const facts: MarketingFacts = {
     starterPerUnit: DEFAULT_PRICING.starterPerUnit,
@@ -308,11 +316,18 @@ async function applyBrainResult(
   msg: MarketingIncoming,
   lang: MarketingLang,
   activities: LeadActivityLite[],
-  r: { reply: string | null; intent: MarketingIntent; handoff: boolean; menu: boolean; extracted: MarketingExtracted; unknownQuestion?: string | null }
+  r: { reply: string | null; intent: MarketingIntent; handoff: boolean; menu: boolean; extracted: MarketingExtracted; unknownQuestion?: string | null; followUpConsent?: boolean | null }
 ) {
   const patch = leadPatchFrom(lead, r.extracted, r.intent);
   await patchLead(lead.id, patch);
   Object.assign(lead, patch);
+
+  // Izin dikabari lagi: disimpan beserta kalimat prospeknya sebagai bukti, sekali per perubahan jawaban.
+  if (typeof r.followUpConsent === "boolean" && latestConsent(activities)?.ok !== r.followUpConsent) {
+    const quote = msg.text.replace(/\s+/g, " ").trim().slice(0, 200);
+    const note = r.followUpConsent ? `${CONSENT_YES_TAG} — Prospek setuju dikabari lagi lewat WhatsApp. Pesannya: "${quote}"` : `${CONSENT_NO_TAG} — Prospek tidak mau dikabari lagi. Pesannya: "${quote}"`;
+    await addLeadActivity(lead.id, "catatan", note, BOT_REF).catch(() => undefined);
+  }
 
   // Knowledge Gap Collector: pertanyaan yang tak bisa dijawab bot dari fakta resmi dicatat ke lead
   // (tag #knowledge-gap) supaya admin bisa melengkapi jawaban & memperkaya knowledge base — bukan
@@ -345,6 +360,9 @@ async function n8nReply(
   ctx: { lang: MarketingLang; isNew: boolean; activities: LeadActivityLite[]; facts: MarketingFacts; menuChoice: MenuChoice | null }
 ): Promise<boolean> {
   if (!N8N_URL) return false;
+  // Sapaan ulang setelah menu baru saja ditampilkan: workflow n8n selalu membalas sambutan penuh, jadi
+  // diserahkan ke otak bawaan yang menanyakan kebutuhannya (obrolan tidak balik ke awal).
+  if (isGreetingOrPrefill(msg.text) && lastBotOffersMenu(ctx.activities, new Date())) return false;
   void out.typing?.();
   const payload = buildN8nPayload({
     msg: { id: msg.msgId, text: msg.text.trim(), mediaOnly: msg.mediaOnly, phone: msg.phone, pushName: msg.pushName },

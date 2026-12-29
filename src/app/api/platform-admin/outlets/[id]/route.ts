@@ -4,6 +4,7 @@ import { outlets, subscriptions, subscriptionPlans, subscriptionInvoices, staffU
 import { eq, sql } from "drizzle-orm";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
+import { attributionOfProfile, describeSignupSource } from "@/lib/analytics/attribution";
 
 /**
  * Single-outlet drill-down for the platform superuser — everything scoped to one outletId,
@@ -43,6 +44,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
     return NextResponse.json({
       outlet,
+      signupSource: describeSignupSource(attributionOfProfile(outlet.onboardingProfile)),
       subscription: sub ?? null,
       plan,
       staff,

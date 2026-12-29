@@ -12,6 +12,7 @@ import {
   CreditCard,
   Gauge,
   Gift,
+  MessageSquareQuote,
   LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
@@ -50,7 +51,10 @@ interface NavItem {
 const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Umum",
-    items: [{ href: "/platform-admin", label: "Ringkasan", icon: LayoutDashboard }],
+    items: [
+      { href: "/platform-admin", label: "Ringkasan", icon: LayoutDashboard },
+      { href: "/platform-admin/growth", label: "Growth Center", icon: TrendingUp },
+    ],
   },
   {
     title: "Merchant",
@@ -91,6 +95,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/platform-admin/affiliate", label: "Rekomendasi Produk", icon: Sparkles },
       { href: "/platform-admin/vendor-recommendations", label: "Rekomendasi Vendor (PPOB)", icon: HandCoins },
       { href: "/platform-admin/referrals", label: "Program Referral", icon: Gift },
+      { href: "/platform-admin/testimonials", label: "Testimoni", icon: MessageSquareQuote },
     ],
   },
   {

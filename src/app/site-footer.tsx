@@ -43,6 +43,7 @@ export function SiteFooter() {
           </div>
           <div className="foot-col">
             <div className="foot-col-head">{t.footer.colSolusi}</div>
+            <Link href="/solusi">{t.nav.mSolusi}</Link>
             <Link href="/aplikasi-rental-ps">{t.nav.mAplikasi}</Link>
             <Link href="/software-rental-ps">{t.nav.mSoftware}</Link>
             <Link href="/sistem-rental-ps">{t.nav.mSistem}</Link>
@@ -58,6 +59,7 @@ export function SiteFooter() {
             <Link href="/harga">{t.nav.harga}</Link>
             <Link href="/cara-mulai">{t.nav.mCaraMulai}</Link>
             <Link href="/about">{t.nav.about}</Link>
+            <Link href="/mitra">{t.nav.mMitra}</Link>
             <Link href={`/daftar?lang=${lang}`}>{t.nav.daftar}</Link>
           </div>
         </div>

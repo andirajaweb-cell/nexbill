@@ -1,7 +1,8 @@
 import { db } from "@/db/client";
 import { sql } from "drizzle-orm";
-import { outlets, staffUsers, billingGroups, subscriptions, subscriptionInvoices, subscriptionDepositMutations, outletMemberships } from "@/db/schema";
+import { outlets, platformLeads, staffUsers, billingGroups, subscriptions, subscriptionInvoices, subscriptionDepositMutations, outletMemberships } from "@/db/schema";
 import { eq, inArray, and, ne, isNull } from "drizzle-orm";
+import { deleteTestimonials } from "@/lib/testimonials/store";
 import { listAllTables, tablesWithOutletIdColumn, computeDeleteOrder, scopeCondition, DERIVED_SCOPE_RULES, type Executor } from "./full-reset";
 
 /**
@@ -113,6 +114,11 @@ export async function deleteOutletPermanently(outletId: string): Promise<{ delet
       clearedTables.push(table);
     }
 
+    // CRM Platform Admin menunjuk outlet lewat converted_outlet_id (bukan outlet_id), jadi tidak tersapu
+    // mesin generik — tautannya dilepas dulu supaya FK tidak menolak penghapusan. Lead-nya tetap ada.
+    await tx.update(platformLeads).set({ convertedOutletId: null }).where(eq(platformLeads.convertedOutletId, outletId));
+
+    await deleteTestimonials(tx, [outletId]);
     await tx.delete(outlets).where(eq(outlets.id, outletId));
 
     return clearedTables;

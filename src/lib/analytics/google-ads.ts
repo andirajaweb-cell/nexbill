@@ -106,6 +106,7 @@ const NON_MARKETING_PREFIXES = [
   "/reset-password",
   "/lupa-password",
   "/verify-email",
+  "/berhenti-email",
   "/book", // halaman booking publik milik outlet
   "/u", // profil publik outlet
   "/lobi",

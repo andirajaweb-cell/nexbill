@@ -1,23 +1,16 @@
 import { db } from "@/db/client";
 import { referralPartners, referralConversions, referralCommissions, referralPayouts, outlets, subscriptionInvoices } from "@/db/schema";
 import { eq, and, desc, inArray } from "drizzle-orm";
+import { REFEREE_SIGNUP_DISCOUNT_PERCENT, TIER_DEFAULT_PERCENT } from "./terms";
 import { planCommissionAccruals, readInvoiceOutletLines, type RefereeLink } from "./commission-split";
+
+export { REFEREE_SIGNUP_DISCOUNT_PERCENT, TIER_DEFAULT_PERCENT };
 
 const round = (n: number) => Math.round(n);
 
 export type ReferralPartnerRow = typeof referralPartners.$inferSelect;
 export type ReferralConversionRow = typeof referralConversions.$inferSelect;
 export type ReferralCommissionRow = typeof referralCommissions.$inferSelect;
-
-/** Default recurring commission rate per tier — used only when a partner is first created or upgraded; each partner's own commissionPercent is what actually gets used at accrual time (see schema comment on referralPartners.commissionPercent). */
-export const TIER_DEFAULT_PERCENT: Record<ReferralPartnerRow["tier"], number> = {
-  customer: 20,
-  affiliate: 27,
-  master_partner: 35,
-};
-
-/** One-time discount granted to a new outlet that signs up through a valid referral code — applied to the first subscription_fee invoice only (see startCheckout in lib/subscription/service.ts). */
-export const REFEREE_SIGNUP_DISCOUNT_PERCENT = 20;
 
 /**
  * Referral commission payout cadence: NEXBILL processes payouts once a week, every Monday — not

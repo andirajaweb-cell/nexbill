@@ -14,7 +14,7 @@
  */
 import { readFile } from "fs/promises";
 import path from "path";
-import { desc } from "drizzle-orm";
+import { desc, isNull, ne, or } from "drizzle-orm";
 import { db } from "@/db/client";
 import { supportKbAnswers } from "@/db/schema";
 import { registeredFor, type LangCode } from "@/lib/i18n/registry";
@@ -27,6 +27,7 @@ import "@/lib/i18n/dict-devices-tvapp";
 import "@/lib/i18n/dict-devices-tvsetup";
 import "@/lib/i18n/dict-local-control";
 import { starterKeyOf, topicOfTags } from "./starter-tags";
+import { SALES_ANSWER_TAG } from "@/lib/leads/answer-bank-rules";
 import { STARTER_ANSWERS } from "./starter-answers";
 import { DEVICE_SETUP_ANSWERS, localizedSetupAnswer, setupLangOf } from "./device-setup-answers";
 import { tier1Match, type Tier1Match } from "./tiers";
@@ -94,6 +95,8 @@ async function loadSaved(): Promise<{ chunks: KnowledgeChunk[]; menu: MenuItem[]
     rows = await db
       .select({ question: supportKbAnswers.question, answer: supportKbAnswers.answer, tags: supportKbAnswers.tags, isActive: supportKbAnswers.isActive })
       .from(supportKbAnswers)
+      // Answer Bank penjualan (tag "sales") hanya untuk bot marketing, bukan jawaban support merchant.
+      .where(or(isNull(supportKbAnswers.tags), ne(supportKbAnswers.tags, SALES_ANSWER_TAG)))
       .orderBy(desc(supportKbAnswers.updatedAt))
       .limit(1000);
   } catch {

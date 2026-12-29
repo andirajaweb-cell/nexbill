@@ -27,6 +27,8 @@ interface SendEmailInput {
   to: string;
   subject: string;
   html: string;
+  /** Header tambahan, mis. List-Unsubscribe untuk email panduan. */
+  headers?: Record<string, string>;
 }
 
 function isConfigured() {
@@ -52,6 +54,7 @@ export async function sendEmail(input: SendEmailInput): Promise<{ sent: boolean;
         to: [input.to],
         subject: input.subject,
         html: input.html,
+        ...(input.headers ? { headers: input.headers } : {}),
       }),
     });
     if (!res.ok) {

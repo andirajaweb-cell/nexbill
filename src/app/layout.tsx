@@ -8,6 +8,7 @@ import "./globals.css";
 import { cn } from "@/lib/utils";
 import { GOOGLE_TAG_ENABLED, GTM_ID, googleTagBootstrapScript } from "@/lib/analytics/google-tag";
 import { GoogleAdsTag } from "@/components/analytics/GoogleAdsTag";
+import { AttributionCapture } from "@/components/analytics/AttributionCapture";
 import { ChatGptAdsPixel } from "@/components/analytics/ChatGptAdsPixel";
 import { ClarityTag } from "@/components/analytics/ClarityTag";
 
@@ -202,6 +203,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <PsCursorSystem />
         {/* Google Ads: konversi kunjungan — hanya halaman pemasaran nexbill.id (lib/analytics/google-ads.ts). */}
         <GoogleAdsTag />
+        <AttributionCapture />
         {/* ChatGPT Ads: pixel oaiq — diatur di Platform Admin › ChatGPT Ads (lib/analytics/chatgpt-ads.ts). */}
         <ChatGptAdsPixel />
         <ClarityTag />

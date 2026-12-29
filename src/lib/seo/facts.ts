@@ -1,4 +1,6 @@
 import { DEFAULT_PRICING } from "@/lib/subscription/pricing";
+import { REFEREE_SIGNUP_DISCOUNT_PERCENT, TIER_DEFAULT_PERCENT } from "@/lib/referral/terms";
+import { SOLUTIONS, solutionPath } from "@/lib/solutions/data";
 import { SALES_WHATSAPP, SITE_URL } from "@/lib/site-config";
 
 /**
@@ -22,6 +24,7 @@ NEXBILL adalah aplikasi billing & manajemen all-in-one untuk rental PlayStation 
 - Paket Pro: pembukuan lengkap SAK EMKM (neraca, arus kas, tutup buku), aset & penyusutan, PPOB, anti-fraud shift, AI Business Assistant, Kalender Bisnis, multi-cabang.
 - Harga: Starter ${rp(P.starterPerUnit)}/unit PS/bulan (minimal ${P.starterMinUnits} unit); Pro ${rp(P.proFlat)}/outlet/bulan unit tak terbatas; tahunan bayar ${P.annualMonthsCharged} bulan aktif 12 bulan; cabang ke-2 dst hemat ${P.multiOutletDiscountPct}%.
 - Coba gratis 30 hari semua fitur Pro, tanpa kartu kredit; setup dibantu lewat remote; support 24 jam via WhatsApp/Telegram/Customer Service (balasan manusia di jam kerja).
+- Program referral & mitra (/mitra): pengajak dapat komisi ${TIER_DEFAULT_PERCENT.customer}% dari setiap tagihan langganan yang dibayar outlet ajakannya; outlet baru dapat potongan ${REFEREE_SIGNUP_DISCOUNT_PERCENT}% di tagihan pertama.
 - 6 bahasa: Indonesia, Inggris, Melayu, Thai, Filipino, Vietnam.
 - Kontak: WhatsApp ${SALES_WHATSAPP.display}, ${SITE_URL}.
 `.trim();
@@ -37,6 +40,8 @@ export const INTERNAL_LINKS: { path: string; label: string }[] = [
   { path: "/aplikasi-rental-ps", label: "Aplikasi rental PS" },
   { path: "/software-rental-ps", label: "Software rental PS" },
   { path: "/sistem-rental-ps", label: "Sistem rental PS multi-cabang" },
+  ...SOLUTIONS.map((s) => ({ path: solutionPath(s.slug), label: s.name })),
+  { path: "/mitra", label: "Program mitra & referral" },
   { path: "/kalkulator-kebocoran", label: "Kalkulator kebocoran kas" },
   { path: "/blog/usaha-rental-ps/modal-buka-usaha-rental-ps", label: "Modal buka usaha rental PS" },
   { path: "/blog/usaha-rental-ps/cara-memulai-usaha-rental-ps", label: "Cara memulai usaha rental PS" },

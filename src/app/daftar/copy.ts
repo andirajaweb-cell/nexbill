@@ -80,6 +80,7 @@ export interface DaftarCopy {
   next: string;
   processing: string;
   submit: string;
+  emailTips: string;
   consent: string;
   terms: string;
   privacy: string;
@@ -180,6 +181,7 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     next: "Lanjut",
     processing: "Memproses...",
     submit: "Daftar Sekarang",
+    emailTips: "Kirimi saya panduan setup lewat email (paling banyak 3 email dalam 10 hari). Bisa berhenti kapan saja.",
     consent: "Dengan mendaftar, Anda menyetujui {terms} dan {privacy} NEXBILL.",
     terms: "Syarat & Ketentuan",
     privacy: "Kebijakan Privasi",
@@ -278,6 +280,7 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     next: "Next",
     processing: "Processing...",
     submit: "Sign Up Now",
+    emailTips: "Email me setup tips (up to 3 emails in 10 days). I can stop anytime.",
     consent: "By signing up, you agree to NEXBILL's {terms} and {privacy}.",
     terms: "Terms & Conditions",
     privacy: "Privacy Policy",
@@ -376,6 +379,7 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     next: "Seterusnya",
     processing: "Memproses...",
     submit: "Daftar Sekarang",
+    emailTips: "Hantar panduan persediaan melalui e-mel (paling banyak 3 e-mel dalam 10 hari). Boleh berhenti bila-bila masa.",
     consent: "Dengan mendaftar, anda bersetuju dengan {terms} dan {privacy} NEXBILL.",
     terms: "Terma & Syarat",
     privacy: "Dasar Privasi",
@@ -474,6 +478,7 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     next: "ถัดไป",
     processing: "กำลังดำเนินการ...",
     submit: "สมัครเลย",
+    emailTips: "ส่งคำแนะนำการตั้งค่าทางอีเมล (ไม่เกิน 3 ฉบับใน 10 วัน) ยกเลิกได้ทุกเมื่อ",
     consent: "เมื่อสมัคร คุณยอมรับ{terms}และ{privacy}ของ NEXBILL",
     terms: "ข้อกำหนดและเงื่อนไข",
     privacy: "นโยบายความเป็นส่วนตัว",
@@ -572,6 +577,7 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     next: "Susunod",
     processing: "Pinoproseso...",
     submit: "Mag-sign Up Na",
+    emailTips: "I-email sa akin ang mga gabay sa setup (hanggang 3 email sa 10 araw). Puwedeng itigil anumang oras.",
     consent: "Sa pag-sign up, sumasang-ayon ka sa {terms} at {privacy} ng NEXBILL.",
     terms: "Mga Tuntunin at Kundisyon",
     privacy: "Patakaran sa Privacy",
@@ -670,6 +676,7 @@ export const DAFTAR_COPY: Record<DaftarLang, DaftarCopy> = {
     next: "Tiếp tục",
     processing: "Đang xử lý...",
     submit: "Đăng ký ngay",
+    emailTips: "Gửi hướng dẫn cài đặt qua email (tối đa 3 email trong 10 ngày). Có thể dừng bất cứ lúc nào.",
     consent: "Khi đăng ký, bạn đồng ý với {terms} và {privacy} của NEXBILL.",
     terms: "Điều khoản & Điều kiện",
     privacy: "Chính sách quyền riêng tư",

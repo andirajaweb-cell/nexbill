@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
-import { LEAD_STATUS_LABEL, LEAD_TEMPERATURE_LABEL, distanceKm } from "@/lib/leads/constants";
+import { scoreLead } from "@/lib/leads/lead-score";
+import { LEAD_SOURCE_LABEL, LEAD_STATUS_LABEL, LEAD_TEMPERATURE_LABEL, distanceKm } from "@/lib/leads/constants";
 import { listLeads, parseLeadFilters } from "@/lib/leads/service";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 
@@ -25,6 +26,7 @@ export async function GET(req: NextRequest) {
       "Website": l.website ?? "",
       "Google Maps": l.mapsUrl ?? "",
       "Status": LEAD_STATUS_LABEL[l.status],
+      "Skor": scoreLead(l, Date.now()).score,
       "Prioritas": l.priority ?? "",
       "Suhu": l.temperature ? LEAD_TEMPERATURE_LABEL[l.temperature] : "",
       "Area": l.area ?? "",
@@ -37,7 +39,7 @@ export async function GET(req: NextRequest) {
       "Follow Up Berikutnya": l.nextFollowUpDate ?? "",
       "Terakhir Dihubungi": l.lastContactedAt ? l.lastContactedAt.slice(0, 10) : "",
       "Catatan": l.notes ?? "",
-      "Sumber": l.source === "google_maps" ? `Google Maps (${l.searchQuery ?? "-"})` : l.source === "whatsapp" ? "Chat WhatsApp masuk" : "Manual",
+      "Sumber": l.source === "google_maps" ? `Google Maps (${l.searchQuery ?? "-"})` : LEAD_SOURCE_LABEL[l.source],
       "Dibuat": l.createdAt.slice(0, 10),
     }));
 

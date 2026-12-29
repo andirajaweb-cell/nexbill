@@ -174,6 +174,7 @@ describe("parseMarketingAi", () => {
       handoff: false,
       extracted: { outletName: "Arena PS", city: "Bandung", unitCount: 8, currentBilling: null, contactName: null },
       unknownQuestion: null,
+      followUpConsent: null,
     });
   });
   it("menangkap unknownQuestion (knowledge gap) untuk dicatat tim", () => {

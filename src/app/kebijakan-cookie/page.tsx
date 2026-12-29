@@ -59,6 +59,11 @@ export default function CookiePolicyPage() {
               lewat Google Tag Manager (Google Analytics / Google Ads) dan hanya aktif setelah Anda menekan &quot;Terima&quot; di banner
               cookie; sebelum itu Google hanya menerima sinyal tanpa cookie.
             </li>
+            <li>
+              <strong>Cookie Asal Kunjungan</strong> — mengingat dari mana Anda menemukan NEXBILL, misalnya iklan, pencarian, atau artikel
+              (<code className="text-cyan-300/80">nb_attr</code>), selama 90 hari, supaya kami tahu sumber pendaftaran. Hanya dipasang
+              setelah Anda menekan &quot;Terima&quot;, dan tidak berisi identitas pribadi.
+            </li>
           </ul>
         </Section>
 

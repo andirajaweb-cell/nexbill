@@ -1,5 +1,6 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { clsx } from "clsx";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -25,6 +26,7 @@ import {
   type PlaceResult,
 } from "@/lib/leads/constants";
 import { leadWaNumber } from "@/lib/leads/wa-template";
+import { scoreLead, SCORE_BAND_LABEL, type LeadScore, type ScoreBand } from "@/lib/leads/lead-score";
 import { WaComposer, WaTemplatesTab } from "./wa-templates";
 import { BOT_OFF_TAG, BOT_ON_TAG, botSwitchedOff, MARKETING_BOT_NAME } from "@/lib/leads/wa-marketing-rules";
 
@@ -53,8 +55,9 @@ const TEMPERATURE_COLOR: Record<LeadTemperature, string> = {
   cold: "text-slate-300 border-slate-400/30 bg-slate-500/10",
 };
 
-type SortKey = "terbaru" | "prioritas" | "jarak" | "ulasan";
+type SortKey = "skor" | "terbaru" | "prioritas" | "jarak" | "ulasan";
 const SORT_LABEL: Record<SortKey, string> = {
+  skor: "Skor (tertinggi dulu)",
   terbaru: "Terakhir diubah",
   prioritas: "Prioritas (A dulu)",
   jarak: `Jarak dari ${LEAD_BASE.name} (rute kunjungan)`,
@@ -90,7 +93,7 @@ interface Lead {
   nextFollowUpDate: string | null;
   lastContactedAt: string | null;
   notes: string | null;
-  source: "google_maps" | "manual" | "whatsapp";
+  source: "google_maps" | "manual" | "whatsapp" | "website";
   searchQuery: string | null;
   convertedOutletId: string | null;
   /** Status usaha dari Google Maps: OPERATIONAL / CLOSED_TEMPORARILY / CLOSED_PERMANENTLY. */
@@ -157,6 +160,41 @@ function PriorityBadge({ priority }: { priority: LeadPriority | null }) {
   return <span className={clsx("inline-grid place-items-center w-6 h-6 rounded-md border text-xs font-bold", PRIORITY_COLOR[priority])} title={LEAD_PRIORITY_LABEL[priority]}>{priority}</span>;
 }
 
+const SCORE_COLOR: Record<ScoreBand, string> = {
+  tinggi: "text-emerald-300 border-emerald-400/40 bg-emerald-500/15",
+  sedang: "text-amber-300 border-amber-400/40 bg-amber-500/10",
+  rendah: "text-neutral-300 border-white/15 bg-white/5",
+  selesai: "text-neutral-500 border-white/10 bg-transparent",
+};
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+function ScoreBadge({ score }: { score: LeadScore }) {
+  const why = score.reasons.map((r) => (r.points ? `${signed(r.points)} ${r.label}` : r.label)).join("\n") || "Belum ada data untuk dinilai";
+  return (
+    <span title={`${SCORE_BAND_LABEL[score.band]}\n${why}`} className={clsx("inline-block min-w-[2.25rem] rounded-md border px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums", SCORE_COLOR[score.band])}>
+      {score.band === "selesai" ? "—" : score.score}
+    </span>
+  );
+}
+
+/** Rincian skor di detail lead — poin & alasannya. */
+function ScoreBreakdown({ lead }: { lead: Lead }) {
+  const s = scoreLead(lead, Date.now());
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+      <ScoreBadge score={s} />
+      <span className="text-neutral-300">{SCORE_BAND_LABEL[s.band]}</span>
+      {s.reasons.map((r) => (
+        <span key={r.label} className="rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-neutral-400">
+          {r.label}
+          {r.points !== 0 && <span className={r.points > 0 ? "text-emerald-300" : "text-rose-300"}> {signed(r.points)}</span>}
+        </span>
+      ))}
+      {s.reasons.length === 0 && <span className="text-neutral-500">Belum ada data untuk dinilai. Isi suhu, jumlah unit, atau kendala.</span>}
+    </div>
+  );
+}
+
 function TemperaturePill({ temperature }: { temperature: LeadTemperature | null }) {
   if (!temperature) return null;
   return <span className={clsx("inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wide", TEMPERATURE_COLOR[temperature])}>{LEAD_TEMPERATURE_LABEL[temperature]}</span>;
@@ -166,7 +204,16 @@ function StatusPill({ status }: { status: LeadStatus }) {
   return <span className={clsx("inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap", STATUS_COLOR[status])}>{LEAD_STATUS_LABEL[status]}</span>;
 }
 
+// useSearchParams (?q=nama dari halaman Knowledge Gap) butuh batas Suspense di App Router.
 export default function PlatformLeadsPage() {
+  return (
+    <Suspense fallback={null}>
+      <PlatformLeads />
+    </Suspense>
+  );
+}
+
+function PlatformLeads() {
   const [tab, setTab] = useState<"crm" | "templates" | "search">("crm");
 
   return (
@@ -374,12 +421,13 @@ function CrmTab() {
   const [data, setData] = useState<ListData | null>(null);
   const [status, setStatus] = useState<LeadStatus | "">("");
   const [city, setCity] = useState("");
-  const [q, setQ] = useState("");
+  // ?q=nama — dibuka dari halaman Knowledge Gap.
+  const [q, setQ] = useState(useSearchParams().get("q") ?? "");
   const [due, setDue] = useState(false);
   const [priority, setPriority] = useState<LeadPriority | "">("");
   const [temperature, setTemperature] = useState<LeadTemperature | "">("");
   const [area, setArea] = useState("");
-  const [sort, setSort] = useState<SortKey>("terbaru");
+  const [sort, setSort] = useState<SortKey>("skor");
   const [openId, setOpenId] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [waLead, setWaLead] = useState<Lead | null>(null);
@@ -435,9 +483,10 @@ function CrmTab() {
 
   // Server orders by updatedAt; the other orders are applied here (the list is a few hundred rows at most).
   const leads = useMemo(() => {
-    const rows = (data?.leads ?? []).map((l) => ({ ...l, distance: distanceKm(l.lat, l.lng) }));
+    const rows = (data?.leads ?? []).map((l) => ({ ...l, distance: distanceKm(l.lat, l.lng), score: scoreLead(l, Date.now()) }));
     const rank = (p: LeadPriority | null) => (p ? LEAD_PRIORITIES.indexOf(p) : LEAD_PRIORITIES.length);
-    if (sort === "prioritas") rows.sort((a, b) => rank(a.priority) - rank(b.priority) || (b.reviewCount ?? 0) - (a.reviewCount ?? 0));
+    if (sort === "skor") rows.sort((a, b) => b.score.score - a.score.score || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+    else if (sort === "prioritas") rows.sort((a, b) => rank(a.priority) - rank(b.priority) || (b.reviewCount ?? 0) - (a.reviewCount ?? 0));
     else if (sort === "jarak") rows.sort((a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity));
     else if (sort === "ulasan") rows.sort((a, b) => (b.reviewCount ?? 0) - (a.reviewCount ?? 0));
     return onlyReplies ? rows.filter((l) => l.inboundUnread) : rows;
@@ -597,6 +646,7 @@ function CrmTab() {
               <thead>
                 <tr className="text-left text-[11px] uppercase tracking-wide text-neutral-500 border-b border-white/10">
                   <th className="py-2 pr-2 w-8" title="Prioritas">Pr.</th>
+                  <th className="py-2 pr-2 w-14" title="Skor 0–100: niat, keaktifan, jumlah unit, dan kebutuhan">Skor</th>
                   <th className="py-2 pr-3">Usaha</th>
                   <th className="py-2 pr-3">Area / Kota</th>
                   <th className="py-2 pr-3 text-right">Jarak</th>
@@ -612,6 +662,7 @@ function CrmTab() {
                   return (
                     <tr key={l.id} className={clsx("border-b border-white/5 align-top hover:bg-white/[0.02]", l.status === "tutup" && "opacity-60")}>
                       <td className="py-2 pr-2"><PriorityBadge priority={l.priority} /></td>
+                      <td className="py-2 pr-2"><ScoreBadge score={l.score} /></td>
                       <td className="py-2 pr-3">
                         <div className="flex items-center gap-2">
                           <button onClick={() => setOpenId(l.id)} className="text-left text-neutral-100 hover:text-amber-300">{l.name}</button>
@@ -627,6 +678,7 @@ function CrmTab() {
                         </div>
                         <div className="text-[11px] text-neutral-500">
                           {l.source === "whatsapp" && <span className="text-emerald-300">Chat WA masuk · </span>}
+                          {l.source === "website" && <span className="text-cyan-300">Daftar di website · </span>}
                           {l.category ?? (l.source === "manual" ? "Input manual" : "—")}
                           {l.rating != null && ` · ★ ${l.rating} (${l.reviewCount ?? 0})`}
                           {l.currentBilling && ` · billing: ${l.currentBilling}`}
@@ -827,7 +879,7 @@ function LeadDetail({ id, onClose, onChanged }: { id: string; onClose: () => voi
                     {lead.category ?? "—"}
                     {lead.rating != null && ` · ★ ${lead.rating} (${lead.reviewCount ?? 0} ulasan)`}
                     {" · "}
-                    {lead.source === "google_maps" ? `Google Maps: "${lead.searchQuery ?? "-"}"` : lead.source === "whatsapp" ? "Chat WhatsApp masuk (bot marketing)" : "Input manual"}
+                    {lead.source === "google_maps" ? `Google Maps: "${lead.searchQuery ?? "-"}"` : lead.source === "whatsapp" ? "Chat WhatsApp masuk (bot marketing)" : lead.source === "website" ? "Daftar di website" : "Input manual"}
                   </div>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[12px]">
                     {(lead.waNumber || lead.phone) && (
@@ -845,6 +897,8 @@ function LeadDetail({ id, onClose, onChanged }: { id: string; onClose: () => voi
                   <Button variant="ghost" onClick={onClose}>Tutup</Button>
                 </div>
               </div>
+
+              <ScoreBreakdown lead={lead} />
 
               {error && <p className="text-xs text-rose-400">{error}</p>}
 

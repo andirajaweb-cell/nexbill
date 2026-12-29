@@ -1,5 +1,6 @@
 import { db } from "@/db/client";
 import { reportPaidConversion } from "@/lib/analytics/chatgpt-ads-server";
+import { closeLeadOnPayment } from "@/lib/leads/signup-link";
 import {
   subscriptions,
   subscriptionPlans,
@@ -1729,6 +1730,9 @@ export async function confirmInvoicePayment(invoiceId: string) {
   // Tidak ditunggu dan tidak pernah menggagalkan konfirmasi pembayaran. id = inv_<id>, sama dengan
   // event_id pixel di halaman Tagihan → tidak dobel.
   if (updated.amount > 0) void reportPaidConversion({ invoiceId: updated.id, outletId: updated.outletId, amount: updated.amount }).catch(() => {});
+
+  // CRM Platform Admin: tagihan langganan lunas → lead outlet ini jadi pelanggan (tidak pernah melempar).
+  await closeLeadOnPayment(updated);
 
   let [sub] = await db.select().from(subscriptions).where(eq(subscriptions.id, invoice.subscriptionId)).limit(1);
   if (!sub) return updated;

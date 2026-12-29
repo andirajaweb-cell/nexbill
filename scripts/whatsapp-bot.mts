@@ -71,7 +71,8 @@ import {
   startOfTodayWibIso,
 } from "../src/lib/leads/wa-bot-rules";
 import { handleWaSupportMessage, pollTeamReplies, replyNotLinkedIfDue, type WaSender } from "../src/lib/whatsapp-support/handler";
-import { handleWaMarketingMessage, MARKETING_ON } from "../src/lib/leads/wa-marketing";
+import { handleWaMarketingMessage, loadMarketingFacts, MARKETING_ON } from "../src/lib/leads/wa-marketing";
+import { sweepLeadFollowUps } from "../src/lib/leads/follow-up";
 import { N8N_URL } from "../src/lib/leads/n8n-bridge";
 
 /** Support 24 jam lewat WhatsApp aktif? Matikan dengan env WA_SUPPORT=off (bot kembali khusus CRM). */
@@ -121,6 +122,16 @@ async function status(patch: Parameters<typeof writeBotStatus>[0]) {
       if (attempt < 3) await sleep(1500 * attempt);
     }
   }
+}
+
+// Follow-up otomatis untuk prospek yang setuju dikabari lagi (maks. 2 pesan) — masuk antrean biasa.
+if (MARKETING_ON) {
+  const followUps = () =>
+    sweepLeadFollowUps(loadMarketingFacts)
+      .then((n) => n > 0 && console.log(`Follow-up otomatis diantrekan: ${n}.`))
+      .catch((err) => console.error("Gagal menyiapkan follow-up otomatis:", err));
+  setInterval(followUps, 30 * 60_000);
+  setTimeout(followUps, 60_000);
 }
 
 let sending = false;

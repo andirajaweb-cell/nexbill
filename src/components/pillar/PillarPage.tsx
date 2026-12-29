@@ -3,6 +3,7 @@ import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { DEFAULT_PRICING } from "@/lib/subscription/pricing";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
 import { SocialLinks } from "@/components/brand/SocialLinks";
+import { PublicTestimonials } from "@/components/marketing/PublicTestimonials";
 
 // Shared shell for NexBill's SEO pillar pages (docs/SEO-ARCHITECTURE.md §2-3). Deliberately NOT
 // built on the homepage's SiteNavbar/SiteFooter/LanguageProvider system: those default to "id" on
@@ -35,8 +36,6 @@ export interface PillarPageProps {
   painPoints: { word: string; title: string; desc: string }[];
   featureSection: PillarSectionCopy;
   features: { title: string; desc: string }[];
-  quote: string;
-  quoteAuthor: string;
   // Harga paket Starter & Pro dirender dari DEFAULT_PRICING (lib/subscription/pricing.ts) —
   // halaman pilar hanya memberi judul/sub/CTA, angka tidak ditulis ulang di tiap halaman.
   pricing: {
@@ -202,13 +201,8 @@ export function PillarPage(props: PillarPageProps) {
           </div>
         </section>
 
-        {/* PROOF */}
-        <section className="py-14 border-t border-white/5">
-          <blockquote className="max-w-2xl">
-            <p className="text-xl sm:text-2xl font-medium text-neutral-200 leading-snug">&ldquo;{props.quote}&rdquo;</p>
-            <cite className="mt-4 block text-sm text-neutral-500 not-italic">{props.quoteAuthor}</cite>
-          </blockquote>
-        </section>
+        {/* PROOF — hanya testimoni asli yang diizinkan pemilik outlet (lib/testimonials); kosong = tidak tampil. */}
+        <PublicTestimonials lang={props.lang} />
 
         {/* PRICING */}
         <section id="harga" className="py-14 border-t border-white/5">

@@ -8,12 +8,15 @@ import {
   subscriptions,
   subscriptionInvoices,
   marketplaceDeals,
+  platformLeadActivities,
+  platformLeads,
 } from "@/db/schema";
 import { and, eq, inArray, ne, or, sql, desc, lte } from "drizzle-orm";
 import { getTableColumns } from "drizzle-orm";
 import { revokeSession } from "@/lib/auth/single-session";
 import { sendEmail, accountDeletionCodeEmail, accountDeletionConfirmedEmail } from "@/lib/notifications/email";
 import { deleteFromSupabaseStorageByPublicUrl } from "@/lib/storage/supabase-storage";
+import { deleteTestimonials } from "@/lib/testimonials/store";
 import { ANONYMIZE_PLAN, OUTLET_PII_COLS } from "./plan";
 import { removeAllSubscriptionsFor } from "@/lib/push/service";
 import {
@@ -253,6 +256,12 @@ export async function purgeAccountDeletion(requestId: string, by: string) {
     }
     // Nomor kontak pembeli di transaksi marketplace (outlet ini sebagai pembeli).
     await db.update(marketplaceDeals).set({ buyerContactPhone: null }).where(inArray(marketplaceDeals.buyerOutletId, outletIds));
+    // Riwayat chat/catatan lead yang tertaut (berisi isi percakapan & nama usaha).
+    await db
+      .delete(platformLeadActivities)
+      .where(inArray(platformLeadActivities.leadId, db.select({ id: platformLeads.id }).from(platformLeads).where(inArray(platformLeads.convertedOutletId, outletIds))));
+    // Testimoni (nama & cerita pemilik) dihapus — izinnya ikut berakhir.
+    await deleteTestimonials(db, outletIds);
     // Kredensial Tuya milik outlet dihapus total.
     await db.delete(outletTuyaAccounts).where(inArray(outletTuyaAccounts.outletId, outletIds));
     // Profil outlet.

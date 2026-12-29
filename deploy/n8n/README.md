@@ -146,7 +146,8 @@ Ide alur lain yang bisa ditambahkan di n8n tanpa mengubah NEXBILL:
 ```json
 { "reply": "teks balasan atau null", "intent": "subscribe|demo|question|human|support|stop|other",
   "handoff": false, "menu": false,
-  "extracted": { "outletName": null, "city": null, "unitCount": null, "currentBilling": null, "contactName": null } }
+  "extracted": { "outletName": null, "city": null, "unitCount": null, "currentBilling": null, "contactName": null },
+  "unknownQuestion": null, "followUpConsent": null }
 ```
 
 Arti nilainya:
@@ -159,6 +160,8 @@ Arti nilainya:
 | `handoff: true`, atau intent `subscribe` / `demo` / `human` | Admin dikabari lewat Telegram petugas jaga |
 | `menu: true` | Balasan angka berikutnya dibaca sebagai pilihan menu |
 | `extracted` | Hanya mengisi kolom lead yang masih kosong |
+| `unknownQuestion` | Pertanyaan yang tidak terjawab dari fakta. Bila diisi, masuk ke Platform Admin › Knowledge Gap (Bot) |
+| `followUpConsent` | `true` bila prospek mengizinkan dikabari lagi, `false` bila menolak. Follow-up otomatis hanya dikirim bila `true` |
 
 Kalau respons kosong atau rusak, bot memakai otak bawaan.
 

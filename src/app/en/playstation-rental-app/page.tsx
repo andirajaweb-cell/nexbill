@@ -71,8 +71,6 @@ export default function PlaystationRentalAppPage() {
           { title: "24/7 Online Booking", desc: "Customers check open slots and book themselves through your outlet's page anytime, complete with a booking code to check status and check in fast at the counter." },
           { title: "Staff Access Rights & Audit Trail", desc: "Every staff member logs in with their own account and permissions — every transaction is recorded by user, so it's clear who's responsible if something doesn't add up." },
         ]}
-        quote="Since switching to NEXBILL, closing a shift takes 5 minutes — it used to take an hour."
-        quoteAuthor="— Gaming Corner Outlet, Jakarta"
         pricing={{
           title: "Two plans, one app",
           sub: "Starter is priced per PS unit for daily operations; Pro is one flat price per outlet with every feature, unlimited units, and multi-branch discounts. Try it free for 30 days — the only extra cost is an optional Smart Plug.",

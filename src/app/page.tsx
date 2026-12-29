@@ -18,6 +18,7 @@ import { DEMO_PUBLIC_EMAIL, DEMO_PUBLIC_PASSWORD } from "@/lib/demo-public";
 import { AppShowcase } from "./landing-showcase";
 import { TvControlSections } from "./landing-tv-control";
 import { LazyVideo } from "./lazy-video";
+import { HomeTestimonials } from "@/components/marketing/HomeTestimonials";
 
 // NOTE: a <Script src=".../model-viewer.min.js"> tag used to live in the JSX below, loaded
 // unconditionally on every page view even though no <model-viewer> element is ever rendered
@@ -837,11 +838,6 @@ function LandingPageInner() {
       <span className="showcase-hint">{t.showcase.unitHint}</span>
       <div className="showcase-card-label">{t.showcase.unitLabel}</div>
     </div>,
-    <div key="quote" className="showcase-card size-medium showcase-quote">
-      <div className="showcase-quote-mark">&ldquo;</div>
-      <p>{t.showcase.quote}</p>
-      <span>{t.showcase.quoteAuthor}</span>
-    </div>,
     <div key="booking" className="showcase-card size-tall showcase-media-card">
       <LazyVideo
         src="/booking-demo.mp4"
@@ -1484,6 +1480,9 @@ function LandingPageInner() {
           </div>
         </div>
       </section>
+
+      {/* Testimoni asli berizin (Platform Admin › Testimoni). Belum ada → tidak tampil. */}
+      <HomeTestimonials lang={lang} />
 
       {/* Internal links to the SEO pillar pages (docs/SEO-ARCHITECTURE.md §2-3, §6) — without
           this, those 4 pages would only be reachable via sitemap.xml, which is a weak discovery/

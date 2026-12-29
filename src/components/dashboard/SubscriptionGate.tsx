@@ -77,6 +77,8 @@ export function SubscriptionGate({ children }: { children: React.ReactNode }) {
 
   if (user?.role === "superuser") return <>{children}</>;
   if (pathname?.startsWith("/dashboard/billing")) return <>{children}</>;
+  // Mitra referral tidak selalu punya outlet berlangganan: kode & saldo komisinya tetap bisa dilihat.
+  if (pathname?.startsWith("/dashboard/referral")) return <>{children}</>;
   // Still loading auth/gate status — render children optimistically rather than flash a lock
   // screen for every paid outlet on every single page load.
   if (!authLoading && gate && !gate.isLocked && data?.trialStillRunning && !reminderClosed) {

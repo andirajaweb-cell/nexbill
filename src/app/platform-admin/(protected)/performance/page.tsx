@@ -14,7 +14,7 @@ interface Data {
   activeCount: number;
   churnedCount: number;
   trialCount: number;
-  conversionRate: number;
+  conversion: { paid: number; lost: number; running: number; rate: number | null };
 }
 
 export default function PlatformPerformancePage() {
@@ -32,7 +32,7 @@ export default function PlatformPerformancePage() {
         <Card><div className="text-[11px] uppercase text-neutral-500">Outlet Aktif Bayar</div><div className="gm-display text-xl font-bold text-emerald-300 mt-1">{data ? data.activeCount : "—"}</div></Card>
         <Card><div className="text-[11px] uppercase text-neutral-500">Outlet Trial</div><div className="gm-display text-xl font-bold text-cyan-300 mt-1">{data ? data.trialCount : "—"}</div></Card>
         <Card><div className="text-[11px] uppercase text-neutral-500">Churned/Suspend</div><div className="gm-display text-xl font-bold text-rose-300 mt-1">{data ? data.churnedCount : "—"}</div></Card>
-        <Card><div className="text-[11px] uppercase text-neutral-500">Tingkat Konversi</div><div className="gm-display text-xl font-bold text-amber-300 mt-1">{data ? `${data.conversionRate}%` : "—"}</div></Card>
+        <Card><div className="text-[11px] uppercase text-neutral-500">Tingkat Konversi</div><div className="gm-display text-xl font-bold text-amber-300 mt-1">{data?.conversion.rate != null ? `${data.conversion.rate}%` : "—"}</div>{data && <div className="mt-1 text-[11px] text-neutral-500">{data.conversion.paid} bayar dari {data.conversion.paid + data.conversion.lost} trial selesai · {data.conversion.running} masih trial</div>}</Card>
       </div>
 
       {data && data.growth.length > 0 && (

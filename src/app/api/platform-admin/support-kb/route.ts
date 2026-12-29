@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, asc, desc, eq, gte, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { SALES_ANSWER_TAG } from "@/lib/leads/answer-bank-rules";
 import { db } from "@/db/client";
 import { outlets, supportKbAnswers, supportMessages, supportThreads } from "@/db/schema";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
@@ -21,7 +22,7 @@ export async function GET() {
     let answers: (typeof supportKbAnswers.$inferSelect)[] = [];
     let migration = true;
     try {
-      answers = await db.select().from(supportKbAnswers).orderBy(desc(supportKbAnswers.updatedAt));
+      answers = await db.select().from(supportKbAnswers).where(or(isNull(supportKbAnswers.tags), ne(supportKbAnswers.tags, SALES_ANSWER_TAG))).orderBy(desc(supportKbAnswers.updatedAt));
     } catch (err) {
       if (!isMissingTable(err)) throw err;
       migration = false;

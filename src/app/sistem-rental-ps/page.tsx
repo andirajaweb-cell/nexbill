@@ -71,8 +71,6 @@ export default function SistemRentalPsPage() {
           { title: "Manajemen Shift & Laporan Keuangan", desc: "Tutup shift dengan hitung uang per pecahan yang otomatis dicocokkan sistem. Laba rugi dan arus kas tersusun rapi tanpa rekap manual di Excel." },
           { title: "Member & CRM Pelanggan", desc: "Sistem keanggotaan dengan saldo/poin, riwayat kunjungan, dan skor kepercayaan pelanggan (bank data fraud) — kenali pelanggan bermasalah sebelum outlet Anda dirugikan." },
         ]}
-        quote="Sejak pakai NEXBILL, tutup shift cuma 5 menit — dulu bisa satu jam."
-        quoteAuthor="— Outlet Gaming Corner, Jakarta"
         pricing={{
           title: "Satu sistem, harga sesuai jumlah cabang",
           sub: "Starter dihitung per unit PS untuk operasional harian; Pro flat per outlet dengan semua fitur, unit tak terbatas, dan diskon multi-cabang. Coba gratis 30 hari — satu-satunya biaya di luar langganan adalah Smart Plug (opsional).",

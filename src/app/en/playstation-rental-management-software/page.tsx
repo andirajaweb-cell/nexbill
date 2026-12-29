@@ -71,8 +71,6 @@ export default function PlaystationRentalManagementSoftwarePage() {
           { title: "Multi-Outlet & Multi-Branch", desc: "Manage many branches from one owner account. Track revenue, staff, and performance per outlet or combined, in real time, straight from your phone." },
           { title: "POS with Multiple Payment Methods", desc: "Rental, food & drink, and accessory transactions become one bill. Accept cash, QRIS, e-wallets, and cards — no more manually splitting up receipts." },
         ]}
-        quote="Since switching to NEXBILL, closing a shift takes 5 minutes — it used to take an hour."
-        quoteAuthor="— Gaming Corner Outlet, Jakarta"
         pricing={{
           title: "One software, two plans",
           sub: "Starter is priced per PS unit for daily operations; Pro is one flat price per outlet with every feature, unlimited units, and multi-branch discounts. Try it free for 30 days — the only extra cost is an optional Smart Plug.",

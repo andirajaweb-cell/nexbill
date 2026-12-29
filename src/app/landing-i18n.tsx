@@ -39,7 +39,7 @@ interface Faq { q: string; a: string }
 interface Stat { num: string; label: string }
 
 export interface LandingCopy {
-  nav: { home: string; solusi: string; fitur: string; harga: string; faq: string; artikel: string; about: string; daftar: string; login: string; masuk: string; daftarAkun: string; produk: string; demo: string; mFitur: string; mTv: string; mBilling: string; mAplikasi: string; mSoftware: string; mSistem: string; mBlog: string; mCaraMulai: string };
+  nav: { home: string; solusi: string; fitur: string; harga: string; faq: string; artikel: string; about: string; daftar: string; login: string; masuk: string; daftarAkun: string; produk: string; demo: string; mFitur: string; mTv: string; mBilling: string; mAplikasi: string; mSoftware: string; mSistem: string; mBlog: string; mCaraMulai: string; mSolusi: string; mMitra: string };
   hero: { eyebrow: string; lede: string; cta: string };
   intro: {
     /** H1 halaman (SEO) — kata kunci utama, tampil kecil di atas headline intro. */
@@ -54,7 +54,6 @@ export interface LandingCopy {
   showcase: {
     kicker: string; title: string; sub: string;
     dashboardLabel: string; unitLabel: string; unitHint: string;
-    quote: string; quoteAuthor: string;
     bookingLabel: string; screenshotHint: string;
     statNum: string; statLabel: string; kasirLabel: string; videoHint: string; laporanLabel: string;
   };
@@ -108,7 +107,7 @@ export interface LandingCopy {
 
 export const LANDING_COPY: Record<Lang, LandingCopy> = {
   id: {
-    nav: { home: "Beranda", solusi: "Solusi", fitur: "Fitur", harga: "Harga", faq: "FAQ", artikel: "Artikel", about: "Tentang", daftar: "Daftar", login: "Login", masuk: "Masuk", daftarAkun: "Daftar Akun", produk: "Produk", demo: "Demo", mFitur: "Fitur lengkap", mTv: "Kontrol TV otomatis", mBilling: "Billing rental PS", mAplikasi: "Aplikasi rental PS", mSoftware: "Software rental PS", mSistem: "Sistem rental PS", mBlog: "Blog", mCaraMulai: "Cara mulai" },
+    nav: { home: "Beranda", solusi: "Solusi", fitur: "Fitur", harga: "Harga", faq: "FAQ", artikel: "Artikel", about: "Tentang", daftar: "Daftar", login: "Login", masuk: "Masuk", daftarAkun: "Daftar Akun", produk: "Produk", demo: "Demo", mFitur: "Fitur lengkap", mTv: "Kontrol TV otomatis", mBilling: "Billing rental PS", mAplikasi: "Aplikasi rental PS", mSoftware: "Software rental PS", mSistem: "Sistem rental PS", mBlog: "Blog", mCaraMulai: "Cara mulai", mSolusi: "Solusi per kebutuhan", mMitra: "Program mitra & referral" },
     hero: {
       eyebrow: "⚡ All-in-One Rental Billing System untuk PlayStation",
       lede: "Satu sistem untuk kelola sewa PS Anda dari ujung ke ujung — kasir, kontrol unit otomatis, booking online, sampai laporan keuangan real-time.",
@@ -137,10 +136,9 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
     },
     showcase: {
       kicker: "Lihat Langsung", title: "Semua fitur, satu tampilan",
-      sub: "Geser untuk lihat cuplikan dashboard, video demo unit, dan cerita dari outlet yang sudah pakai NEXBILL.",
+      sub: "Geser untuk lihat cuplikan dashboard, kontrol unit, booking online, dan laporan keuangan.",
       dashboardLabel: "Dashboard Real-Time",
       unitLabel: "Kontrol Unit Otomatis", unitHint: "Drag untuk geser →",
-      quote: "Sejak pakai NEXBILL, tutup shift cuma 5 menit — dulu bisa satu jam.", quoteAuthor: "— Outlet Gaming Corner, Jakarta",
       bookingLabel: "Booking Online 24 Jam", screenshotHint: "Ganti dengan screenshot",
       statNum: "Tanpa PC",
       statLabel: "Kontrol TV lewat HP Android, tanpa komputer kasir",
@@ -346,7 +344,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   en: {
-    nav: { home: "Home", solusi: "Solutions", fitur: "Features", harga: "Pricing", faq: "FAQ", artikel: "Articles", about: "About", daftar: "Sign Up", login: "Login", masuk: "Log In", daftarAkun: "Create Account", produk: "Product", demo: "Demo", mFitur: "All features", mTv: "Automatic TV control", mBilling: "PS rental billing", mAplikasi: "PS rental app", mSoftware: "PS rental software", mSistem: "PS rental system", mBlog: "Blog", mCaraMulai: "Getting started" },
+    nav: { home: "Home", solusi: "Solutions", fitur: "Features", harga: "Pricing", faq: "FAQ", artikel: "Articles", about: "About", daftar: "Sign Up", login: "Login", masuk: "Log In", daftarAkun: "Create Account", produk: "Product", demo: "Demo", mFitur: "All features", mTv: "Automatic TV control", mBilling: "PS rental billing", mAplikasi: "PS rental app", mSoftware: "PS rental software", mSistem: "PS rental system", mBlog: "Blog", mCaraMulai: "Getting started", mSolusi: "Solutions by need", mMitra: "Partner & referral program" },
     hero: {
       eyebrow: "⚡ All-in-One Rental Billing System for PlayStation",
       lede: "One system to manage your PS rental end-to-end — POS, automatic unit control, online booking, down to real-time financial reports.",
@@ -375,10 +373,9 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
     },
     showcase: {
       kicker: "See It Live", title: "Every feature, one view",
-      sub: "Swipe through dashboard previews, unit control demos, and stories from outlets already running on NEXBILL.",
+      sub: "Swipe through the dashboard, unit control, online booking, and financial reports.",
       dashboardLabel: "Real-Time Dashboard",
       unitLabel: "Automatic Unit Control", unitHint: "Drag to scroll →",
-      quote: "Since switching to NEXBILL, closing a shift takes 5 minutes — it used to take an hour.", quoteAuthor: "— Gaming Corner Outlet, Jakarta",
       bookingLabel: "24/7 Online Booking", screenshotHint: "Screenshot coming soon",
       statNum: "No PC",
       statLabel: "Control TVs from an Android phone, no cashier computer",
@@ -584,7 +581,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   ms: {
-    nav: { home: "Laman Utama", solusi: "Solusi", fitur: "Ciri-ciri", harga: "Harga", faq: "Soalan Lazim", artikel: "Artikel", about: "Tentang", daftar: "Daftar", login: "Log Masuk", masuk: "Log Masuk", daftarAkun: "Daftar Akaun", produk: "Produk", demo: "Demo", mFitur: "Semua ciri", mTv: "Kawalan TV automatik", mBilling: "Billing sewa PS", mAplikasi: "Aplikasi sewa PS", mSoftware: "Perisian sewa PS", mSistem: "Sistem sewa PS", mBlog: "Blog", mCaraMulai: "Cara mula" },
+    nav: { home: "Laman Utama", solusi: "Solusi", fitur: "Ciri-ciri", harga: "Harga", faq: "Soalan Lazim", artikel: "Artikel", about: "Tentang", daftar: "Daftar", login: "Log Masuk", masuk: "Log Masuk", daftarAkun: "Daftar Akaun", produk: "Produk", demo: "Demo", mFitur: "Semua ciri", mTv: "Kawalan TV automatik", mBilling: "Billing sewa PS", mAplikasi: "Aplikasi sewa PS", mSoftware: "Perisian sewa PS", mSistem: "Sistem sewa PS", mBlog: "Blog", mCaraMulai: "Cara mula", mSolusi: "Solusi ikut keperluan", mMitra: "Program rakan & rujukan" },
     hero: {
       eyebrow: "⚡ Sistem Billing Sewa All-in-One untuk PlayStation",
       lede: "Satu sistem untuk uruskan sewaan PS anda dari hujung ke hujung — kaunter jualan, kawalan unit automatik, tempahan atas talian, sehingga laporan kewangan masa nyata.",
@@ -613,10 +610,9 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
     },
     showcase: {
       kicker: "Lihat Sendiri", title: "Semua ciri, satu paparan",
-      sub: "Leret untuk lihat pratonton papan pemuka, video demo unit, dan cerita daripada outlet yang sudah guna NEXBILL.",
+      sub: "Leret untuk lihat papan pemuka, kawalan unit, tempahan dalam talian, dan laporan kewangan.",
       dashboardLabel: "Papan Pemuka Masa Nyata",
       unitLabel: "Kawalan Unit Automatik", unitHint: "Seret untuk skrol →",
-      quote: "Sejak guna NEXBILL, tutup syif cuma ambil masa 5 minit — dulu boleh sampai sejam.", quoteAuthor: "— Outlet Gaming Corner, Jakarta",
       bookingLabel: "Tempahan Atas Talian 24 Jam", screenshotHint: "Tangkapan skrin akan datang",
       statNum: "Tanpa PC",
       statLabel: "Kawal TV melalui telefon Android, tanpa komputer juruwang",
@@ -825,7 +821,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   th: {
-    nav: { home: "หน้าแรก", solusi: "โซลูชัน", fitur: "ฟีเจอร์", harga: "ราคา", faq: "คำถามที่พบบ่อย", artikel: "บทความ", about: "เกี่ยวกับเรา", daftar: "สมัครสมาชิก", login: "เข้าสู่ระบบ", masuk: "เข้าสู่ระบบ", daftarAkun: "สร้างบัญชี", produk: "ผลิตภัณฑ์", demo: "เดโม", mFitur: "ฟีเจอร์ทั้งหมด", mTv: "ควบคุมทีวีอัตโนมัติ", mBilling: "ระบบบิลเช่า PS", mAplikasi: "แอปเช่า PS", mSoftware: "ซอฟต์แวร์เช่า PS", mSistem: "ระบบเช่า PS", mBlog: "บล็อก", mCaraMulai: "เริ่มต้นใช้งาน" },
+    nav: { home: "หน้าแรก", solusi: "โซลูชัน", fitur: "ฟีเจอร์", harga: "ราคา", faq: "คำถามที่พบบ่อย", artikel: "บทความ", about: "เกี่ยวกับเรา", daftar: "สมัครสมาชิก", login: "เข้าสู่ระบบ", masuk: "เข้าสู่ระบบ", daftarAkun: "สร้างบัญชี", produk: "ผลิตภัณฑ์", demo: "เดโม", mFitur: "ฟีเจอร์ทั้งหมด", mTv: "ควบคุมทีวีอัตโนมัติ", mBilling: "ระบบบิลเช่า PS", mAplikasi: "แอปเช่า PS", mSoftware: "ซอฟต์แวร์เช่า PS", mSistem: "ระบบเช่า PS", mBlog: "บล็อก", mCaraMulai: "เริ่มต้นใช้งาน", mSolusi: "โซลูชันตามความต้องการ", mMitra: "โปรแกรมพาร์ทเนอร์และแนะนำ" },
     hero: {
       eyebrow: "⚡ ระบบคิดเงินร้านเช่า PlayStation แบบครบวงจร",
       lede: "ระบบเดียวจัดการร้านเช่า PS ของคุณครบทุกขั้นตอน — แคชเชียร์ ควบคุมเครื่องอัตโนมัติ จองออนไลน์ ไปจนถึงรายงานการเงินแบบเรียลไทม์",
@@ -854,10 +850,9 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
     },
     showcase: {
       kicker: "ดูของจริง", title: "ทุกฟีเจอร์ในหน้าจอเดียว",
-      sub: "เลื่อนดูตัวอย่างแดชบอร์ด วิดีโอสาธิตการควบคุมเครื่อง และเรื่องราวจากร้านที่ใช้ NEXBILL อยู่แล้ว",
+      sub: "เลื่อนดูแดชบอร์ด การควบคุมเครื่อง การจองออนไลน์ และรายงานการเงิน",
       dashboardLabel: "แดชบอร์ดเรียลไทม์",
       unitLabel: "ควบคุมเครื่องอัตโนมัติ", unitHint: "ลากเพื่อเลื่อน →",
-      quote: "ตั้งแต่ใช้ NEXBILL ปิดกะใช้เวลาแค่ 5 นาที — เมื่อก่อนใช้เวลาเป็นชั่วโมง", quoteAuthor: "— ร้าน Gaming Corner, จาการ์ตา",
       bookingLabel: "จองออนไลน์ 24 ชั่วโมง", screenshotHint: "ภาพหน้าจอเร็วๆ นี้",
       statNum: "ไม่ต้องใช้ PC",
       statLabel: "ควบคุมทีวีผ่านมือถือ Android ไม่ต้องมีคอมพิวเตอร์แคชเชียร์",
@@ -1066,7 +1061,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   vi: {
-    nav: { home: "Trang chủ", solusi: "Giải pháp", fitur: "Tính năng", harga: "Bảng giá", faq: "Hỏi đáp", artikel: "Bài viết", about: "Giới thiệu", daftar: "Đăng ký", login: "Đăng nhập", masuk: "Đăng nhập", daftarAkun: "Tạo tài khoản", produk: "Sản phẩm", demo: "Demo", mFitur: "Mọi tính năng", mTv: "Điều khiển TV tự động", mBilling: "Tính tiền thuê PS", mAplikasi: "Ứng dụng thuê PS", mSoftware: "Phần mềm thuê PS", mSistem: "Hệ thống thuê PS", mBlog: "Blog", mCaraMulai: "Bắt đầu" },
+    nav: { home: "Trang chủ", solusi: "Giải pháp", fitur: "Tính năng", harga: "Bảng giá", faq: "Hỏi đáp", artikel: "Bài viết", about: "Giới thiệu", daftar: "Đăng ký", login: "Đăng nhập", masuk: "Đăng nhập", daftarAkun: "Tạo tài khoản", produk: "Sản phẩm", demo: "Demo", mFitur: "Mọi tính năng", mTv: "Điều khiển TV tự động", mBilling: "Tính tiền thuê PS", mAplikasi: "Ứng dụng thuê PS", mSoftware: "Phần mềm thuê PS", mSistem: "Hệ thống thuê PS", mBlog: "Blog", mCaraMulai: "Bắt đầu", mSolusi: "Giải pháp theo nhu cầu", mMitra: "Chương trình đối tác & giới thiệu" },
     hero: {
       eyebrow: "⚡ Hệ thống tính tiền cho thuê PlayStation trọn gói",
       lede: "Một hệ thống duy nhất quản lý toàn bộ hoạt động cho thuê PS của bạn — thu ngân, điều khiển thiết bị tự động, đặt chỗ trực tuyến, đến báo cáo tài chính theo thời gian thực.",
@@ -1095,10 +1090,9 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
     },
     showcase: {
       kicker: "Xem trực tiếp", title: "Mọi tính năng, một màn hình",
-      sub: "Vuốt để xem trước bảng điều khiển, video demo điều khiển thiết bị, và câu chuyện từ các cửa hàng đã dùng NEXBILL.",
+      sub: "Vuốt để xem bảng điều khiển, điều khiển máy, đặt chỗ trực tuyến và báo cáo tài chính.",
       dashboardLabel: "Bảng điều khiển thời gian thực",
       unitLabel: "Điều khiển thiết bị tự động", unitHint: "Kéo để cuộn →",
-      quote: "Từ khi dùng NEXBILL, đóng ca chỉ mất 5 phút — trước đây mất cả tiếng đồng hồ.", quoteAuthor: "— Cửa hàng Gaming Corner, Jakarta",
       bookingLabel: "Đặt chỗ trực tuyến 24/7", screenshotHint: "Ảnh chụp màn hình sắp ra mắt",
       statNum: "Không cần PC",
       statLabel: "Điều khiển TV bằng điện thoại Android, không cần máy tính thu ngân",
@@ -1307,7 +1301,7 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
   },
 
   fil: {
-    nav: { home: "Home", solusi: "Solusyon", fitur: "Mga Feature", harga: "Presyo", faq: "FAQ", artikel: "Mga Artikulo", about: "Tungkol Sa Amin", daftar: "Mag-sign Up", login: "Mag-login", masuk: "Mag-login", daftarAkun: "Gumawa ng Account", produk: "Produkto", demo: "Demo", mFitur: "Lahat ng feature", mTv: "Awtomatikong TV control", mBilling: "Billing ng rental PS", mAplikasi: "App sa rental PS", mSoftware: "Software sa rental PS", mSistem: "Sistema ng rental PS", mBlog: "Blog", mCaraMulai: "Paano magsimula" },
+    nav: { home: "Home", solusi: "Solusyon", fitur: "Mga Feature", harga: "Presyo", faq: "FAQ", artikel: "Mga Artikulo", about: "Tungkol Sa Amin", daftar: "Mag-sign Up", login: "Mag-login", masuk: "Mag-login", daftarAkun: "Gumawa ng Account", produk: "Produkto", demo: "Demo", mFitur: "Lahat ng feature", mTv: "Awtomatikong TV control", mBilling: "Billing ng rental PS", mAplikasi: "App sa rental PS", mSoftware: "Software sa rental PS", mSistem: "Sistema ng rental PS", mBlog: "Blog", mCaraMulai: "Paano magsimula", mSolusi: "Solusyon ayon sa kailangan", mMitra: "Partner at referral program" },
     hero: {
       eyebrow: "⚡ All-in-One Rental Billing System para sa PlayStation",
       lede: "Isang sistema para pamahalaan ang PS rental mo mula simula hanggang katapusan — cashier, automatic na kontrol ng unit, online booking, hanggang real-time na financial reports.",
@@ -1336,10 +1330,9 @@ export const LANDING_COPY: Record<Lang, LandingCopy> = {
     },
     showcase: {
       kicker: "Tingnan Mismo", title: "Lahat ng feature, isang view",
-      sub: "I-swipe para makita ang preview ng dashboard, demo video ng unit control, at mga kwento mula sa mga outlet na gumagamit na ng NEXBILL.",
+      sub: "I-swipe para makita ang dashboard, unit control, online booking, at mga ulat sa pananalapi.",
       dashboardLabel: "Real-Time Dashboard",
       unitLabel: "Automatic na Unit Control", unitHint: "I-drag para mag-scroll →",
-      quote: "Simula nang gamitin ang NEXBILL, 5 minuto na lang ang pag-close ng shift — dati isang oras.", quoteAuthor: "— Gaming Corner Outlet, Jakarta",
       bookingLabel: "24 Oras na Online Booking", screenshotHint: "Screenshot, malapit na",
       statNum: "Walang PC",
       statLabel: "Kontrolin ang TV gamit ang Android phone, walang cashier computer",

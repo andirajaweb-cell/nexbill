@@ -12,6 +12,7 @@ import {
   marketplaceListings,
   marketplaceOutletTrust,
   paymentMethods,
+  platformLeads,
 } from "@/db/schema";
 
 /**
@@ -59,6 +60,8 @@ export const ANONYMIZE_PLAN: AnonymizeStep[] = [
   { label: "Iklan marketplace", table: marketplaceListings, outletKey: "outletId", cols: ["contactPhone"] },
   { label: "Rekening marketplace", table: marketplaceOutletTrust, outletKey: "outletId", cols: ["bankAccountNumber", "bankAccountHolder"] },
   { label: "Metode pembayaran outlet", table: paymentMethods, outletKey: "outletId", cols: ["bankAccountNumber", "bankAccountHolder", "qrisImageUrl"], fileCols: ["qrisImageUrl"] },
+  // Lead CRM yang tertaut ke outlet ini (termasuk yang dibuat otomatis saat mendaftar).
+  { label: "Lead CRM", table: platformLeads, outletKey: "convertedOutletId", cols: ["name", "contactName", "phone", "waNumber", "address", "notes"] },
 ];
 
 /** Kolom data pribadi pada tabel outlets (diproses terpisah karena difilter berdasarkan id). */

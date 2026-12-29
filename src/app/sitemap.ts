@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { SITE_URL } from "./layout";
 import { allBlogPaths } from "@/components/blog/blog-data";
 import { listArticleOverrides, listPublishedArticles } from "@/lib/seo/service";
+import { SOLUTIONS, solutionPath } from "@/lib/solutions/data";
 import { ARTICLE_TOPICS, STATIC_ARTICLES, staticArticlePath, topicPath } from "@/lib/articles";
 
 // Artikel AI SEO yang sudah diterbitkan admin ikut masuk sitemap (dibaca ulang tiap jam).
@@ -25,6 +26,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "/kontrol-tv-otomatis", priority: 0.8, changeFrequency: "monthly" },
     { path: "/demo", priority: 0.7, changeFrequency: "monthly" },
     { path: "/cara-mulai", priority: 0.7, changeFrequency: "monthly" },
+    // Program mitra + halaman solusi per kebutuhan (lib/solutions/data.ts).
+    { path: "/mitra", priority: 0.6, changeFrequency: "monthly" },
+    { path: "/solusi", priority: 0.8, changeFrequency: "monthly" },
+    ...SOLUTIONS.map((s) => ({ path: solutionPath(s.slug), priority: 0.8, changeFrequency: "monthly" as const })),
     // SEO pillar pages (docs/SEO-ARCHITECTURE.md §2-3, Phase 1) — 4 Indonesian + 4 English
     // counterparts, each targeting one distinct primary keyword. Priority just below the
     // homepage since these are the site's main organic-acquisition surfaces alongside it.

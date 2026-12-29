@@ -1,5 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { reportSignupConversion } from "@/lib/analytics/chatgpt-ads-server";
+import { ATTR_COOKIE, decodeAttribution, type SignupAttribution } from "@/lib/analytics/attribution";
+import { cookieValue } from "@/lib/analytics/chatgpt-ads";
+import { linkSignupToLead } from "@/lib/leads/signup-link";
 import { db } from "@/db/client";
 import { eq } from "drizzle-orm";
 import { outlets, staffUsers, rentalUnits } from "@/db/schema";
@@ -52,6 +55,11 @@ interface RegisterBody {
   employees?: { kasir?: number; dapur?: number; lainnya?: number };
   owner?: { name?: string; email?: string; password?: string };
   ref?: string; // referral code carried on the /daftar?ref=CODE signup link — see lib/referral/service.ts
+  /** Asal pengunjung (parameter nb_src) — lihat lib/analytics/attribution.ts; divalidasi di server. */
+  attribution?: string;
+  /** Centang "kirimi panduan lewat email" (bawaan tidak) + bahasa halaman — lihat lib/nurture/rules.ts. */
+  emailTips?: boolean;
+  lang?: string;
   // Purely informational — the client's own belief about whether this is a Google signup, based
   // on whether it rendered password fields at all. NEVER used to decide auth/account creation
   // (that stays 100% server-derived from the google_pending cookie below via `viaGoogle`) — its
@@ -182,7 +190,11 @@ export async function POST(req: NextRequest) {
     // Referral attribution — only on the primary outlet (the one that actually gets billed the
     // first subscription invoice); branch outlets below don't
     // separately attach even if branchCount > 1. Silently ignored for an invalid/missing code.
-    await attachReferralOnSignup(primary.id, body.ref);
+    const referral = await attachReferralOnSignup(primary.id, body.ref);
+
+    // Asal pendaftar: parameter tautan Daftar, atau cookie nb_attr (hanya ada bila cookie disetujui).
+    const visit = decodeAttribution(body.attribution) ?? decodeAttribution(cookieValue(req.headers.get("cookie"), ATTR_COOKIE));
+    const attribution: SignupAttribution | null = visit || referral ? { ...(visit ?? {}), ...(referral ? { referralCode: referral.codeUsed } : {}) } : null;
 
     const onboardingProfile = JSON.stringify({
       businessName,
@@ -191,6 +203,8 @@ export async function POST(req: NextRequest) {
       employees,
       tv,
       registeredAt: new Date().toISOString(),
+      attribution,
+      ...(body.emailTips === true ? { nurture: { consentAt: new Date().toISOString(), lang: String(body.lang ?? "id").slice(0, 3) } } : {}),
     });
     await db.update(outlets).set({ onboardingProfile }).where(eq(outlets.id, primary.id));
 
@@ -248,6 +262,19 @@ export async function POST(req: NextRequest) {
       const invite = androidBetaInviteEmail(owner.name, owner.email, `${SITE_URL}${ANDROID_BETA_PATH}`);
       void sendEmail({ to: owner.email, subject: invite.subject, html: invite.html });
     }
+
+    // CRM: lead dengan nomor yang sama naik ke Trial, atau lead baru dibuat. Dijalankan setelah balasan terkirim.
+    after(() =>
+      linkSignupToLead({
+        outletId: primary.id,
+        outletName,
+        ownerName,
+        phone: body.phone ?? null,
+        address: body.address ?? null,
+        units: tv.android + tv.smartLan + tv.smart + tv.analog,
+        attribution,
+      })
+    );
 
     // ChatGPT Ads Conversions API (tidak ditunggu; tidak pernah menggagalkan pendaftaran).
     void reportSignupConversion({

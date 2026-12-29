@@ -72,8 +72,6 @@ export default function SoftwareRentalPsPage() {
           { title: "Multi-Outlet & Multi-Cabang", desc: "Kelola banyak cabang dari satu akun owner. Pantau omzet, staf, dan performa tiap outlet secara terpisah maupun gabungan, real-time langsung dari HP." },
           { title: "Kasir & POS Multi Pembayaran", desc: "Transaksi sewa, makanan/minuman, dan aksesoris jadi satu tagihan. Terima tunai, QRIS, e-wallet, hingga kartu — tanpa hitung manual pisah-pisah nota." },
         ]}
-        quote="Sejak pakai NEXBILL, tutup shift cuma 5 menit — dulu bisa satu jam."
-        quoteAuthor="— Outlet Gaming Corner, Jakarta"
         pricing={{
           title: "Satu software, dua paket",
           sub: "Starter dihitung per unit PS untuk operasional harian; Pro flat per outlet dengan semua fitur, unit tak terbatas, dan diskon multi-cabang. Coba gratis 30 hari — satu-satunya biaya di luar langganan adalah Smart Plug (opsional).",

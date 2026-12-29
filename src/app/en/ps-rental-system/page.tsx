@@ -71,8 +71,6 @@ export default function PsRentalSystemPage() {
           { title: "Shift Management & Financial Reports", desc: "Close a shift by counting cash by denomination, automatically reconciled by the system. Profit & loss and cash flow stay tidy with no manual Excel recaps." },
           { title: "Membership & Customer CRM", desc: "A membership system with balance/points, visit history, and a customer trust score (fraud database) — spot problem customers before they cost your outlet." },
         ]}
-        quote="Since switching to NEXBILL, closing a shift takes 5 minutes — it used to take an hour."
-        quoteAuthor="— Gaming Corner Outlet, Jakarta"
         pricing={{
           title: "One system, priced for every branch",
           sub: "Starter is priced per PS unit for daily operations; Pro is one flat price per outlet with every feature, unlimited units, and multi-branch discounts. Try it free for 30 days — the only extra cost is an optional Smart Plug.",

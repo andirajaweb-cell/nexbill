@@ -71,8 +71,6 @@ export default function AplikasiRentalPsPage() {
           { title: "Booking Online 24 Jam", desc: "Pelanggan cek slot kosong dan booking sendiri lewat halaman outlet Anda kapan saja, lengkap dengan kode booking untuk cek status dan check-in cepat di kasir." },
           { title: "Hak Akses Staf & Jejak Audit", desc: "Setiap staf login dengan akun dan hak aksesnya sendiri — semua transaksi tercatat by user, jadi jelas siapa yang bertanggung jawab kalau ada selisih." },
         ]}
-        quote="Sejak pakai NEXBILL, tutup shift cuma 5 menit — dulu bisa satu jam."
-        quoteAuthor="— Outlet Gaming Corner, Jakarta"
         pricing={{
           title: "Dua paket, satu aplikasi",
           sub: "Starter dihitung per unit PS untuk operasional harian; Pro flat per outlet dengan semua fitur, unit tak terbatas, dan diskon multi-cabang. Coba gratis 30 hari — satu-satunya biaya di luar langganan adalah Smart Plug (opsional).",

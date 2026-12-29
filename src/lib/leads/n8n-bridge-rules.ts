@@ -62,6 +62,9 @@ export function buildN8nPayload(input: {
   model: string;
   now: Date;
 }): N8nPayload {
+  // Answer Bank sudah ada di systemPrompt — tidak dikirim dua kali.
+  const facts = { ...input.facts };
+  delete facts.answers;
   const vars = factVars(input.facts, input.lang);
   const templates = Object.fromEntries((Object.keys(MK_TEXT) as MkTextKey[]).map((k) => [k, mkText(input.lang, k, vars)])) as Record<MkTextKey, string>;
   const local = input.msg.phone.startsWith("62") ? `0${input.msg.phone.slice(2)}` : input.msg.phone;
@@ -74,12 +77,12 @@ export function buildN8nPayload(input: {
     contact: { phone: input.msg.phone, localPhone: local, pushName: input.msg.pushName },
     lead: { ...input.lead, adminUrl: input.adminUrl },
     history: input.history,
-    facts: { ...input.facts, links: marketingLinks(input.facts) },
+    facts: { ...facts, links: marketingLinks(input.facts) },
     templates,
     ai: {
       systemPrompt: marketingSystemPrompt(input.facts),
       model: input.model,
-      outputFormat: '{"reply":"…","intent":"subscribe|demo|question|human|support|stop|other","handoff":false,"extracted":{"outletName":null,"city":null,"unitCount":null,"currentBilling":null,"contactName":null}}',
+      outputFormat: '{"reply":"…","intent":"subscribe|demo|question|human|support|stop|other","handoff":false,"extracted":{"outletName":null,"city":null,"unitCount":null,"currentBilling":null,"contactName":null},"unknownQuestion":null,"followUpConsent":null}',
     },
   };
 }
@@ -90,6 +93,10 @@ export interface N8nResult {
   handoff: boolean;
   menu: boolean;
   extracted: MarketingExtracted;
+  /** Pertanyaan yang tidak terjawab dari fakta → Knowledge Gap. Workflow lama tidak mengirimnya. */
+  unknownQuestion: string | null;
+  /** Izin dikabari lagi (lib/nurture/rules.ts); null = tidak dibahas. */
+  followUpConsent: boolean | null;
 }
 
 const INTENTS: MarketingIntent[] = ["subscribe", "demo", "question", "human", "support", "stop", "other"];
@@ -147,6 +154,8 @@ export function parseN8nResponse(raw: unknown): N8nResult | null {
       currentBilling: cleanStr(ex.currentBilling, 80),
       contactName: cleanStr(ex.contactName, 60),
     },
+    unknownQuestion: cleanStr(o.unknownQuestion, 200),
+    followUpConsent: typeof o.followUpConsent === "boolean" ? o.followUpConsent : null,
   };
 }
 

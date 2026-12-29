@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { fetchJsonObject } from "@/lib/api/fetch-json";
 import { Share2, Copy, Users, Wallet, Check, AlertTriangle, CalendarClock } from "lucide-react";
 import { DATE_LOCALE, useDashboardLang } from "@/lib/i18n/dashboard-lang";
+import { TestimonialCard } from "@/components/dashboard/TestimonialCard";
 import "@/lib/i18n/dict-referral";
 
 const rupiah = (n: number) => `Rp${Math.round(n ?? 0).toLocaleString("id-ID")}`;
@@ -258,6 +259,8 @@ export default function ReferralPage() {
           <li>{t("referral.how5", "Referrer aktif/berprestasi bisa diupgrade ke tier Affiliate atau Master Partner dengan komisi lebih tinggi oleh tim NEXBILL.")}</li>
         </ul>
       </Card>
+
+      <TestimonialCard />
     </div>
   );
 }

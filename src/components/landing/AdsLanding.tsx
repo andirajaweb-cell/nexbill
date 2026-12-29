@@ -15,7 +15,7 @@ import { salesWhatsappLink } from "@/lib/site-config";
  * Klik WhatsApp / demo / daftar tercatat sebagai lead oleh GoogleAdsTag (tanpa kode di sini).
  */
 
-export type AdsPageKey = "harga" | "demo" | "fitur" | "kontrol-tv" | "cara-mulai";
+export type AdsPageKey = "harga" | "demo" | "fitur" | "kontrol-tv" | "cara-mulai" | "solusi" | "solusi-detail" | "mitra";
 
 const EXPLORE: { key: AdsPageKey | "kalkulator"; label: string; href: string }[] = [
   { key: "harga", label: "Harga & paket", href: "/harga" },
@@ -23,6 +23,7 @@ const EXPLORE: { key: AdsPageKey | "kalkulator"; label: string; href: string }[]
   { key: "fitur", label: "Fitur lengkap", href: "/fitur" },
   { key: "kontrol-tv", label: "TV otomatis", href: "/kontrol-tv-otomatis" },
   { key: "cara-mulai", label: "Cara mulai", href: "/cara-mulai" },
+  { key: "solusi", label: "Solusi per kebutuhan", href: "/solusi" },
   { key: "kalkulator", label: "Hitung kebocoran kas", href: "/kalkulator-kebocoran" },
 ];
 
@@ -36,6 +37,8 @@ export interface AdsCta {
 export interface AdsLandingProps {
   current: AdsPageKey;
   breadcrumb: string;
+  /** Induk di antara Beranda dan halaman ini (mis. Solusi). */
+  breadcrumbParent?: { label: string; href: string };
   kicker: string;
   h1: string;
   lede: string;
@@ -75,8 +78,8 @@ export function CtaLink({ cta, variant = "primary", className = "" }: { cta: Ads
   );
 }
 
-export function waCta(label = "Tanya Admin via WhatsApp"): AdsCta {
-  return { label, href: salesWhatsappLink(WA_MESSAGE) };
+export function waCta(label = "Tanya Admin via WhatsApp", message = WA_MESSAGE): AdsCta {
+  return { label, href: salesWhatsappLink(message) };
 }
 
 /** Bagian halaman dengan judul. */
@@ -164,7 +167,7 @@ export function AdsLanding(props: AdsLandingProps) {
       <main className="mx-auto max-w-6xl px-4">
         {/* HERO — teks saja, langsung tampil */}
         <section className="pb-10 pt-6 sm:pb-14 sm:pt-10">
-          <Breadcrumb items={[{ label: "Beranda", href: "/" }, { label: props.breadcrumb }]} />
+          <Breadcrumb items={[{ label: "Beranda", href: "/" }, ...(props.breadcrumbParent ? [props.breadcrumbParent] : []), { label: props.breadcrumb }]} />
           <div className="mt-5 text-xs font-semibold uppercase tracking-widest text-cyan-400">{props.kicker}</div>
           <h1 className="mt-3 max-w-3xl text-[28px] font-black leading-[1.15] sm:text-4xl md:text-5xl">{props.h1}</h1>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-neutral-300 sm:text-lg">{props.lede}</p>

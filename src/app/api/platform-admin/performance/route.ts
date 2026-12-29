@@ -3,6 +3,8 @@ import { db } from "@/db/client";
 import { outlets, subscriptions, subscriptionInvoices } from "@/db/schema";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
+import { trialConversion } from "@/lib/growth/rules";
+import { loadTrialOutlets } from "@/lib/growth/service";
 
 /** Platform-level growth/performance — outlet signups over time, churn signal, top outlets by lifetime spend with NEXBILL. */
 export async function GET() {
@@ -43,9 +45,11 @@ export async function GET() {
     const activeCount = allSubs.filter((s) => s.status === "active" || s.status === "grace").length;
     const churnedCount = allSubs.filter((s) => s.status === "suspended" || s.status === "cancelled").length;
     const trialCount = allSubs.filter((s) => s.status === "trial").length + (allOutlets.length - allSubs.length);
-    const conversionRate = allOutlets.length > 0 ? Math.round((activeCount / allOutlets.length) * 1000) / 10 : 0;
+    // Bayar ÷ trial yang sudah ada keputusannya. Dulu aktif ÷ semua outlet: trial berjalan, cabang, dan akun
+    // demo ikut jadi pembagi sehingga angkanya selalu terlalu rendah.
+    const conversion = trialConversion(await loadTrialOutlets(), new Date().toISOString());
 
-    return NextResponse.json({ growth, topOutlets, activeCount, churnedCount, trialCount, conversionRate });
+    return NextResponse.json({ growth, topOutlets, activeCount, churnedCount, trialCount, conversion });
   } catch (err: unknown) {
     if (err instanceof Error && err.message === "UNAUTHENTICATED") return NextResponse.json({ error: "Belum login." }, { status: 401 });
     return NextResponse.json({ error: describeError(err) }, { status: 500 });

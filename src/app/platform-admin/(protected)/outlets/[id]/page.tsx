@@ -18,6 +18,7 @@ const ROLE_LABEL: Record<string, string> = { superuser: "Superuser", owner: "Own
 
 interface Detail {
   outlet: { id: string; name: string; address: string | null; phone: string | null; createdAt: string; isActive: boolean };
+  signupSource: string;
   subscription: { status: string; trialEndsAt: string } | null;
   plan: { name: string; priceCurrent: number } | null;
   staff: { id: string; name: string; email: string; role: string; isActive: boolean }[];
@@ -227,6 +228,7 @@ export default function PlatformOutletDetailPage() {
                 {!data.outlet.isActive && <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300">Nonaktif</span>}
               </div>
               <p className="text-sm text-neutral-500 mt-1">{data.outlet.address ?? "—"} · {data.outlet.phone ?? "—"} · Terdaftar {new Date(data.outlet.createdAt).toLocaleDateString("id-ID")}</p>
+              <p className="text-xs text-neutral-500 mt-0.5">Sumber pendaftaran: <span className="text-cyan-300/90">{data.signupSource}</span></p>
             </>
           )}
         </div>

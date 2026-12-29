@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
+import { attributionOfProfile, describeSignupSource } from "@/lib/analytics/attribution";
 import { seedChartOfAccounts } from "@/lib/accounting/coa";
 import { ensureDefaultAccountMappings } from "@/lib/accounting/account-mapping";
 import { ensureOutletSlug } from "@/lib/outlets/slug";
@@ -82,6 +83,7 @@ export async function GET() {
           address: o.address,
           phone: o.phone,
           createdAt: o.createdAt,
+          signupSource: describeSignupSource(attributionOfProfile(o.onboardingProfile)),
           subscriptionStatus: subByOutletId.get(o.id)?.status ?? "trial",
           staffCount: staffCountByOutlet.get(o.id) ?? 0,
           unitCount: unitCountByOutlet.get(o.id) ?? 0,

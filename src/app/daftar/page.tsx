@@ -1,6 +1,7 @@
 "use client";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { trackSignUp } from "@/lib/analytics/ads-client";
+import { ATTR_PARAM } from "@/lib/analytics/attribution";
 import { trackChatgptSignup } from "@/lib/analytics/chatgpt-ads-client";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "@/components/ui/Card";
@@ -62,7 +63,29 @@ function DaftarPageInner() {
   // the URL later changes (e.g. back/forward through the wizard steps); silently ignored server-
   // side if the code turns out invalid. See lib/referral/service.ts.
   const refCode = useMemo(() => searchParams.get("ref") || undefined, [searchParams]);
+  // Kode referral + asal pengunjung (nb_src dari nexbill.id) disimpan selama tab ini terbuka: "Daftar
+  // dengan Google" meninggalkan halaman lalu kembali ke /daftar?google=1 tanpa parameter aslinya —
+  // dulu kode referralnya ikut hilang.
+  const signupCtx = useRef<{ ref?: string; src?: string }>({});
+  useEffect(() => {
+    const KEY = "nb_signup_ctx";
+    let saved: { ref?: string; src?: string } = {};
+    try {
+      saved = JSON.parse(window.sessionStorage.getItem(KEY) ?? "{}") ?? {};
+    } catch {
+      // penyimpanan diblokir / rusak — pakai parameter URL saja
+    }
+    const q = new URLSearchParams(window.location.search);
+    signupCtx.current = { ref: q.get("ref") || saved.ref, src: q.get(ATTR_PARAM) || saved.src };
+    try {
+      window.sessionStorage.setItem(KEY, JSON.stringify(signupCtx.current));
+    } catch {
+      // abaikan
+    }
+  }, []);
   const [step, setStep] = useState(0);
+  /** Persetujuan email panduan — sengaja tidak tercentang di awal. */
+  const [emailTips, setEmailTips] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [plan, setPlan] = useState<PlanInfo | null>(null);
@@ -253,7 +276,10 @@ function DaftarPageInner() {
           shifts,
           employees: { kasir: empKasir, dapur: empDapur, lainnya: empLainnya },
           owner: { name: ownerName, email, password },
-          ref: refCode,
+          ref: refCode ?? signupCtx.current.ref,
+          attribution: signupCtx.current.src,
+          emailTips,
+          lang,
           viaGoogleHint: viaGoogle,
         }),
       });
@@ -673,6 +699,10 @@ function DaftarPageInner() {
               <p className="text-xs text-neutral-500">
                 {fmt(t.reviewNote, { branches: branchCount > 1 ? fmt(t.reviewBranchesExtra, { n: branchCount - 1 }) : "" })}
               </p>
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-white/10 p-3 text-xs text-neutral-300">
+                <input type="checkbox" className="mt-0.5" checked={emailTips} onChange={(e) => setEmailTips(e.target.checked)} />
+                <span>{t.emailTips}</span>
+              </label>
             </div>
           )}
         </div>

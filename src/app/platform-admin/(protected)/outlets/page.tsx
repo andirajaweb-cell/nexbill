@@ -20,6 +20,7 @@ interface Row {
   address: string | null;
   phone: string | null;
   createdAt: string;
+  signupSource: string;
   subscriptionStatus: string;
   staffCount: number;
   unitCount: number;
@@ -181,6 +182,7 @@ export default function PlatformOutletsPage() {
                           {node.root.address ?? "—"} · {node.root.phone ?? "—"} · {node.root.staffCount} staf · {node.root.unitCount} unit
                           {node.root.ownerName && ` · Owner: ${node.root.ownerName}`}
                         </div>
+                        {node.root.signupSource !== "Tidak diketahui" && <div className="text-[11px] text-cyan-300/80 truncate">Sumber: {node.root.signupSource}</div>}
                       </div>
                       <Badge status={STATUS_BADGE[node.root.subscriptionStatus] ?? "unknown"}>{STATUS_LABEL[node.root.subscriptionStatus] ?? node.root.subscriptionStatus}</Badge>
                     </Link>
