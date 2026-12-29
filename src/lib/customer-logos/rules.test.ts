@@ -4,7 +4,7 @@ import { liveAt, logoStatus, parseLogoState, publicLogos, type LogoBusiness } fr
 
 const NOW = Date.parse("2027-01-20T00:00:00Z");
 const ago = (d: number) => new Date(NOW - d * 86400_000).toISOString();
-const biz = (o: Partial<LogoBusiness> = {}): LogoBusiness => ({ id: "a", name: "PS A", logoUrl: "https://x.id/a.png", paying: true, state: { noticedAt: ago(15) }, ...o });
+const biz = (o: Partial<LogoBusiness> = {}): LogoBusiness => ({ id: "a", name: "PS A", logoUrl: "https://x.id/a.png", paying: true, active: true, state: { noticedAt: ago(15) }, ...o });
 
 describe("logoStatus", () => {
   it("tampil hanya setelah 14 hari sejak pemberitahuan dilihat", () => {
@@ -27,6 +27,18 @@ it("publicLogos: minimal 3 usaha, tanpa id atau status", () => {
   expect(publicLogos(three.slice(0, 2), NOW)).toEqual([]);
   expect(publicLogos(three, NOW)).toEqual(three.map((b) => ({ name: b.name, logoUrl: b.logoUrl })));
   expect(publicLogos([...three.slice(0, 2), biz({ state: { noticedAt: ago(99), ownerHidden: true } })], NOW)).toEqual([]);
+});
+
+it("Wajib tampil: tanpa menunggu, tanpa minimal 3, paling depan — tetapi pemilik outlet tetap bisa mematikan", () => {
+  const x = biz({ id: "x", name: "PS X", paying: false, state: { pinnedAt: ago(0) } });
+  expect(logoStatus(x, NOW)).toBe("live");
+  expect(publicLogos([x], NOW).map((l) => l.name)).toEqual(["PS X"]);
+  expect(publicLogos([biz(), x], NOW).map((l) => l.name)).toEqual(["PS X", "PS A"]);
+  expect(logoStatus({ ...x, state: { ...x.state, ownerHidden: true } }, NOW)).toBe("owner_hidden");
+  expect(publicLogos([biz(), { ...x, state: { ...x.state, ownerHidden: true } }], NOW)).toEqual([]);
+  expect(logoStatus({ ...x, logoUrl: null }, NOW)).toBe("no_logo");
+  expect(logoStatus({ ...x, active: false }, NOW)).toBe("not_paying");
+  expect(logoStatus({ ...x, state: { pinnedAt: null } }, NOW)).toBe("not_paying");
 });
 
 it("parseLogoState tahan data rusak", () => {

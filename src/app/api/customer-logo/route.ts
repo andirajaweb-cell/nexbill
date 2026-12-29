@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { describeError } from "@/lib/api/error";
 import { getSession } from "@/lib/auth/session";
 import { logAudit } from "@/lib/audit/log";
-import { liveAt, logoStatus } from "@/lib/customer-logos/rules";
+import { isPinned, liveAt, logoStatus } from "@/lib/customer-logos/rules";
 import { logoBusinessOf, patchLogoState } from "@/lib/customer-logos/service";
 
 /** Logo usaha di nexbill.id — dilihat & diatur pemilik outlet sendiri. */
@@ -23,7 +23,8 @@ export async function GET() {
     return NextResponse.json({
       status: logoStatus(b, Date.now()),
       hidden: !!b.state.ownerHidden,
-      acknowledged: !!b.state.ackAt,
+      // "Wajib tampil" dipasang atas izin pemilik → tidak perlu pemberitahuan "akan tampil".
+      acknowledged: !!b.state.ackAt || isPinned(b),
       liveAt: b.state.noticedAt ? liveAt(b.state.noticedAt) : null,
       name: b.name,
       logoUrl: b.logoUrl,

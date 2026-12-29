@@ -102,7 +102,8 @@ export default function TermsPage() {
           </p>
           <p>
             Selama Outlet berlangganan (berbayar), NEXBILL dapat menampilkan nama dan logo Outlet di nexbill.id sebagai daftar outlet yang
-            memakai NEXBILL. Pemilik diberi tahu lewat dashboard, dan logo baru tampil 14 hari setelah pemberitahuan itu dilihat. Pemilik
+            memakai NEXBILL. Pemilik diberi tahu lewat dashboard, dan logo baru tampil 14 hari setelah pemberitahuan itu dilihat, atau lebih cepat bila
+            pemilik memberi izin langsung. Pemilik
             dapat mematikannya kapan saja di Pengaturan → Profil Bisnis tanpa memengaruhi layanan. Logo dan nama tetap milik Outlet dan
             tidak dipakai untuk keperluan lain tanpa izin.
           </p>

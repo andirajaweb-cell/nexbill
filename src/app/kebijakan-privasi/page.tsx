@@ -140,7 +140,7 @@ export default function PrivacyPolicyPage() {
             <li>Keamanan: verifikasi login, satu sesi aktif per akun, deteksi penyalahgunaan dan kecurangan (misalnya audit log, deteksi shift berisiko).</li>
             <li>Mengirim email/notifikasi penting: verifikasi email, reset kata sandi, pengingat tagihan dan masa percobaan, pemberitahuan layanan.</li>
             <li>Mengirim panduan setup lewat email atau kabar lanjutan lewat WhatsApp, <strong>hanya bila Anda menyetujuinya</strong>. Anda bisa berhenti kapan saja lewat tautan di email atau dengan membalas STOP di WhatsApp.</li>
-            <li>Menampilkan <strong>nama dan logo outlet</strong> yang berlangganan di daftar pengguna pada nexbill.id, 14 hari setelah Owner melihat pemberitahuannya di dashboard. Owner bisa mematikannya kapan saja di Pengaturan → Profil Bisnis; data lain tidak ditampilkan.</li>
+            <li>Menampilkan <strong>nama dan logo outlet</strong> yang berlangganan di daftar pengguna pada nexbill.id, 14 hari setelah Owner melihat pemberitahuannya di dashboard, atau lebih cepat bila Owner memberi izin langsung. Owner bisa mematikannya kapan saja di Pengaturan → Profil Bisnis; data lain tidak ditampilkan.</li>
             <li>Dukungan pelanggan dan perbaikan produk berdasarkan masukan dan data penggunaan agregat.</li>
             <li>Fitur AI Business Assistant (bila diaktifkan Owner): ringkasan data usaha outlet dikirim ke penyedia AI untuk menghasilkan analisis dan rekomendasi.</li>
             <li>Memenuhi kewajiban hukum, misalnya pencatatan transaksi dan perpajakan.</li>

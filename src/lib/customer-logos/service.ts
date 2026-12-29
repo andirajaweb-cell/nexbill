@@ -44,6 +44,7 @@ export async function loadLogoBusinesses(onlyOutletId?: string): Promise<LogoBus
       id: o.id,
       name: o.name.trim(),
       logoUrl: safeLogoUrl(o.logoUrl) ?? branchLogo.get(o.id) ?? null,
+      active: o.isActive,
       paying: o.isActive && active.has(o.id) && paid.has(o.id),
       state: parseLogoState(state.get(customerLogoKey(o.id))),
     }));
@@ -65,7 +66,7 @@ export async function patchLogoState(businessId: string, patch: LogoState, keep 
     .insert(activitySyncState)
     .values({ key: customerLogoKey(businessId), payload: json, updatedAt: now })
     .onConflictDoUpdate({ target: activitySyncState.key, set: { payload: keep ? sql`(${json}::jsonb || ${old})::text` : sql`(${old} || ${json}::jsonb)::text`, updatedAt: now } });
-  if (patch.ownerHidden !== undefined || patch.adminHidden !== undefined) revalidateTag(TAG, { expire: 0 });
+  if (patch.ownerHidden !== undefined || patch.adminHidden !== undefined || patch.pinnedAt !== undefined) revalidateTag(TAG, { expire: 0 });
 }
 
 const cached = unstable_cache(async (): Promise<PublicLogo[]> => publicLogos(await loadLogoBusinesses(), Date.now()), ["public-customer-logos"], { tags: [TAG], revalidate: 3600 });
