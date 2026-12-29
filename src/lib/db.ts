@@ -1,5 +1,6 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { withoutPipelining } from "@/db/no-pipeline";
 import * as schema from "@/db/schema"; // Sesuaikan path jika letak schema.ts berbeda
 
 // Pastikan environment variable DATABASE_URL sudah diset di .env
@@ -15,7 +16,7 @@ const globalForDb = globalThis as unknown as {
   conn: postgres.Sql | undefined;
 };
 
-const sql = globalForDb.conn ?? postgres(connectionString, { max: 5, idle_timeout: 20, max_lifetime: 300, connect_timeout: 15, prepare: false });
+const sql = globalForDb.conn ?? withoutPipelining(postgres(connectionString, { max: 5, idle_timeout: 20, max_lifetime: 300, connect_timeout: 15, prepare: false }));
 
 if (process.env.NODE_ENV !== "production") {
   globalForDb.conn = sql;

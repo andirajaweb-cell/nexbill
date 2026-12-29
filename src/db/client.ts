@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { withoutPipelining } from "./no-pipeline";
 import { drizzle } from "drizzle-orm/postgres-js";
 import * as schema from "./schema";
 
@@ -48,7 +49,7 @@ if (!connectionString) {
  * login pun gagal. Sekarang koneksi menganggur dilepas setelah 20 detik dan diganti tiap 5 menit,
  * dan batas per instance diturunkan ke 5 (Promise.all paralel di satu request tetap cukup).
  */
-const client = postgres(connectionString, { max: 5, idle_timeout: 20, max_lifetime: 60 * 5, connect_timeout: 15, prepare: false });
+const client = withoutPipelining(postgres(connectionString, { max: 5, idle_timeout: 20, max_lifetime: 60 * 5, connect_timeout: 15, prepare: false }));
 
 export const db = drizzle(client, { schema });
 export type DB = typeof db;
