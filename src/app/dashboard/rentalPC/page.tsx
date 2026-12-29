@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { fetchJsonArray, fetchJsonObject } from "@/lib/api/fetch-json";
+import { usePollingWhenVisible } from "@/lib/api/use-polling";
 import { showAlert, showConfirm, showPrompt } from "@/lib/ui/dialog";
 import { useDashboardLang } from "@/lib/i18n/dashboard-lang";
 import { useCurrency } from "@/lib/currency/client";
@@ -133,11 +134,8 @@ export default function RentalPcPage() {
   }, [load]);
 
   // Polling ringan saat modul aktif.
-  useEffect(() => {
-    if (!enabled) return;
-    const id = setInterval(() => void load(), 8000);
-    return () => clearInterval(id);
-  }, [enabled, load]);
+  // Berhenti saat tab tidak dilihat, langsung menyegarkan saat dibuka lagi.
+  usePollingWhenVisible(load, 8000, enabled === true);
 
   const seatOf = useMemo(() => new Map(seats.map((s) => [s.unitId, s])), [seats]);
 

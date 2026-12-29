@@ -150,11 +150,13 @@ export async function recordBotError(where: string, err: unknown) {
     .catch(() => undefined);
 }
 
-export async function recentBotErrors(limit = 5) {
+/** Galat terbaru dalam `days` hari — galat lama yang sudah beres tidak terus tampil seolah masih terjadi. */
+export async function recentBotErrors(limit = 5, days = 7) {
+  const since = new Date(Date.now() - days * 86400_000).toISOString();
   return db
     .select({ body: telegramSupportMessages.body, createdAt: telegramSupportMessages.createdAt })
     .from(telegramSupportMessages)
-    .where(eq(telegramSupportMessages.chatId, SYSTEM_CHAT))
+    .where(and(eq(telegramSupportMessages.chatId, SYSTEM_CHAT), gte(telegramSupportMessages.createdAt, since)))
     .orderBy(desc(telegramSupportMessages.createdAt))
     .limit(limit);
 }

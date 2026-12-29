@@ -288,7 +288,10 @@ async function aiReply(out: MarketingSender, lead: LeadRow, msg: MarketingIncomi
       ],
       messages: turns,
     });
-    parsed = parseMarketingAi(textOf(res));
+    const raw = textOf(res);
+    parsed = parseMarketingAi(raw);
+    // Dulu balasan yang formatnya rusak gagal TANPA jejak — sekarang tercatat supaya penyebabnya terlihat.
+    if (!parsed) await recordBotError("bot marketing WhatsApp · balasan AI tidak terbaca", new Error(`${res.stop_reason}: ${raw.slice(0, 300)}`)).catch(() => undefined);
   } catch (err) {
     await recordBotError("bot marketing WhatsApp", err).catch(() => undefined);
     return false;

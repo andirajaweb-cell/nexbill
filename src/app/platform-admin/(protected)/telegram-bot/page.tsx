@@ -9,7 +9,7 @@ import { showAlert } from "@/lib/ui/dialog";
 interface TgData {
   configured: boolean;
   hasSecret: boolean;
-  hasAnthropicKey: boolean;
+  aiKey: "ok" | "missing" | "rejected" | "unknown";
   model: string;
   bot: { username: string; name: string } | null;
   webhook: { url: string; pending: number; lastError: string | null; lastErrorAt: string | null } | null;
@@ -46,6 +46,19 @@ interface TgData {
 }
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" }) : "—");
+
+const AI_KEY_LABEL: Record<TgData["aiKey"], string> = {
+  ok: "ANTHROPIC_API_KEY valid (model {model})",
+  missing: "ANTHROPIC_API_KEY belum diisi",
+  rejected: "ANTHROPIC_API_KEY ditolak Anthropic",
+  unknown: "ANTHROPIC_API_KEY belum bisa diperiksa",
+};
+const AI_KEY_HINT: Record<TgData["aiKey"], string> = {
+  ok: "",
+  missing: "Isi di Vercel › Settings › Environment Variables, lalu redeploy.",
+  rejected: "Kunci salah salin, dicabut, atau kedaluwarsa. Buat kunci baru di Claude Console, ganti di env Vercel, lalu redeploy.",
+  unknown: "Anthropic tidak menjawab saat diperiksa. Muat ulang halaman ini beberapa saat lagi.",
+};
 
 function Check({ ok, label, hint }: { ok: boolean; label: string; hint?: string }) {
   return (
@@ -146,7 +159,11 @@ export default function TelegramBotPage() {
           <ul className="space-y-2">
             <Check ok={!!data?.configured && !!data?.bot} label="TELEGRAM_BOT_TOKEN terisi & valid" hint="Buat bot di @BotFather (/newbot), simpan tokennya di env Vercel, lalu redeploy." />
             <Check ok={!!data?.hasSecret} label="TELEGRAM_WEBHOOK_SECRET terisi" hint="String acak 32+ karakter (huruf/angka/_/-). Telegram mengirimnya di setiap webhook; tanpa ini update ditolak." />
-            <Check ok={!!data?.hasAnthropicKey} label={`ANTHROPIC_API_KEY terisi (model ${data?.model ?? "—"})`} hint="Kunci yang sama dengan Business Assistant. Model bisa diganti lewat TELEGRAM_SUPPORT_MODEL." />
+            <Check
+              ok={data?.aiKey === "ok"}
+              label={data ? AI_KEY_LABEL[data.aiKey].replace("{model}", data.model) : "ANTHROPIC_API_KEY"}
+              hint={data ? AI_KEY_HINT[data.aiKey] : undefined}
+            />
             <Check ok={!!data?.migration} label="Migrasi 0037_telegram_support_bot.sql sudah dijalankan" hint="Jalankan file itu di Supabase SQL Editor." />
             <Check ok={webhookOk} label="Webhook mengarah ke server ini" hint={`Seharusnya ${data?.expectedWebhookUrl ?? "…"} — tekan Pasang webhook.`} />
             <Check
@@ -162,7 +179,7 @@ export default function TelegramBotPage() {
               <div>Update menunggu: {data.webhook.pending}</div>
               {(data.errors?.length ?? 0) > 0 && (
                 <div className="space-y-0.5 pt-1">
-                  <div className="text-neutral-300">Error pemrosesan terakhir (bot gagal membalas):</div>
+                  <div className="text-neutral-300">Error pemrosesan 7 hari terakhir (bot gagal membalas):</div>
                   {data.errors!.map((e, i) => (
                     <div key={i} className="text-rose-300 break-words">
                       {fmt(e.createdAt)} — {e.body}

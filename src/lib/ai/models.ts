@@ -28,6 +28,23 @@ export function aiConfigured(): boolean {
   return !!process.env.ANTHROPIC_API_KEY;
 }
 
+export type AiKeyStatus = "ok" | "missing" | "rejected" | "unknown";
+
+/**
+ * Apakah ANTHROPIC_API_KEY benar-benar diterima Anthropic (bukan sekadar terisi). Memakai daftar model,
+ * jadi tidak memakai token. "unknown" = Anthropic tidak bisa dihubungi / galat lain, bukan kunci salah.
+ */
+export async function checkAiKey(): Promise<AiKeyStatus> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return "missing";
+  try {
+    await anthropicClient().models.list({ limit: 1 }, { timeout: 5000, maxRetries: 0 });
+    return "ok";
+  } catch (err) {
+    const status = (err as { status?: number } | null)?.status;
+    return status === 401 || status === 403 ? "rejected" : "unknown";
+  }
+}
+
 /** True bila error API berarti "model tidak dikenal" (404 not_found / invalid model). */
 export function isModelNotFound(err: unknown): boolean {
   const e = err as { status?: number; error?: { error?: { type?: string; message?: string } }; message?: string } | null;

@@ -4,6 +4,7 @@ import { db } from "@/db/client";
 import { telegramSupportLinks, telegramSupportMessages } from "@/db/schema";
 import { requirePlatformAdmin } from "@/lib/auth/platform-session";
 import { describeError } from "@/lib/api/error";
+import { checkAiKey } from "@/lib/ai/models";
 import { getBotInfo, getWebhookInfo, sendTelegramText, setWebhook, telegramConfigured, telegramWebhookSecret } from "@/lib/telegram/api";
 import { isMissingTable, recentBotErrors, SYSTEM_CHAT } from "@/lib/telegram/support-service";
 import { conversationStats } from "@/lib/telegram/support-rules";
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   try {
     await requirePlatformAdmin();
     const configured = telegramConfigured();
-    const bot = configured ? await getBotInfo() : null;
+    const [bot, aiKey] = await Promise.all([configured ? getBotInfo() : null, checkAiKey()]);
     const webhook = bot ? await getWebhookInfo().catch(() => null) : null;
     const oncall = (process.env.TELEGRAM_ONCALL_CHAT_IDS ?? "").split(",").filter((s) => s.trim()).length;
 
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       configured,
       hasSecret: !!telegramWebhookSecret(),
-      hasAnthropicKey: !!process.env.ANTHROPIC_API_KEY,
+      aiKey,
       model: process.env.SUPPORT_BOT_MODEL || process.env.TELEGRAM_SUPPORT_MODEL || "claude-haiku-5-5",
       bot: bot && { username: bot.username, name: bot.first_name },
       webhook: webhook && {

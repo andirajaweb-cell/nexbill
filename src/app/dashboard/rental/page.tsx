@@ -93,6 +93,9 @@ interface RentalSession {
   timeCreditMinutes?: number;
 }
 
+/** Tagihan sesi berjalan disegarkan polling latar paling sering tiap 24 detik (aksi kasir tetap langsung). */
+const BILL_REFRESH_MS = 24_000;
+
 interface UnpaidRentalOrder {
   id: string;
   outletId: string;
@@ -521,7 +524,11 @@ function OnlineRentalPage() {
   const widgetsInFlightRef = useRef(false);
   const sessionFetchInFlightRef = useRef<Set<string>>(new Set());
 
-  const load = async () => {
+  /** Kapan tagihan+aksesori tiap sesi terakhir diambil — polling latar cukup tiap BILL_REFRESH_MS per sesi. */
+  const billFetchedAtRef = useRef<Map<string, number>>(new Map());
+
+  /** background = putaran polling (bukan setelah aksi kasir): tagihan yang masih baru tidak diambil ulang. */
+  const load = async (background = false) => {
     if (loadInFlightRef.current) return;
     loadInFlightRef.current = true;
     try {
@@ -550,6 +557,7 @@ function OnlineRentalPage() {
       await Promise.all(
         active
           .filter((s: RentalSession) => !sessionFetchInFlightRef.current.has(s.id))
+          .filter((s: RentalSession) => !background || Date.now() - (billFetchedAtRef.current.get(s.id) ?? 0) >= BILL_REFRESH_MS)
           .map(async (s: RentalSession) => {
             sessionFetchInFlightRef.current.add(s.id);
             try {
@@ -557,7 +565,10 @@ function OnlineRentalPage() {
                 fetchJsonObject<BillBreakdown>(`/api/rental-sessions/${s.id}/bill`),
                 fetchJsonArray<SessionAccessory>(`/api/rental-sessions/${s.id}/accessories`),
               ]);
-              if (b) setBills((prev) => ({ ...prev, [s.id]: b }));
+              if (b) {
+                setBills((prev) => ({ ...prev, [s.id]: b }));
+                billFetchedAtRef.current.set(s.id, Date.now());
+              }
               setAccessories((prev) => ({ ...prev, [s.id]: rows.filter((a) => !a.removedAt) }));
             } finally {
               sessionFetchInFlightRef.current.delete(s.id);
@@ -573,9 +584,8 @@ function OnlineRentalPage() {
     if (widgetsInFlightRef.current) return;
     widgetsInFlightRef.current = true;
     try {
-      const [orderRows, data, openRows, partialRows, awaitingRows] = await Promise.all([
-        fetchJsonArray("/api/orders?status=paid"),
-        fetchJsonObject<{ busyHours: { hour: number; count: number }[] }>(`/api/dashboard/owner?outletId=${oid}`),
+      const [orderRows, openRows, partialRows, awaitingRows] = await Promise.all([
+        fetchJsonArray("/api/orders?status=paid&limit=7"),
         fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=open"),
         fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=partial"),
         fetchJsonArray<UnpaidRentalOrder>("/api/orders?status=awaiting_payment"),
@@ -587,10 +597,15 @@ function OnlineRentalPage() {
           .sort((a, b) => String(b.rentalEndedAt).localeCompare(String(a.rentalEndedAt)))
           .slice(0, 10)
       );
-      if (data) setBusyHours(data.busyHours);
     } finally {
       widgetsInFlightRef.current = false;
     }
+  };
+
+  /** Grafik jam ramai: /api/dashboard/owner menghitung seluruh ringkasan bisnis, jadi cukup tiap 5 menit. */
+  const loadBusyHours = async (oid: string) => {
+    const data = await fetchJsonObject<{ busyHours: { hour: number; count: number }[] }>(`/api/dashboard/owner?outletId=${oid}`);
+    if (data) setBusyHours(data.busyHours);
   };
 
   useEffect(() => {
@@ -606,6 +621,7 @@ function OnlineRentalPage() {
       // Fixed-duration presets from Settings > Durasi Rental (see doc comment on durationPresets state).
       fetchJsonArray<{ id: string; minutes: number; label: string; isActive: boolean }>(`/api/rental-duration-presets?outletId=${o.id}`).then(setDurationPresets);
       loadWidgets(o.id);
+      void loadBusyHours(o.id);
     });
     fetchJsonArray("/api/products").then((rows) => setProducts(rows.filter((p: Product) => p.isActive)));
     load();
@@ -615,11 +631,15 @@ function OnlineRentalPage() {
     // board feeling live without over-polling every session's bill+accessories on every tick.
   }, []);
 
-  usePollingWhenVisible(load, 8000);
+  usePollingWhenVisible(() => load(true), 8000);
 
   usePollingWhenVisible(() => {
     if (outletId) loadWidgets(outletId);
   }, 20000, !!outletId);
+
+  usePollingWhenVisible(() => {
+    if (outletId) void loadBusyHours(outletId);
+  }, 5 * 60_000, !!outletId);
 
   // A promo package is scoped to one console type — switching the selected station clears
   // any package pick that might not even apply to the new unit, back to plain per-jam billing.

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/client";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { rentalSessions } from "@/db/schema";
 import { startRentalSession } from "@/lib/rental/sessions";
 import { getSession } from "@/lib/auth/session";
@@ -8,13 +8,18 @@ import { describeError, errorStatus } from "@/lib/api/error";
 import { resolveDrawerShiftId } from "@/lib/shift/drawer";
 import { creditMinutesForSessions } from "@/lib/rental/time-credit";
 
+/**
+ * Sesi AKTIF outlet (berjalan/dijeda). Di-polling papan Rental PS & PC tiap 8 detik, jadi riwayat sesi
+ * yang sudah selesai TIDAK ikut dikirim: dulu seluruh riwayat outlet terkirim di setiap polling, padahal
+ * kedua papan membuangnya — ukurannya terus membesar dan menaikkan Fast Origin Transfer Vercel.
+ */
 export async function GET() {
   try {
     const session = await getSession();
     if (!session) return NextResponse.json({ error: "Belum login." }, { status: 401 });
-    const rows = await db.select().from(rentalSessions).where(eq(rentalSessions.outletId, session.outletId));
+    const rows = await db.select().from(rentalSessions).where(and(eq(rentalSessions.outletId, session.outletId), inArray(rentalSessions.status, ["running", "paused"])));
     // Menit saldo waktu member yang dipakai sesi aktif — estimasi tagihan di halaman Rental tidak menagihnya.
-    const credit = await creditMinutesForSessions(rows.filter((r) => r.status === "running" || r.status === "paused").map((r) => r.id));
+    const credit = await creditMinutesForSessions(rows.map((r) => r.id));
     return NextResponse.json(credit.size ? rows.map((r) => (credit.has(r.id) ? { ...r, timeCreditMinutes: credit.get(r.id)!.minutes } : r)) : rows);
   } catch (err: unknown) {
     return NextResponse.json({ error: describeError(err) }, { status: 500 });
