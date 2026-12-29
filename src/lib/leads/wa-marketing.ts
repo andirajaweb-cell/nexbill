@@ -305,11 +305,18 @@ async function applyBrainResult(
   msg: MarketingIncoming,
   lang: MarketingLang,
   activities: LeadActivityLite[],
-  r: { reply: string | null; intent: MarketingIntent; handoff: boolean; menu: boolean; extracted: MarketingExtracted }
+  r: { reply: string | null; intent: MarketingIntent; handoff: boolean; menu: boolean; extracted: MarketingExtracted; unknownQuestion?: string | null }
 ) {
   const patch = leadPatchFrom(lead, r.extracted, r.intent);
   await patchLead(lead.id, patch);
   Object.assign(lead, patch);
+
+  // Knowledge Gap Collector: pertanyaan yang tak bisa dijawab bot dari fakta resmi dicatat ke lead
+  // (tag #knowledge-gap) supaya admin bisa melengkapi jawaban & memperkaya knowledge base — bukan
+  // dibiarkan hilang. Bot sudah handoff=true untuk kasus ini, jadi admin tetap membalas prospeknya.
+  if (r.unknownQuestion) {
+    await addLeadActivity(lead.id, "catatan", `#knowledge-gap — Pertanyaan belum terjawab bot: "${r.unknownQuestion}"`, BOT_REF).catch(() => undefined);
+  }
 
   if (r.intent === "stop") {
     await optOut(out, lead, msg.phone, lang);
@@ -531,9 +538,24 @@ export async function handleWaMarketingMessage(msg: MarketingIncoming, out: Mark
       if (installNudge) await reply(out, lead, installNudge, { phone: msg.phone });
       return "handled";
     }
-    // Cadangan tanpa AI: pertanyaan lanjutan / setelah disambut → tanya kebutuhannya; selain itu menu sambutan.
-    const fallback = isFollowUpNudge(text) || lastBotOffersMenu(activities, now) ? "clarify" : "welcome";
-    await reply(out, lead, mkText(lang, fallback, factVars(facts, lang)), { phone: msg.phone, menu: fallback === "welcome" });
+    // Cadangan saat AI tidak tersedia/gagal. JANGAN mengulang SAMBUTAN di tengah percakapan — itu
+    // membuat obrolan terasa "terputus"/balik ke awal (laporan pemilik 2026-12-29: prospek sudah
+    // menjawab kota lalu minta estimasi, tapi bot malah mengirim menu sambutan lagi). Sambutan + menu
+    // hanya untuk KONTAK PERTAMA; setelah itu percakapan harus terus mengalir.
+    if (isNew) {
+      const fallback = isFollowUpNudge(text) || lastBotOffersMenu(activities, now) ? "clarify" : "welcome";
+      await reply(out, lead, mkText(lang, fallback, factVars(facts, lang)), { phone: msg.phone, menu: fallback === "welcome" });
+    } else {
+      // Percakapan sudah berjalan: pertanyaan nyata yang tak sempat dijawab AI diteruskan ke admin
+      // (tanpa dead-end) agar prospek tetap dapat jawaban; selain itu ajak lanjut cerita kebutuhannya.
+      const realQuestion = /\?/.test(text) || text.trim().split(/\s+/).length >= 3;
+      if (realQuestion) {
+        await reply(out, lead, mkText(lang, "handoff"), { phone: msg.phone });
+        await handoff(lead, msg.phone, "pertanyaan perlu dijawab admin (AI sedang tidak tersedia)", text, activities);
+      } else {
+        await reply(out, lead, mkText(lang, "clarify", factVars(facts, lang)), { phone: msg.phone });
+      }
+    }
   } catch (err) {
     await recordBotError("bot marketing WhatsApp", err).catch(() => undefined);
   }

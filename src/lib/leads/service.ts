@@ -196,3 +196,63 @@ export async function addLeadActivity(leadId: string, type: LeadActivityType, co
     .returning();
   return row;
 }
+
+/* ------------------------------------------------------------------ Knowledge Gap (bot) ---------- */
+
+/** Tag yang dipakai bot marketing saat mencatat pertanyaan prospek yang tak bisa dijawab dari fakta
+ * resmi (lihat applyBrainResult di wa-marketing.ts). Dikumpulkan di sini jadi satu daftar. */
+export const KNOWLEDGE_GAP_PREFIX = "#knowledge-gap";
+
+export interface KnowledgeGapRow {
+  id: string;
+  leadId: string;
+  leadName: string;
+  city: string | null;
+  phone: string | null;
+  status: LeadStatus;
+  question: string;
+  createdAt: string;
+}
+
+/** Inti pertanyaan dari isi aktivitas (format: `#knowledge-gap — … bot: "PERTANYAAN"`). */
+function extractGapQuestion(content: string): string {
+  const quoted = /"([^"]+)"/.exec(content);
+  if (quoted) return quoted[1];
+  return (
+    content
+      .replace(/^#knowledge-gap\s*[—-]\s*/i, "")
+      .replace(/^Pertanyaan belum terjawab bot:\s*/i, "")
+      .trim() || content
+  );
+}
+
+/** Semua pertanyaan prospek yang tak terjawab bot (aktivitas lead bertag #knowledge-gap), lintas
+ * lead, terbaru dulu — untuk ditinjau tim & dilengkapi ke prompt/fakta bot. */
+export async function listKnowledgeGaps(limit = 300): Promise<KnowledgeGapRow[]> {
+  const rows = await db
+    .select({
+      id: platformLeadActivities.id,
+      leadId: platformLeadActivities.leadId,
+      content: platformLeadActivities.content,
+      createdAt: platformLeadActivities.createdAt,
+      leadName: platformLeads.name,
+      city: platformLeads.city,
+      phone: platformLeads.phone,
+      status: platformLeads.status,
+    })
+    .from(platformLeadActivities)
+    .innerJoin(platformLeads, eq(platformLeadActivities.leadId, platformLeads.id))
+    .where(ilike(platformLeadActivities.content, `${KNOWLEDGE_GAP_PREFIX}%`))
+    .orderBy(desc(platformLeadActivities.createdAt))
+    .limit(limit);
+  return rows.map((r) => ({
+    id: r.id,
+    leadId: r.leadId,
+    leadName: r.leadName,
+    city: r.city,
+    phone: r.phone,
+    status: r.status as LeadStatus,
+    question: extractGapQuestion(r.content),
+    createdAt: r.createdAt,
+  }));
+}

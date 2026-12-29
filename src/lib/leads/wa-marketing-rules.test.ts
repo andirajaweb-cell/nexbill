@@ -173,7 +173,13 @@ describe("parseMarketingAi", () => {
       intent: "subscribe",
       handoff: false,
       extracted: { outletName: "Arena PS", city: "Bandung", unitCount: 8, currentBilling: null, contactName: null },
+      unknownQuestion: null,
     });
+  });
+  it("menangkap unknownQuestion (knowledge gap) untuk dicatat tim", () => {
+    const r = parseMarketingAi('{"reply":"Aku pastikan dulu ya Kak","intent":"question","handoff":true,"unknownQuestion":"Apakah bisa integrasi dengan mesin EDC BCA?"}');
+    expect(r?.unknownQuestion).toBe("Apakah bisa integrasi dengan mesin EDC BCA?");
+    expect(r?.handoff).toBe(true);
   });
   it("intent tak dikenal → other; human → handoff; unit tidak masuk akal dibuang", () => {
     expect(parseMarketingAi('{"reply":"ok","intent":"beli"}')?.intent).toBe("other");

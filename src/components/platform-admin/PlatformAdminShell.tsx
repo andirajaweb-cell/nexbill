@@ -35,6 +35,7 @@ import {
   SearchCheck,
   Smartphone,
   Download,
+  HelpCircle,
 } from "lucide-react";
 import { PlatformAdminTopBar } from "./PlatformAdminTopBar";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
@@ -65,6 +66,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/platform-admin/announcements", label: "Pengumuman", icon: Megaphone },
       { href: "/platform-admin/support", label: "Customer Service", icon: LifeBuoy },
       { href: "/platform-admin/support-kb", label: "Jawaban Bot", icon: Sparkles },
+      { href: "/platform-admin/knowledge-gaps", label: "Knowledge Gap (Bot)", icon: HelpCircle },
       { href: "/platform-admin/marketplace-disputes", label: "Sengketa Marketplace", icon: Scale },
       { href: "/platform-admin/account-deletions", label: "Hapus Akun (Privasi)", icon: UserX },
     ],
