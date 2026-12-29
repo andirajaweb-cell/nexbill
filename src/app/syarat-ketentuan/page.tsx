@@ -28,7 +28,7 @@ export default function TermsPage() {
             ← Kembali ke Halaman Langganan
           </a>
           <h1 className="gm-display text-2xl font-bold gm-gradient-title mt-2">Syarat &amp; Ketentuan</h1>
-          <p className="text-sm text-neutral-500 mt-1">Berlaku untuk semua pengguna nexbill.id. Terakhir diperbarui: Agustus 2026.</p>
+          <p className="text-sm text-neutral-500 mt-1">Berlaku untuk semua pengguna nexbill.id. Terakhir diperbarui: Desember 2026.</p>
         </div>
 
         <Section title="1. Definisi & Ruang Lingkup">
@@ -99,6 +99,12 @@ export default function TermsPage() {
             sebelum akhirnya dapat dihapus permanen sesuai kebijakan retensi NEXBILL. Rincian data yang diproses, pihak ketiga, hak
             Anda, dan cara menghapus akun ada di{" "}
             <Link href="/kebijakan-privasi" className="text-cyan-400 hover:underline">Kebijakan Privasi</Link>.
+          </p>
+          <p>
+            Selama Outlet berlangganan (berbayar), NEXBILL dapat menampilkan nama dan logo Outlet di nexbill.id sebagai daftar outlet yang
+            memakai NEXBILL. Pemilik diberi tahu lewat dashboard, dan logo baru tampil 14 hari setelah pemberitahuan itu dilihat. Pemilik
+            dapat mematikannya kapan saja di Pengaturan → Profil Bisnis tanpa memengaruhi layanan. Logo dan nama tetap milik Outlet dan
+            tidak dipakai untuk keperluan lain tanpa izin.
           </p>
         </Section>
 

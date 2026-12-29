@@ -18,6 +18,7 @@ import { DEMO_PUBLIC_EMAIL, DEMO_PUBLIC_PASSWORD } from "@/lib/demo-public";
 import { AppShowcase } from "./landing-showcase";
 import { TvControlSections } from "./landing-tv-control";
 import { LazyVideo } from "./lazy-video";
+import { HomeCustomerLogos } from "@/components/marketing/HomeCustomerLogos";
 import { HomeTestimonials } from "@/components/marketing/HomeTestimonials";
 
 // NOTE: a <Script src=".../model-viewer.min.js"> tag used to live in the JSX below, loaded
@@ -1312,6 +1313,9 @@ function LandingPageInner() {
           </div>
         </div>
       </section>
+
+      {/* Logo pelanggan aktif (Platform Admin › Logo Pelanggan). Kurang dari 3 → tidak tampil. */}
+      <HomeCustomerLogos lang={lang} onShown={() => ScrollTrigger.refresh()} />
 
       {/* SECTION: HARGA & ADD-ONS */}
       {/* HARGA — dua paket (struktur harga 2026-10): Starter per unit PS (minimal N unit, fitur

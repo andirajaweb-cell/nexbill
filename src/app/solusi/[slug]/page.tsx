@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdsCards, AdsChecklist, AdsCtaBand, AdsLanding, AdsSection, AdsSteps, waCta } from "@/components/landing/AdsLanding";
+import { PublicCustomerLogos } from "@/components/marketing/PublicCustomerLogos";
 import { PublicTestimonials } from "@/components/marketing/PublicTestimonials";
 import { SITE_URL } from "@/lib/site-config";
 import { solutionBySlug, solutionPath, SOLUTIONS } from "@/lib/solutions/data";
@@ -51,6 +52,7 @@ export default async function SolutionPage({ params }: { params: Promise<{ slug:
           ))}
         </ul>
       </AdsSection>
+      <PublicCustomerLogos />
       <PublicTestimonials />
       <AdsCtaBand title="Coba di outlet Anda sendiri" sub="Gratis 30 hari dengan semua fitur Pro terbuka, tanpa kartu kredit." primary={{ label: "Coba Gratis 30 Hari", href: "/daftar" }} secondary={waCta()} />
       <nav aria-label="Halaman terkait" className="flex flex-wrap gap-2 pb-10">

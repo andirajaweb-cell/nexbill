@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { TvStaffPinsCard } from "./tv-staff-pins";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
+import { CustomerLogoToggle } from "@/components/dashboard/CustomerLogo";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -287,6 +288,7 @@ function BusinessTaxTab({ outletId, canManage }: { outletId: string; canManage: 
             </label>
           )}
         </div>
+        <CustomerLogoToggle logoUrl={form.logoUrl} />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label={t("settings.field.businessName", "Nama Bisnis")}><input className={inputCls} disabled={!canManage} value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
           <Field label={t("settings.field.phone", "Telepon")}><input className={inputCls} disabled={!canManage} value={form.phone ?? ""} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>

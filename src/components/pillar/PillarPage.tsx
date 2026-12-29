@@ -3,6 +3,7 @@ import { Breadcrumb } from "@/components/seo/Breadcrumb";
 import { DEFAULT_PRICING } from "@/lib/subscription/pricing";
 import { NexbillLogo } from "@/components/brand/NexbillLogo";
 import { SocialLinks } from "@/components/brand/SocialLinks";
+import { PublicCustomerLogos } from "@/components/marketing/PublicCustomerLogos";
 import { PublicTestimonials } from "@/components/marketing/PublicTestimonials";
 
 // Shared shell for NexBill's SEO pillar pages (docs/SEO-ARCHITECTURE.md §2-3). Deliberately NOT
@@ -202,6 +203,7 @@ export function PillarPage(props: PillarPageProps) {
         </section>
 
         {/* PROOF — hanya testimoni asli yang diizinkan pemilik outlet (lib/testimonials); kosong = tidak tampil. */}
+        <PublicCustomerLogos lang={props.lang} />
         <PublicTestimonials lang={props.lang} />
 
         {/* PRICING */}

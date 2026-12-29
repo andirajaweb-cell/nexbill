@@ -96,6 +96,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
       { href: "/platform-admin/vendor-recommendations", label: "Rekomendasi Vendor (PPOB)", icon: HandCoins },
       { href: "/platform-admin/referrals", label: "Program Referral", icon: Gift },
       { href: "/platform-admin/testimonials", label: "Testimoni", icon: MessageSquareQuote },
+      { href: "/platform-admin/customer-logos", label: "Logo Pelanggan", icon: Store },
     ],
   },
   {

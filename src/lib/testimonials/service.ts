@@ -1,5 +1,6 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { and, count, eq, gt, like } from "drizzle-orm";
+import { within } from "@/lib/async/within";
 import { db } from "@/db/client";
 import { activitySyncState, outlets, referralPartners, rentalSessions, staffUsers, subscriptionInvoices, subscriptions } from "@/db/schema";
 import { isDemoEmail } from "@/lib/auth/demo-account";
@@ -123,14 +124,8 @@ const cachedPublished = unstable_cache(
   { tags: [TAG], revalidate: 3600 }
 );
 
-/** Testimoni yang tayang. Database bermasalah → kosong; halaman publik tidak boleh gagal karenanya. */
-export async function publicTestimonials(): Promise<PublicTestimonial[]> {
-  try {
-    return await cachedPublished();
-  } catch {
-    return [];
-  }
-}
+/** Testimoni yang tayang. Database bermasalah atau lambat → kosong; halaman publik tidak boleh gagal karenanya. */
+export const publicTestimonials = (): Promise<PublicTestimonial[]> => within(cachedPublished, []);
 
 export async function referralCount(outletId: string): Promise<number> {
   const [p] = await db.select({ n: referralPartners.totalReferrals }).from(referralPartners).where(eq(referralPartners.outletId, outletId)).limit(1);

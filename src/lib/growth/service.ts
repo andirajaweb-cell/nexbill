@@ -7,6 +7,7 @@ import { isDemoEmail } from "@/lib/auth/demo-account";
 import { isCustomerPayment } from "@/lib/leads/signup-rules";
 import { CONSENT_YES_TAG, FOLLOW_UP_NAME } from "@/lib/nurture/rules";
 import { profileOf } from "@/lib/nurture/preferences";
+import { businessRoot } from "@/lib/outlets/business-root";
 import { PARTNER_CATEGORY } from "@/lib/partners/rules";
 import { buildGrowth, channelOfVisit, monthRange, type MonthSpend, type TrialOutlet } from "./rules";
 
@@ -24,17 +25,7 @@ export async function loadTrialOutlets(): Promise<TrialOutlet[]> {
     db.select({ staffUserId: outletMemberships.staffUserId, outletId: outletMemberships.outletId }).from(outletMemberships),
     db.selectDistinct({ outletId: rentalSessions.outletId }).from(rentalSessions),
   ]);
-  const home = new Map(owners.map((o) => [o.id, o.home]));
-  const rootOf = new Map<string, string>();
-  for (const m of members) {
-    const h = home.get(m.staffUserId);
-    if (h && h !== m.outletId && !rootOf.has(m.outletId)) rootOf.set(m.outletId, h);
-  }
-  // Pemilik yang outlet asalnya sendiri tercatat sebagai cabang orang lain: ikuti satu tingkat saja, tanpa berputar.
-  const root = (id: string) => {
-    const r = rootOf.get(id);
-    return r && rootOf.get(r) !== id ? r : id;
-  };
+  const root = businessRoot(owners, members);
   const demo = new Set(owners.filter((o) => isDemoEmail(o.email)).map((o) => o.home));
   const paid = new Set(invoices.filter(isCustomerPayment).map((i) => root(i.outletId)));
   const activated = new Set(active.map((a) => root(a.outletId)));
