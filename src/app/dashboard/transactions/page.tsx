@@ -716,7 +716,13 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
   useEffect(() => {
     if (canEditPayment) {
       fetchJsonArray(`/api/payment-methods?outletId=${outletId}`).then((rows: any[]) => setMethodOptions(rows.map((m) => ({ key: m.key, label: m.label }))));
-      fetchJsonArray(`/api/products`).then((rows: any[]) => setProductList(rows.map((p: any) => ({ id: p.id, name: p.name, price: p.price }))));
+      fetchJsonArray(`/api/products`).then((rows: any[]) =>
+        setProductList(
+          rows
+            .map((p: any) => ({ id: p.id, name: String(p.name ?? "").trim(), price: p.price }))
+            .sort((a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base", numeric: true }))
+        )
+      );
     }
   }, [canEditPayment, outletId]);
 
@@ -1056,14 +1062,15 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
                               <div className="mt-2 mb-2 bg-neutral-800/60 rounded-lg p-2 space-y-1.5">
                                 <p className="text-[11px] text-neutral-500">{t("transactions.item.replaceHint", "Pilih produk pengganti — stok produk lama dikembalikan, stok produk baru dikurangi. Jurnal penjualan order ini otomatis dibatalkan & diposting ulang.")}</p>
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <select
-                                    className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs flex-1 min-w-[10rem]"
-                                    value={replaceProductId}
-                                    onChange={(e) => setReplaceProductId(e.target.value)}
-                                  >
-                                    <option value="">{t("transactions.item.selectProduct", "Pilih produk...")}</option>
-                                    {productList.map((p) => <option key={p.id} value={p.id}>{p.name} — {rupiah(p.price)}</option>)}
-                                  </select>
+                                  <div className="flex-1 min-w-[12rem]">
+                                    <SearchableSelect
+                                      className="text-xs"
+                                      value={replaceProductId}
+                                      onChange={setReplaceProductId}
+                                      options={productList.map((p) => ({ value: p.id, label: `${p.name} — ${rupiah(p.price)}` }))}
+                                      placeholder={t("transactions.item.selectProduct", "Pilih produk...")}
+                                    />
+                                  </div>
                                   <input
                                     type="number"
                                     min="1"
