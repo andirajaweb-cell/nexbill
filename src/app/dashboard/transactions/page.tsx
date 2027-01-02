@@ -694,6 +694,17 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
   const [rentalAmountInput, setRentalAmountInput] = useState("");
   const [savingRentalAmount, setSavingRentalAmount] = useState(false);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
+  // Ganti Produk — per-item tracking (same reasoning as editingRentalItemId above).
+  const [replacingItemId, setReplacingItemId] = useState<string | null>(null);
+  const [replaceProductId, setReplaceProductId] = useState("");
+  const [replaceQty, setReplaceQty] = useState("");
+  const [productList, setProductList] = useState<{ id: string; name: string; price: number }[]>([]);
+  const [savingReplace, setSavingReplace] = useState(false);
+  // Tambah Pembayaran
+  const [addingPayment, setAddingPayment] = useState(false);
+  const [addPaymentMethod, setAddPaymentMethod] = useState("");
+  const [addPaymentAmount, setAddPaymentAmount] = useState("");
+  const [savingAddPayment, setSavingAddPayment] = useState(false);
   // Koreksi tanggal transaksi (Owner/Superuser) — input jam WIB "YYYY-MM-DDTHH:mm".
   const [editingDate, setEditingDate] = useState(false);
   const [dateInput, setDateInput] = useState("");
@@ -703,7 +714,10 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
   const loadDetail = () => fetchJsonObject(`/api/transactions/${id}`).then(setDetail);
   useEffect(() => { loadDetail(); }, [id]);
   useEffect(() => {
-    if (canEditPayment) fetchJsonArray(`/api/payment-methods?outletId=${outletId}`).then((rows: any[]) => setMethodOptions(rows.map((m) => ({ key: m.key, label: m.label }))));
+    if (canEditPayment) {
+      fetchJsonArray(`/api/payment-methods?outletId=${outletId}`).then((rows: any[]) => setMethodOptions(rows.map((m) => ({ key: m.key, label: m.label }))));
+      fetchJsonArray(`/api/products`).then((rows: any[]) => setProductList(rows.map((p: any) => ({ id: p.id, name: p.name, price: p.price }))));
+    }
   }, [canEditPayment, outletId]);
 
   const startEditPayment = (p: any) => { setEditingPaymentId(p.id); setSelectedMethod(p.method); setPaymentAmountInput(String(p.amount)); };
@@ -845,6 +859,80 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
     }
   };
 
+  const startReplaceItem = (item: { id: string; qty: number }) => {
+    setReplacingItemId(item.id);
+    setReplaceProductId("");
+    setReplaceQty(String(item.qty));
+  };
+  const cancelReplaceItem = () => { setReplacingItemId(null); setReplaceProductId(""); setReplaceQty(""); };
+  const saveReplaceItem = async () => {
+    if (!replacingItemId || !replaceProductId) return;
+    const qty = Number(replaceQty);
+    if (!Number.isFinite(qty) || qty <= 0) return showAlert(t("transactions.rental.invalidAmount", "Nominal tidak valid."));
+    setSavingReplace(true);
+    setSaveProgressLabel(t("transactions.item.replaceProgress", "Mengganti produk & memposting ulang jurnal..."));
+    setSaveProgress(0);
+    const stopProgress = startFakeProgress(setSaveProgress);
+    try {
+      const body: Record<string, unknown> = { productId: replaceProductId };
+      if (qty) body.qty = qty;
+      const res = await fetch(`/api/transactions/${id}/items/${replacingItemId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const out = await res.json().catch(() => ({ error: t("transactions.error.nonJsonResponse", "Server merespons status {status} tanpa isi JSON (kemungkinan endpoint belum ter-deploy atau error server) — coba refresh halaman, dan jika masih gagal, hubungi tim teknis.").replace("{status}", String(res.status)) }));
+      if (!res.ok) return showAlert(out.error ?? t("transactions.error.genericFailStatus", "Gagal (status {status}).").replace("{status}", String(res.status)));
+      stopProgress();
+      setSaveProgress(100);
+      await sleep(300);
+      cancelReplaceItem();
+      await loadDetail();
+      onChanged();
+      showAlert(t("transactions.item.replaceSuccess", "Produk berhasil diganti."));
+    } catch (err: any) {
+      showAlert(t("transactions.error.networkSavePayment", "Gagal menyimpan koreksi: {msg}. Cek koneksi internet lalu coba lagi.").replace("{msg}", err?.message ?? t("transactions.error.unknownError", "kesalahan tidak diketahui")));
+    } finally {
+      stopProgress();
+      setSavingReplace(false);
+      setSaveProgress(null);
+    }
+  };
+
+  const startAddPayment = () => { setAddingPayment(true); setAddPaymentMethod(methodOptions[0]?.key ?? ""); setAddPaymentAmount(""); };
+  const cancelAddPayment = () => { setAddingPayment(false); setAddPaymentMethod(""); setAddPaymentAmount(""); };
+  const saveAddPayment = async () => {
+    const amount = Number(addPaymentAmount);
+    if (!addPaymentMethod) return;
+    if (!Number.isFinite(amount) || amount <= 0) return showAlert(t("transactions.payment.invalidAmount", "Nominal pembayaran tidak valid."));
+    setSavingAddPayment(true);
+    setSaveProgressLabel(t("transactions.payment.addProgress", "Menambah pembayaran & memposting ulang jurnal..."));
+    setSaveProgress(0);
+    const stopProgress = startFakeProgress(setSaveProgress);
+    try {
+      const res = await fetch(`/api/transactions/${id}/payments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method: addPaymentMethod, amount }),
+      });
+      const out = await res.json().catch(() => ({ error: t("transactions.error.nonJsonResponse", "Server merespons status {status} tanpa isi JSON (kemungkinan endpoint belum ter-deploy atau error server) — coba refresh halaman, dan jika masih gagal, hubungi tim teknis.").replace("{status}", String(res.status)) }));
+      if (!res.ok) return showAlert(out.error ?? t("transactions.error.genericFailStatus", "Gagal (status {status}).").replace("{status}", String(res.status)));
+      stopProgress();
+      setSaveProgress(100);
+      await sleep(300);
+      cancelAddPayment();
+      await loadDetail();
+      onChanged();
+      showAlert(t("transactions.payment.addSuccess", "Pembayaran berhasil ditambah."));
+    } catch (err: any) {
+      showAlert(t("transactions.error.networkSavePayment", "Gagal menyimpan koreksi: {msg}. Cek koneksi internet lalu coba lagi.").replace("{msg}", err?.message ?? t("transactions.error.unknownError", "kesalahan tidak diketahui")));
+    } finally {
+      stopProgress();
+      setSavingAddPayment(false);
+      setSaveProgress(null);
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={onClose}>
       {saveProgress !== null && <SavingProgressOverlay progress={saveProgress} label={saveProgressLabel} />}
@@ -906,6 +994,7 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
                     const activeCount = detail.items.filter((x: any) => x.kitchenStatus !== "cancelled").length;
                     const isEditingThis = editingRentalItemId === it.id;
                     const isDeletingThis = deletingItemId === it.id;
+                    const isReplacingThis = replacingItemId === it.id;
                     return (
                       <Fragment key={it.id}>
                         <tr className={`border-b border-neutral-800 ${isCancelled ? "opacity-40" : ""}`}>
@@ -922,6 +1011,11 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
                             {!isCancelled && isRental && canEditPayment && !isEditingThis && (
                               <button className="ml-2 text-cyan-400 hover:text-cyan-300 underline decoration-dotted" onClick={() => startEditRentalAmount(it)}>
                                 {t("transactions.rental.editAmount", "Koreksi Nominal")}
+                              </button>
+                            )}
+                            {!isCancelled && !isRental && canEditPayment && !isReplacingThis && (
+                              <button className="ml-2 text-cyan-400 hover:text-cyan-300 underline decoration-dotted" onClick={() => startReplaceItem(it)}>
+                                {t("transactions.item.replace", "Ganti")}
                               </button>
                             )}
                             {!isCancelled && canEditPayment && activeCount > 1 && (
@@ -956,6 +1050,39 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
                             </td>
                           </tr>
                         )}
+                        {isReplacingThis && (
+                          <tr>
+                            <td colSpan={2}>
+                              <div className="mt-2 mb-2 bg-neutral-800/60 rounded-lg p-2 space-y-1.5">
+                                <p className="text-[11px] text-neutral-500">{t("transactions.item.replaceHint", "Pilih produk pengganti — stok produk lama dikembalikan, stok produk baru dikurangi. Jurnal penjualan order ini otomatis dibatalkan & diposting ulang.")}</p>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <select
+                                    className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs flex-1 min-w-[10rem]"
+                                    value={replaceProductId}
+                                    onChange={(e) => setReplaceProductId(e.target.value)}
+                                  >
+                                    <option value="">{t("transactions.item.selectProduct", "Pilih produk...")}</option>
+                                    {productList.map((p) => <option key={p.id} value={p.id}>{p.name} — {rupiah(p.price)}</option>)}
+                                  </select>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs w-16"
+                                    title={t("transactions.item.qty", "Jml")}
+                                    value={replaceQty}
+                                    onChange={(e) => setReplaceQty(e.target.value)}
+                                  />
+                                  <Button className="text-xs" disabled={savingReplace || !replaceProductId} onClick={saveReplaceItem}>
+                                    {t("transactions.payment.saveMethod", "Simpan")}
+                                  </Button>
+                                  <Button variant="ghost" className="text-xs" onClick={cancelReplaceItem}>
+                                    {t("transactions.payment.cancelEdit", "Batal")}
+                                  </Button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
                       </Fragment>
                     );
                   })}
@@ -974,14 +1101,14 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
                 <p className="text-[11px] text-neutral-600 mb-2">{t("transactions.payment.editHint", "Untuk memperbaiki kasir yang salah pilih metode (mis. tercatat QRIS padahal terima Cash) atau nominal yang sudah tidak cocok dengan total setelah koreksi lain. Sistem otomatis membatalkan & memposting ulang jurnal penjualan order ini dengan data yang benar.")}</p>
               )}
               {detail.payments.map((p: any) => {
-                const canEditThis = canEditPayment && p.status === "success" && p.kind !== "deposit";
+                const canEditThis = canEditPayment && p.status === "success";
                 const isEditing = editingPaymentId === p.id;
                 const amountNum = Number(paymentAmountInput);
                 const noChange = isEditing && selectedMethod === p.method && Number.isFinite(amountNum) && Math.round(amountNum) === Math.round(p.amount);
                 return (
                   <div key={p.id} className="text-xs text-neutral-400 mb-1.5">
                     <div className="flex justify-between items-center">
-                      <span>{p.method} · {p.status}</span>
+                      <span>{p.method} · {p.status}{p.kind === "deposit" ? " · DP" : ""}</span>
                       <div className="flex items-center gap-2">
                         <span>{rupiah(p.amount)}</span>
                         {canEditThis && !isEditing && (
@@ -1019,6 +1146,39 @@ function TransactionDetailModal({ id, outletId, canEditPayment, onClose, onChang
                 );
               })}
               {detail.payments.length === 0 && <p className="text-xs text-neutral-500">{t("transactions.detail.noPayments", "Belum ada pembayaran.")}</p>}
+              {canEditPayment && detail.order.status !== "cancelled" && !addingPayment && (
+                <button className="mt-2 text-xs text-cyan-400 hover:text-cyan-300 underline decoration-dotted" onClick={startAddPayment}>
+                  {t("transactions.payment.addButton", "+ Tambah Pembayaran")}
+                </button>
+              )}
+              {addingPayment && (
+                <div className="mt-2 bg-neutral-800/60 rounded-lg p-2 space-y-1.5">
+                  <p className="text-[11px] text-neutral-500">{t("transactions.payment.addHint", "Untuk menambah split pembayaran yang belum tercatat — mis. sebagian dibayar cash, sebagian QRIS, tapi yang QRIS belum diinput.")}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs"
+                      value={addPaymentMethod}
+                      onChange={(e) => setAddPaymentMethod(e.target.value)}
+                    >
+                      {methodOptions.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}
+                    </select>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder={t("transactions.payment.amount", "Nominal")}
+                      className="rounded-lg bg-neutral-800 border border-neutral-700 px-2 py-1 text-xs flex-1 min-w-[6rem]"
+                      value={addPaymentAmount}
+                      onChange={(e) => setAddPaymentAmount(e.target.value)}
+                    />
+                    <Button className="text-xs" disabled={savingAddPayment || !addPaymentMethod || !addPaymentAmount} onClick={saveAddPayment}>
+                      {t("transactions.payment.saveMethod", "Simpan")}
+                    </Button>
+                    <Button variant="ghost" className="text-xs" onClick={cancelAddPayment}>
+                      {t("transactions.payment.cancelEdit", "Batal")}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>

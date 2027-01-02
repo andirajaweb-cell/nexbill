@@ -1,4 +1,4 @@
-import { computeTrialBalance } from "../reports";
+import { computeTrialBalance, type TrialBalanceRow } from "../reports";
 import { computeAccountsPayable } from "../ar-ap";
 import { getMappedAccountId } from "../account-mapping";
 import { EXPENSE_PAYABLE_ACCOUNT_CODE } from "../coa";
@@ -43,8 +43,8 @@ export function reconcilePayables(
   return rows.sort((a, b) => a.code.localeCompare(b.code));
 }
 
-export async function auditPayablesLedger(outletId: string): Promise<PayablesLedgerRow[]> {
-  const [tb, ap] = await Promise.all([computeTrialBalance(outletId), computeAccountsPayable(outletId)]);
+export async function auditPayablesLedger(outletId: string, precomputedTb?: TrialBalanceRow[]): Promise<PayablesLedgerRow[]> {
+  const [tb, ap] = await Promise.all([precomputedTb ?? computeTrialBalance(outletId), computeAccountsPayable(outletId)]);
   const byCode = (code: string) => tb.find((r) => r.code === code)?.accountId ?? null;
   const assetPayable = await getMappedAccountId(outletId, "other", "asset_purchase_payable", EXPENSE_PAYABLE_ACCOUNT_CODE).catch(() => byCode(EXPENSE_PAYABLE_ACCOUNT_CODE));
   return reconcilePayables(tb, ap.detail, {

@@ -1,7 +1,7 @@
 import { db } from "@/db/client";
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { accountingPeriods, approvalRequests, journalEntries, orderItems, orders, products, receivables } from "@/db/schema";
-import { computeTrialBalance } from "../reports";
+import { computeTrialBalance, type TrialBalanceRow } from "../reports";
 import { outletDateYmd } from "@/lib/time/outlet-time";
 import { getCostMethod, listOutletLayers } from "@/lib/inventory/costing";
 import { valueStock } from "../inventory-valuation-rules";
@@ -21,8 +21,8 @@ export interface ContraBalance {
 }
 
 /** Asset/liability/equity accounts sitting on the wrong side (e.g. Kas minus, Utang bersaldo debit) — impossible in reality, always an input or posting error. */
-export async function findContraBalances(outletId: string): Promise<ContraBalance[]> {
-  const tb = await computeTrialBalance(outletId);
+export async function findContraBalances(outletId: string, precomputedTb?: TrialBalanceRow[]): Promise<ContraBalance[]> {
+  const tb = precomputedTb ?? await computeTrialBalance(outletId);
   return tb
     .filter((r) => r.isPostingAllowed && ["asset", "liability", "equity"].includes(r.type) && r.balance < -0.5)
     .map((r) => ({ code: r.code, name: r.name, type: r.type, balance: r.balance }))
@@ -44,8 +44,8 @@ export interface InventoryValuation {
  * hilang/rusak yang belum diakui sebagai beban; lebih kecil biasanya stok awal yang tidak pernah
  * dijurnal. Stok minus (terjual melebihi yang tercatat) didaftar terpisah.
  */
-export async function checkInventoryValuation(outletId: string): Promise<InventoryValuation> {
-  const tb = await computeTrialBalance(outletId);
+export async function checkInventoryValuation(outletId: string, precomputedTb?: TrialBalanceRow[]): Promise<InventoryValuation> {
+  const tb = precomputedTb ?? await computeTrialBalance(outletId);
   const bookValue = tb.filter((r) => r.isPostingAllowed && r.type === "asset" && r.code.startsWith("116")).reduce((s, r) => s + r.balance, 0);
   const rows = await db
     .select({ id: products.id, name: products.name, stockQty: products.stockQty, costPrice: products.costPrice, category: products.category, lowStockThreshold: products.lowStockThreshold })
@@ -139,9 +139,9 @@ export interface IncomeTaxCheck {
  * kewajiban sebenarnya bergantung pada status wajib pajak (mis. WP orang pribadi tidak dikenai atas
  * peredaran bruto s.d. Rp500 juta setahun) — tidak pernah diposting otomatis.
  */
-export async function checkIncomeTax(outletId: string): Promise<IncomeTaxCheck> {
+export async function checkIncomeTax(outletId: string, precomputedYearTb?: TrialBalanceRow[]): Promise<IncomeTaxCheck> {
   const year = outletDateYmd(new Date()).slice(0, 4);
-  const tb = await computeTrialBalance(outletId, `${year}-01-01`, `${year}-12-31T23:59:59.999Z`);
+  const tb = precomputedYearTb ?? await computeTrialBalance(outletId, `${year}-01-01`, `${year}-12-31T23:59:59.999Z`);
   const operatingRevenue = tb.filter((r) => r.isPostingAllowed && r.type === "revenue" && /^4/.test(r.code) && !r.code.startsWith("49"));
   const grossRevenue = operatingRevenue.reduce((s, r) => s + r.balance, 0);
   const taxExpensePosted = tb.filter((r) => r.code === "8500").reduce((s, r) => s + r.balance, 0);

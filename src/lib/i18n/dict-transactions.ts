@@ -324,4 +324,55 @@ registerDict({
   "transactions.date.confirm": { id: "Pindahkan transaksi ini ke {date}? Pendapatan, HPP, jam sesi rental, dan kartu stok order ini ikut pindah tanggal; jurnalnya dibatalkan & diposting ulang. Waktu pembayaran dan shift kasir tidak berubah. Tercatat di log audit.", en: "Move this transaction to {date}? Revenue, COGS, rental session times and this order's stock card rows move too; its journal is reversed & reposted. Payment time and cashier shift do not change. Recorded in the audit log.", ms: "Pindahkan transaksi ini ke {date}? Pendapatan, HPP, masa sesi sewa, dan kad stok pesanan ini turut berpindah; jurnalnya dibatalkan & diposkan semula. Masa bayaran dan syif juruwang tidak berubah. Direkod dalam log audit.", th: "ย้ายรายการนี้ไปวันที่ {date} หรือไม่? รายได้ ต้นทุนขาย เวลาเซสชันเช่า และบัตรสต็อกของออร์เดอร์นี้จะย้ายตาม รายการบัญชีจะถูกกลับรายการและลงใหม่ เวลาชำระเงินและกะแคชเชียร์ไม่เปลี่ยน บันทึกในบันทึกการตรวจสอบ", fil: "Ilipat ang transaksyong ito sa {date}? Kasamang lilipat ang kita, COGS, oras ng rental session at stock card ng order; ire-reverse at ipo-post muli ang journal. Hindi nagbabago ang oras ng bayad at shift ng cashier. Naitatala sa audit log.", vi: "Chuyển giao dịch này sang {date}? Doanh thu, giá vốn, giờ phiên thuê và thẻ kho của đơn cùng chuyển; bút toán được đảo & ghi lại. Thời gian thanh toán và ca thu ngân không đổi. Được ghi vào nhật ký kiểm toán." },
   "transactions.date.progress": { id: "Memindahkan tanggal & memposting ulang jurnal...", en: "Moving the date & reposting the journal...", ms: "Memindahkan tarikh & memposkan semula jurnal...", th: "กำลังย้ายวันที่และลงบัญชีใหม่...", fil: "Inililipat ang petsa at ipino-post muli ang journal...", vi: "Đang chuyển ngày & ghi lại bút toán..." },
   "transactions.date.success": { id: "Tanggal transaksi berhasil dikoreksi.", en: "Transaction date corrected.", ms: "Tarikh transaksi berjaya dibetulkan.", th: "แก้ไขวันที่รายการเรียบร้อย", fil: "Naitama ang petsa ng transaksyon.", vi: "Đã sửa ngày giao dịch." },
+
+  // --- Ganti Produk (replace item) ---
+  "transactions.item.replace": { id: "Ganti", en: "Replace", ms: "Ganti", th: "เปลี่ยน", fil: "Palitan", vi: "Đổi" },
+  "transactions.item.replaceHint": {
+    id: "Pilih produk pengganti — stok produk lama dikembalikan, stok produk baru dikurangi. Jurnal penjualan order ini otomatis dibatalkan & diposting ulang.",
+    en: "Select a replacement product — old product stock is returned, new product stock is deducted. This order's sales journal is automatically reversed & reposted.",
+    ms: "Pilih produk ganti — stok produk lama dikembalikan, stok produk baru ditolak. Jurnal jualan pesanan ini dibatalkan & diposkan semula secara automatik.",
+    th: "เลือกสินค้าทดแทน — สต็อกสินค้าเดิมจะถูกคืน สต็อกสินค้าใหม่จะถูกหัก รายการบัญชีของออร์เดอร์นี้จะถูกกลับรายการและลงใหม่อัตโนมัติ",
+    fil: "Pumili ng kapalit na produkto — ibabalik ang stock ng lumang produkto, ibabawas ang stock ng bagong produkto. Awtomatikong ire-reverse at ipo-post muli ang sales journal ng order na ito.",
+    vi: "Chọn sản phẩm thay thế — tồn kho sản phẩm cũ được trả lại, tồn kho sản phẩm mới bị trừ. Bút toán bán hàng của đơn này tự động đảo & ghi lại.",
+  },
+  "transactions.item.selectProduct": { id: "Pilih produk...", en: "Select product...", ms: "Pilih produk...", th: "เลือกสินค้า...", fil: "Pumili ng produkto...", vi: "Chọn sản phẩm..." },
+  "transactions.item.replaceProgress": {
+    id: "Mengganti produk & memposting ulang jurnal...",
+    en: "Replacing product & reposting journal...",
+    ms: "Menukar produk & memposkan semula jurnal...",
+    th: "กำลังเปลี่ยนสินค้าและลงบัญชีใหม่...",
+    fil: "Pinapalitan ang produkto at ipino-post muli ang journal...",
+    vi: "Đang đổi sản phẩm & ghi lại bút toán...",
+  },
+  "transactions.item.replaceSuccess": { id: "Produk berhasil diganti.", en: "Product replaced successfully.", ms: "Produk berjaya ditukar.", th: "เปลี่ยนสินค้าเรียบร้อย", fil: "Matagumpay na napalitan ang produkto.", vi: "Đã đổi sản phẩm thành công." },
+  "transactions.item.qty": { id: "Jml", en: "Qty", ms: "Jml", th: "จำนวน", fil: "Qty", vi: "SL" },
+
+  // --- Tambah Pembayaran (add payment split) ---
+  "transactions.payment.addButton": { id: "+ Tambah Pembayaran", en: "+ Add Payment", ms: "+ Tambah Bayaran", th: "+ เพิ่มการชำระ", fil: "+ Dagdag Bayad", vi: "+ Thêm thanh toán" },
+  "transactions.payment.addHint": {
+    id: "Untuk menambah split pembayaran yang belum tercatat — mis. sebagian dibayar cash, sebagian QRIS, tapi yang QRIS belum diinput.",
+    en: "To add a payment split that was not recorded — e.g. part was paid by cash, part by QRIS, but the QRIS part was not entered.",
+    ms: "Untuk menambah pecahan bayaran yang belum direkod — cth. sebahagian dibayar tunai, sebahagian QRIS, tetapi QRIS belum dimasukkan.",
+    th: "เพื่อเพิ่มส่วนชำระที่ยังไม่ได้บันทึก — เช่น จ่ายบางส่วนด้วยเงินสด บางส่วน QRIS แต่ QRIS ยังไม่ได้ลง",
+    fil: "Para magdagdag ng payment split na hindi pa naitala — hal. bahagi ay binayaran ng cash, bahagi ng QRIS, pero ang QRIS ay hindi pa naipasok.",
+    vi: "Để thêm phần thanh toán chưa được ghi — vd. một phần trả tiền mặt, một phần QRIS, nhưng phần QRIS chưa nhập.",
+  },
+  "transactions.payment.addProgress": {
+    id: "Menambah pembayaran & memposting ulang jurnal...",
+    en: "Adding payment & reposting journal...",
+    ms: "Menambah bayaran & memposkan semula jurnal...",
+    th: "กำลังเพิ่มการชำระและลงบัญชีใหม่...",
+    fil: "Idinaragdag ang bayad at ipino-post muli ang journal...",
+    vi: "Đang thêm thanh toán & ghi lại bút toán...",
+  },
+  "transactions.payment.addSuccess": { id: "Pembayaran berhasil ditambah.", en: "Payment added successfully.", ms: "Bayaran berjaya ditambah.", th: "เพิ่มการชำระเรียบร้อย", fil: "Matagumpay na naidagdag ang bayad.", vi: "Đã thêm thanh toán thành công." },
+  "transactions.payment.amount": { id: "Nominal", en: "Amount", ms: "Jumlah", th: "จำนวนเงิน", fil: "Halaga", vi: "Số tiền" },
+  "transactions.payment.depositWarning": {
+    id: "Pembayaran DP (uang muka) tidak bisa dikoreksi otomatis — sudah tercatat terpisah sebagai liability dan mungkin sudah dipakai di jurnal sesi rental.",
+    en: "Deposit (DP) payments cannot be automatically corrected — they are separately recorded as a liability and may have already been used in the rental session journal.",
+    ms: "Bayaran DP (pendahuluan) tidak boleh dibetulkan secara automatik — sudah direkod secara berasingan sebagai liabiliti dan mungkin sudah digunakan dalam jurnal sesi sewa.",
+    th: "การชำระเงินมัดจำ (DP) ไม่สามารถแก้ไขอัตโนมัติได้ — บันทึกแยกเป็นหนี้สินแล้วและอาจใช้ในรายการบัญชีของเซสชันเช่าแล้ว",
+    fil: "Ang bayad na DP (deposito) ay hindi maaaring awtomatikong itama — hiwalay na naitala bilang liability at maaaring nagamit na sa journal ng rental session.",
+    vi: "Thanh toán đặt cọc (DP) không thể tự động sửa — đã được ghi riêng là nợ phải trả và có thể đã dùng trong bút toán phiên thuê.",
+  },
 });

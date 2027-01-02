@@ -5,6 +5,8 @@ import { resyncOrderJournal } from "../reconciliation-resync";
 import { getMappedAccountId } from "../account-mapping";
 import { logAudit } from "@/lib/audit/log";
 import { journalEntries } from "@/db/schema";
+import { computeTrialBalance } from "../reports";
+import { outletDateYmd } from "@/lib/time/outlet-time";
 import {
   auditCashPostings,
   findDuplicateJournals,
@@ -33,10 +35,12 @@ import { auditCashBankAccounts } from "./cash-accounts";
 import { auditPayablesLedger } from "./payables";
 import { findInventoryTimingCorrections, findMispostedStockReversals, fixInventoryTimingCorrections, fixMispostedStockReversals } from "./stock-reversal";
 import { findMisdatedPurchasePayments, fixMisdatedPurchasePayments } from "./payment-dates";
+import { findVoidedDeposits, fixVoidedDeposits } from "./deposit-trace";
 export * from "./payment-dates";
 export * from "./stock-reversal";
 export * from "./payables";
 export * from "./cash-accounts";
+export * from "./deposit-trace";
 
 /*
  * Audit Accounting (tab "Audit") — pemeriksaan mandiri pembukuan outlet dengan prinsip
@@ -67,7 +71,8 @@ export type AuditCode =
   | "payables_ledger"
   | "shift_reviews"
   | "unclosed_periods"
-  | "income_tax";
+  | "income_tax"
+  | "voided_deposits";
 
 export interface AuditItem {
   label: string;
@@ -94,28 +99,48 @@ const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const cap = <T,>(xs: T[]) => xs.slice(0, 100);
 
 export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]> {
-  const [dups, unbalanced, revived, links, gaps, cash, overpaid, contra, inventory, aged, noCost, reviews, periods, tax, mapping, isolation, cashBank, payablesLedger, misposts, invTiming, misdatedPays] = await Promise.all([
-    findDuplicateJournals(outletId),
+  // ---- Batch 1: pre-compute shared trial balances (eliminates 3 redundant recursive CTEs) ----
+  const year = outletDateYmd(new Date()).slice(0, 4);
+  const [tb, yearTb] = await Promise.all([
+    computeTrialBalance(outletId),
+    computeTrialBalance(outletId, `${year}-01-01`, `${year}-12-31T23:59:59.999Z`),
+  ]);
+
+  // ---- Batch 2: lightweight queries + TB-dependent checks (no heavy recursive CTEs) ----
+  const [
+    unbalanced, aged, noCost, reviews, periods, overpaid, mapping,
+    contra, inventory, tax, payablesLedger,
+  ] = await Promise.all([
     findUnbalancedJournals(outletId),
-    findRevivedChains(outletId),
-    planReversalLinks(outletId),
-    findReceivableGaps(outletId),
-    auditCashPostings(outletId),
-    findOverpaidPurchaseInvoices(outletId),
-    findContraBalances(outletId),
-    checkInventoryValuation(outletId),
     findAgedReceivables(outletId),
     findProductsSoldWithoutCost(outletId),
     countPendingShiftReviews(outletId),
     findUnclosedPastPeriods(outletId),
-    checkIncomeTax(outletId),
+    findOverpaidPurchaseInvoices(outletId),
     checkAccountMappings(outletId),
+    findContraBalances(outletId, tb),
+    checkInventoryValuation(outletId, tb),
+    checkIncomeTax(outletId, yearTb),
+    auditPayablesLedger(outletId, tb),
+  ]);
+
+  // ---- Batch 3: heavy CTE queries (recursive CTEs, complex joins) ----
+  const [dups, revived, links, gaps, isolation] = await Promise.all([
+    findDuplicateJournals(outletId),
+    findRevivedChains(outletId),
+    planReversalLinks(outletId),
+    findReceivableGaps(outletId),
     findIsolationBreaches(outletId),
+  ]);
+
+  // ---- Batch 4: queries with many secondary queries / own recursive CTEs ----
+  const [cash, cashBank, misposts, invTiming, misdatedPays, voidedDeps] = await Promise.all([
+    auditCashPostings(outletId),
     auditCashBankAccounts(outletId),
-    auditPayablesLedger(outletId),
     findMispostedStockReversals(outletId),
     findInventoryTimingCorrections(outletId),
     findMisdatedPurchasePayments(outletId),
+    findVoidedDeposits(outletId),
   ]);
 
   const checks: AuditCheck[] = [];
@@ -314,6 +339,27 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
       ? {
           label: "Kembalikan ke tanggal asli",
           confirm: `Kembalikan ${misdatedPays.length} pembayaran hutang supplier (${rp(misdatedTotal)}) ke tanggal pelunasan aslinya? Jurnal pembayaran dibatalkan dan dicatat ulang pada tanggal itu; nominal, metode, dan akun kas tidak berubah.`,
+        }
+      : undefined,
+  });
+
+  const voidedDepTotal = voidedDeps.reduce((s, d) => s + d.amount, 0);
+  checks.push({
+    code: "voided_deposits",
+    group: "integritas",
+    title: "Jurnal deposit (DP) ter-void oleh koreksi order",
+    why: "Koreksi order yang memakai deposit pernah ikut membatalkan jurnal penerimaan deposit (DEP-xxx) karena keduanya berbagi sourceId/sourceType. Deposit yang ter-void tanpa diposting ulang membuat saldo Deposit Pelanggan (2131) menjadi minus — liabilitas terdebit dua kali (void DEP + pemakaian order) tanpa kredit pengganti.",
+    status: voidedDeps.length ? "error" : "ok",
+    summary: voidedDeps.length
+      ? `${voidedDeps.length} jurnal deposit ter-void tanpa pengganti — saldo 2131 minus ${rp(voidedDepTotal)}`
+      : "Tidak ada jurnal deposit yang ter-void oleh koreksi order.",
+    count: voidedDeps.length,
+    amount: voidedDepTotal,
+    items: cap(voidedDeps).map((d) => ({ label: d.reference, detail: `${d.entryDate.slice(0, 10)} — ${d.description}`, amount: d.amount })),
+    fix: voidedDeps.length
+      ? {
+          label: "Kembalikan jurnal deposit",
+          confirm: `Buat ${voidedDeps.length} jurnal koreksi KOREKSI-DEP-xxx (Dr Kas/Bank, Cr 2131) senilai ${rp(voidedDepTotal)} untuk mengembalikan penerimaan deposit yang ter-void? Saldo kas dan Deposit Pelanggan kembali benar.`,
         }
       : undefined,
   });
@@ -535,6 +581,10 @@ export async function applyAuditFix(outletId: string, code: AuditCode, staffUser
     const r = await fixMisdatedPurchasePayments(outletId);
     changed = r.changed;
     message = `${r.changed} pembayaran (${rp(r.amount)}) dikembalikan ke tanggal pelunasan aslinya.`;
+  } else if (code === "voided_deposits") {
+    const r = await fixVoidedDeposits(outletId, staffUserId);
+    changed = r.changed;
+    message = `${r.changed} jurnal koreksi deposit dibuat — ${rp(r.amount)} kas & Deposit Pelanggan dipulihkan.`;
   } else if (code === "inventory_valuation") {
     const inv = await checkInventoryValuation(outletId);
     const diff = inv.difference;

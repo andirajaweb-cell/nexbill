@@ -80,6 +80,14 @@ export async function reverseOrderJournalForCorrection(tx: DbOrTx, orderId: stri
    * Jurnal pelunasan piutang (sourceType "receivable_payment") tetap ditangani terpisah di bawah,
    * karena sourceId-nya adalah id receivable, bukan id order.
    */
+  /*
+   * BUG FIX 2027-01-02: Jurnal deposit (DEP-xxx) diposting postDepositJournal dengan sourceType
+   * "rental" dan sourceId = orderId — filter lama menangkapnya karena keduanya cocok. Void jurnal
+   * deposit TANPA repost (postDepositJournal punya idempotency guard di depositJournalEntryId yang
+   * sudah set) menyebabkan 2131 terdebit ganda: void DEP = Dr 2131, repost ORDER = Dr 2131 lagi,
+   * tanpa Cr 2131 yang menggantikan DEP yang di-void. Hasil: Deposit Pelanggan bernilai minus di
+   * Neraca meskipun sudah tidak ada gantungan. Exclude entri yang reference-nya 'DEP-%'.
+   */
   const liveEntries = await tx
     .select()
     .from(journalEntries)
@@ -88,7 +96,8 @@ export async function reverseOrderJournalForCorrection(tx: DbOrTx, orderId: stri
         eq(journalEntries.sourceId, orderId),
         inArray(journalEntries.sourceType, ["rental", "pos"]),
         eq(journalEntries.status, "posted"),
-        sql`${journalEntries.description} not like '[VOID]%'`
+        sql`${journalEntries.description} not like '[VOID]%'`,
+        sql`${journalEntries.reference} not like 'DEP-%'`
       )
     );
 

@@ -139,3 +139,77 @@ export async function correctPayment(orderId: string, paymentId: string, updates
 
   return outcome;
 }
+
+/**
+ * Adds a new payment split to an existing order as a correction — e.g. when a split was
+ * accidentally omitted, or the owner wants to record an additional payment method that was actually
+ * used. This is NOT the normal checkout flow (initiatePayment) — it's an owner-only correction
+ * that inserts a payment row with status "success" immediately and voids+reposts the journal.
+ *
+ * The payment is recorded with `kind: "sale"` — deposit-type additions are not supported here.
+ * After adding, order status is re-derived from the new payment totals.
+ */
+export async function addCorrectionPayment(
+  orderId: string,
+  method: string,
+  amount: number,
+  staffUserId: string | undefined,
+) {
+  if (!method || !method.trim()) throw new Error("Metode pembayaran wajib diisi.");
+  if (!Number.isFinite(amount) || amount <= 0) throw new Error("Nominal pembayaran harus lebih dari 0.");
+
+  const outcome = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${orderId}))`);
+
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) throw new Error("Order tidak ditemukan.");
+    if (order.status === "cancelled") throw new Error("Transaksi ini sudah dibatalkan.");
+
+    const reason = `Tambah pembayaran: ${method} Rp${Math.round(amount).toLocaleString("id-ID")}`;
+    const { reversedReceivable } = await reverseOrderJournalForCorrection(tx, orderId, reason);
+
+    const [newPayment] = await tx
+      .insert(payments)
+      .values({
+        orderId,
+        method: method.trim(),
+        amount: Math.round(amount),
+        status: "success",
+        paidAt: new Date().toISOString(),
+        confirmedBy: staffUserId ?? null,
+        kind: "sale",
+        feeAmount: 0,
+        rawResponse: "{}",
+      })
+      .returning();
+
+    return { paymentId: newPayment.id, method: method.trim(), amount: Math.round(amount), reversedReceivable };
+  });
+
+  // Repost journal outside the transaction (same reasoning as correctPayment above)
+  await postSalesJournal(orderId);
+
+  // Re-derive order status
+  const [freshOrder] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+  if (freshOrder) {
+    const successPayments = await db.select({ amount: payments.amount }).from(payments).where(and(eq(payments.orderId, orderId), eq(payments.status, "success")));
+    const paidTotal = successPayments.reduce((s, p) => s + p.amount, 0);
+    if (paidTotal > 0) {
+      const fullyPaid = paidTotal >= freshOrder.total - 0.5;
+      const newStatus = fullyPaid ? "paid" : "partial";
+      if (newStatus !== freshOrder.status) {
+        await db.update(orders).set({ status: newStatus }).where(eq(orders.id, orderId));
+      }
+    }
+  }
+
+  await logAudit({
+    staffUserId,
+    action: "add_correction_payment",
+    entityType: "payment",
+    entityId: outcome.paymentId,
+    after: { orderId, method: outcome.method, amount: outcome.amount },
+  });
+
+  return outcome;
+}

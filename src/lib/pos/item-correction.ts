@@ -1,10 +1,10 @@
 import { db } from "@/db/client";
-import { orders, orderItems, rentalSessions, payments } from "@/db/schema";
+import { orders, orderItems, products, rentalSessions, payments } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { postSalesJournal } from "@/lib/accounting/postings";
 import { reverseOrderJournalForCorrection } from "@/lib/accounting/order-journal-correction";
 import { recomputeBillTotals } from "@/lib/pos/bill";
-import { restockForItem } from "@/lib/inventory/stock";
+import { restockForItem, deductStockForItem } from "@/lib/inventory/stock";
 import { logAudit } from "@/lib/audit/log";
 
 /**
@@ -113,4 +113,116 @@ export async function deleteOrderItem(orderId: string, orderItemId: string, staf
   });
 
   return { orderId, orderItemId, deletedItem: outcome.deletedItem };
+}
+
+/**
+ * Replaces the PRODUCT on an existing order item — e.g. a cashier who selected the wrong product
+ * at checkout ("Indomie Goreng" instead of "Indomie Kuah") and the owner needs to fix it after
+ * the order is already paid. Same void+repost pattern as deleteOrderItem above.
+ *
+ * HOW IT WORKS: advisory lock → validate → reverseOrderJournalForCorrection → restock old product
+ * (if tracked) → update orderItems row with new product's details → deduct new product stock (if
+ * tracked) → commit → recomputeBillTotals → postSalesJournal → re-derive order status → audit.
+ *
+ * Only works on non-rental, non-cancelled items. Rental items have their own "Koreksi Nominal"
+ * flow and cannot simply be swapped for a different product.
+ */
+export async function replaceOrderItem(
+  orderId: string,
+  orderItemId: string,
+  newProductId: string,
+  newQty: number | undefined,
+  staffUserId: string | undefined,
+) {
+  // Look up the new product OUTSIDE the transaction so we don't hold the advisory lock while
+  // doing a potentially slow products-table read (same pattern as initiatePayment's gateway call).
+  const [newProduct] = await db.select().from(products).where(eq(products.id, newProductId)).limit(1);
+  if (!newProduct) throw new Error("Produk pengganti tidak ditemukan.");
+
+  const outcome = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${orderId}))`);
+
+    const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    if (!order) throw new Error("Transaksi tidak ditemukan.");
+    if (order.status === "cancelled") throw new Error("Transaksi ini sudah dibatalkan.");
+
+    const [item] = await tx.select().from(orderItems).where(and(eq(orderItems.id, orderItemId), eq(orderItems.orderId, orderId))).limit(1);
+    if (!item) throw new Error("Item ini tidak ditemukan pada transaksi ini.");
+    if (item.kitchenStatus === "cancelled") throw new Error("Item ini sudah dihapus sebelumnya.");
+    if (item.itemType === "rental") throw new Error("Item rental tidak bisa diganti produk — gunakan Koreksi Nominal.");
+
+    const qty = newQty ?? item.qty;
+    if (qty <= 0) throw new Error("Jumlah harus lebih dari 0.");
+
+    const oldDescription = item.description;
+    const oldProductId = item.productId;
+    const oldLineTotal = item.lineTotal;
+
+    const reason = `Ganti produk: ${oldDescription} -> ${newProduct.name} (Rp${Math.round(newProduct.price * qty).toLocaleString("id-ID")})`;
+    const { hadSalesEntry, reversedReceivable } = await reverseOrderJournalForCorrection(tx, orderId, reason);
+
+    // Restock old product
+    if (oldProductId) {
+      await restockForItem(oldProductId, item.qty, orderId, "Ganti produk (koreksi transaksi)", tx, staffUserId);
+    }
+
+    // Update the order item row with new product details
+    const newLineTotal = Math.round(newProduct.price * qty);
+    await tx
+      .update(orderItems)
+      .set({
+        productId: newProductId,
+        description: newProduct.name,
+        unitPrice: newProduct.price,
+        qty,
+        lineTotal: newLineTotal,
+        itemType: "product",
+      })
+      .where(eq(orderItems.id, orderItemId));
+
+    // Deduct stock for new product
+    await deductStockForItem(newProductId, qty, orderId, staffUserId, tx);
+
+    return {
+      reposted: hadSalesEntry || !!reversedReceivable,
+      oldDescription,
+      oldProductId,
+      oldLineTotal,
+      newDescription: newProduct.name,
+      newProductId,
+      newLineTotal,
+      qty,
+      reversedReceivable,
+    };
+  });
+
+  await recomputeBillTotals(orderId);
+  if (outcome.reposted) {
+    await postSalesJournal(orderId);
+  }
+
+  // Re-derive status from payments vs the new total
+  const [freshOrder] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+  if (freshOrder) {
+    const successPayments = await db.select({ amount: payments.amount }).from(payments).where(and(eq(payments.orderId, orderId), eq(payments.status, "success")));
+    const paidTotal = successPayments.reduce((s, p) => s + p.amount, 0);
+    if (paidTotal > 0) {
+      const fullyPaid = paidTotal >= freshOrder.total - 0.5;
+      const newStatus = fullyPaid ? "paid" : "partial";
+      if (newStatus !== freshOrder.status) {
+        await db.update(orders).set({ status: newStatus }).where(eq(orders.id, orderId));
+      }
+    }
+  }
+
+  await logAudit({
+    staffUserId,
+    action: "replace_order_item",
+    entityType: "order_item",
+    entityId: orderItemId,
+    before: { orderId, description: outcome.oldDescription, productId: outcome.oldProductId, lineTotal: outcome.oldLineTotal },
+    after: { orderId, description: outcome.newDescription, productId: outcome.newProductId, lineTotal: outcome.newLineTotal, qty: outcome.qty },
+  });
+
+  return { orderId, orderItemId, old: { description: outcome.oldDescription, lineTotal: outcome.oldLineTotal }, new: { description: outcome.newDescription, lineTotal: outcome.newLineTotal } };
 }
