@@ -35,6 +35,7 @@ registerDict({
   "nav.promo": { id: "Promo & Paket", en: "Promos & Packages", ms: "Promosi & Pakej", th: "โปรโมชั่นและแพ็กเกจ", fil: "Promo at Package", vi: "Khuyến mãi & Gói" },
   "nav.membership": { id: "Membership & CRM", en: "Membership & CRM", ms: "Keahlian & CRM", th: "สมาชิกและ CRM", fil: "Membership & CRM", vi: "Thành viên & CRM" },
   "nav.shift": { id: "Shift & Kasir", en: "Shift & Cashier", ms: "Syif & Juruwang", th: "กะและแคชเชียร์", fil: "Shift at Cashier", vi: "Ca làm & Thu ngân" },
+  "nav.cctv": { id: "CCTV", en: "CCTV", ms: "CCTV", th: "กล้องวงจรปิด", fil: "CCTV", vi: "CCTV" },
   "nav.devices": { id: "Kontrol Perangkat", en: "Device Control", ms: "Kawalan Peranti", th: "ควบคุมอุปกรณ์", fil: "Kontrol ng Device", vi: "Điều khiển thiết bị" },
   "nav.payments": { id: "Pembayaran", en: "Payments", ms: "Pembayaran", th: "การชำระเงิน", fil: "Mga Bayad", vi: "Thanh toán" },
   "nav.billing": { id: "Langganan", en: "Subscription", ms: "Langganan", th: "การสมัครสมาชิก", fil: "Subscription", vi: "Gói đăng ký" },

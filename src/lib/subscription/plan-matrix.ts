@@ -1,3 +1,4 @@
+import { CCTV_PUBLIC } from "@/lib/cctv/protocol";
 import { TIER_FEATURES, TIER_INCLUDES_AI, type PlanFeature, type PlanTier } from "./pricing";
 
 /**
@@ -29,6 +30,8 @@ export interface MatrixRowDef {
   text?: Record<PlanTier, T6>;
   /** AI: Pro termasuk, Starter lewat add-on (TIER_INCLUDES_AI). */
   ai?: true;
+  /** Sudah ada di kode tetapi belum dirilis — tidak ditampilkan di nexbill.id. */
+  unreleased?: boolean;
 }
 
 export interface MatrixGroupDef {
@@ -126,6 +129,19 @@ export const PLAN_MATRIX: MatrixGroupDef[] = [
           "Business Calendar: BMKG weather forecast + iskedyul ng football + mga pista opisyal + academic calendar + insight kung dagsa/matumal"
         ),
       },
+      {
+        key: "cctv",
+        feature: "cctv",
+        unreleased: !CCTV_PUBLIC,
+        label: t6(
+          "CCTV outlet di dashboard: layar split sampai 16 kamera + jendela terpisah",
+          "Outlet CCTV in the dashboard: split screen up to 16 cameras + separate window",
+          "CCTV outlet di papan pemuka: skrin belah sehingga 16 kamera + tetingkap berasingan",
+          "กล้องวงจรปิดในแดชบอร์ด: แบ่งหน้าจอได้ถึง 16 กล้อง + หน้าต่างแยก",
+          "CCTV cửa hàng trên bảng điều khiển: chia màn hình tới 16 camera + cửa sổ riêng",
+          "CCTV ng outlet sa dashboard: split screen hanggang 16 camera + hiwalay na window"
+        ),
+      },
       { key: "anti_fraud", feature: "anti_fraud", label: t6("Deteksi shift berisiko otomatis", "Automatic risky-shift detection", "Pengesanan syif berisiko automatik", "ตรวจจับกะที่มีความเสี่ยงอัตโนมัติ", "Tự động phát hiện ca rủi ro", "Awtomatikong pagtukoy ng delikadong shift") },
       {
         key: "telegram_support",
@@ -187,6 +203,6 @@ export function resolvePlanMatrix(lang: MatrixLang, vars: { minUnits: number; mu
   return PLAN_MATRIX.map((g) => ({
     key: g.key,
     label: g.label[lang],
-    rows: g.rows.map((r) => ({ key: r.key, label: fill(r.label[lang], v), starter: cellFor(r, "starter", lang, v), pro: cellFor(r, "pro", lang, v) })),
+    rows: g.rows.filter((r) => !r.unreleased).map((r) => ({ key: r.key, label: fill(r.label[lang], v), starter: cellFor(r, "starter", lang, v), pro: cellFor(r, "pro", lang, v) })),
   }));
 }

@@ -62,6 +62,7 @@
 import type { RelayAction, RelayCapability, RelayPlugType, TvPlatform } from "./capabilities";
 import type { RelayLocalConfigMessage, RelayLocalConfigRequest, RelayLocalInfo } from "./local-control";
 import type { RelayPcParams, RelayPcResult } from "@/lib/pc-agent/protocol";
+import type { RelayCctvParams, RelayCctvResult } from "@/lib/cctv/protocol";
 
 // WebSocket port: agents connect here (outbound from the outlet).
 export const RELAY_WS_PORT = Number(process.env.RELAY_WS_PORT || 8081);
@@ -177,6 +178,8 @@ export interface RelayCommandMessage {
   plugType?: RelayPlugType;
   /** v1.9: parameter aksi pc* (NEXBILL PC Agent), sudah divalidasi hub (validatePcDispatch). */
   pc?: RelayPcParams;
+  /** v1.10: parameter aksi cctv*, sudah divalidasi hub (validateCctvDispatch). */
+  cctv?: RelayCctvParams;
 }
 
 /** Info TV dari action "getTvInfo". */
@@ -202,6 +205,8 @@ export interface RelayResultMessage {
   info?: RelayTvInfo;
   /** v1.9: hasil aksi pc* (status kunci, hasil pairing, PC yang ditemukan). */
   pc?: RelayPcResult;
+  /** v1.10: hasil aksi cctv* (lib/cctv/protocol.ts). */
+  cctv?: RelayCctvResult;
 }
 
 /** Agent -> Hub heartbeat / Hub -> Agent reply. */
@@ -243,6 +248,8 @@ export interface RelayDispatchRequest {
   plugType?: RelayPlugType;
   /** v1.9: parameter aksi pc* (lib/pc-agent/protocol.ts). */
   pc?: RelayPcParams;
+  /** v1.10: parameter aksi cctv* (lib/cctv/protocol.ts). */
+  cctv?: RelayCctvParams;
 }
 
 /**
@@ -270,4 +277,5 @@ export interface RelayDispatchResponse {
   code?: RelayDispatchErrorCode;
   info?: RelayTvInfo;
   pc?: RelayPcResult;
+  cctv?: RelayCctvResult;
 }

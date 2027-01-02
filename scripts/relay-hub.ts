@@ -65,6 +65,7 @@ import {
 } from "../src/lib/relay/config";
 import { parseLocalInfo } from "../src/lib/relay/local-control";
 import { isPcRelayAction, validatePcDispatch, type RelayPcParams } from "../src/lib/pc-agent/protocol";
+import { isCctvRelayAction, validateCctvDispatch, type RelayCctvParams } from "../src/lib/cctv/protocol";
 import { mergeLocalInfoJson, sanitizeTvReport } from "../src/lib/relay/tv-discovery";
 import { buildLocalConfigForAgent } from "../src/lib/relay/local-config-service";
 import { describeClose, formatDuration, heartbeatExpired } from "../src/lib/relay/connection-diagnostics";
@@ -443,7 +444,7 @@ wss.on("connection", (ws) => {
         clearTimeout(pending.timer);
         pendingByCommandId.delete(msg.id);
         agent.pendingIds.delete(msg.id);
-        pending.resolve({ ok: msg.ok, state: msg.state, error: msg.error, info: msg.info, ...(msg.pc ? { pc: msg.pc } : {}) });
+        pending.resolve({ ok: msg.ok, state: msg.state, error: msg.error, info: msg.info, ...(msg.pc ? { pc: msg.pc } : {}), ...(msg.cctv ? { cctv: msg.cctv } : {}) });
       }
       return;
     }
@@ -546,6 +547,19 @@ const httpServer = createServer((req, res) => {
       payload = { relayAgentToken: payload.relayAgentToken, action: payload.action, ip: pcCheck.ip, port: pcCheck.port };
     }
 
+    // 2a'. v1.10: CCTV. Alamat kamera divalidasi ketat (skema kamera + IP LAN) — go2rtc di PC outlet juga
+    //      mengenal sumber yang menjalankan program, jadi alamat bebas tidak pernah diteruskan.
+    let cctvFields: { cctv?: RelayCctvParams } = {};
+    if (isCctvRelayAction(payload.action)) {
+      const check = validateCctvDispatch(payload.action, payload.cctv);
+      if (!check.ok) {
+        reply({ ok: false, code: "INVALID_PARAMS", error: check.error });
+        return;
+      }
+      cctvFields = { cctv: check.cctv };
+      payload = { relayAgentToken: payload.relayAgentToken, action: payload.action, ip: "", port: 0 };
+    }
+
     // 2b. v1.6: TV Samsung/LG (tvPlatform) hanya untuk agent yang melaporkan "smart_tv_lan". Agent
     //     lama yang menerima tvPlatform akan mengabaikannya dan mencoba ADB ke TV Samsung/LG — gagal
     //     dengan pesan yang membingungkan — jadi hub menolaknya lebih dulu dengan pesan yang jelas.
@@ -615,7 +629,7 @@ const httpServer = createServer((req, res) => {
     // IP di luar jaringan lokal hanya DICATAT di tahap ini, tidak ditolak. Agent v1.2 yang akan
     // menolaknya. Menolak di hub sekarang bisa memutus outlet yang setup-nya berjalan dengan IP
     // tak lazim, padahal tahap 1 dijanjikan tidak mengubah perilaku apa pun di outlet.
-    if (!pcFields.pc && !isPrivateLanIPv4(payload.ip)) {
+    if (!pcFields.pc && !cctvFields.cctv && !isPrivateLanIPv4(payload.ip)) {
       console.warn(`[relay-hub] PERHATIAN: perintah "${payload.action}" untuk IP ${payload.ip} (outlet ${agent.outletId}) — bukan IP jaringan lokal. Agent v1.2 akan menolak ini.`);
     }
 
@@ -639,6 +653,7 @@ const httpServer = createServer((req, res) => {
         ...smartTv,
         ...(plugType ? { plugType } : {}),
         ...pcFields,
+        ...cctvFields,
       });
     });
 

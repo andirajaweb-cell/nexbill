@@ -122,6 +122,7 @@ registerDict({
   "plan.feature.anti_fraud": { id: "Kontrol Anti-Fraud", en: "Anti-Fraud Controls", ms: "Kawalan Anti-Penipuan", th: "ระบบป้องกันการทุจริต", fil: "Anti-Fraud na Kontrol", vi: "Kiểm soát chống gian lận" },
   "plan.feature.multi_outlet": { id: "Multi-Cabang", en: "Multi-Branch", ms: "Pelbagai Cawangan", th: "หลายสาขา", fil: "Multi-Branch", vi: "Nhiều chi nhánh" },
   "plan.feature.activity_calendar": { id: "Kalender Bisnis", en: "Business Calendar", ms: "Kalendar Perniagaan", th: "ปฏิทินธุรกิจ", fil: "Business Calendar", vi: "Lịch kinh doanh" },
+  "plan.feature.cctv": { id: "CCTV Outlet", en: "Outlet CCTV", ms: "CCTV Outlet", th: "กล้องวงจรปิดของร้าน", fil: "CCTV ng Outlet", vi: "CCTV cửa hàng" },
   "plan.feature.home_rental": { id: "Rental ke Rumah", en: "Home Rental", ms: "Sewa ke Rumah", th: "เช่ากลับบ้าน", fil: "Home Rental", vi: "Cho thuê tại nhà" },
   "plan.antiFraudLocked": {
     id: "Deteksi shift berisiko otomatis termasuk paket Pro — di paket Starter ambang ini disimpan tapi shift tidak ditandai.",

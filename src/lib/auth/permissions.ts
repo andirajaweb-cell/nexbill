@@ -26,6 +26,7 @@ export type Permission =
   | "view_reports"
   | "view_transactions" // Pusat Transaksi (daftar + detail) HANYA LIHAT — edit/hapus/tandai lunas tetap Owner/Superuser
   | "manage_devices"
+  | "view_cctv" // menonton CCTV outlet; menambah/mengubah kamera tetap butuh manage_devices
   | "kitchen_display"
   | "manage_admin_data" // generic CRUD panel across master tables
   | "manage_expenses" // create/edit/submit/pay-if-under-threshold expenses
@@ -66,7 +67,7 @@ export const PERMISSION_GROUPS: { group: string; groupKey: string; permissions: 
     groupKey: "staff.permGroup.accounting",
     permissions: ["view_accounting", "post_manual_journal", "manage_coa", "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "close_period", "reopen_period"],
   },
-  { group: "Laporan & Perangkat", groupKey: "staff.permGroup.reports", permissions: ["view_reports", "manage_devices"] },
+  { group: "Laporan & Perangkat", groupKey: "staff.permGroup.reports", permissions: ["view_reports", "manage_devices", "view_cctv"] },
 ];
 
 export const ALL_PERMISSIONS: Permission[] = PERMISSION_GROUPS.flatMap((g) => g.permissions);
@@ -86,6 +87,7 @@ export const PERMISSION_LABEL: Record<Permission, string> = {
   view_reports: "Lihat Laporan",
   view_transactions: "Lihat Pusat Transaksi (tanpa edit/hapus)",
   manage_devices: "Kontrol Perangkat",
+  view_cctv: "Lihat CCTV Outlet",
   kitchen_display: "Akses Kitchen Display",
   manage_admin_data: "Akses Panel Admin Data",
   manage_expenses: "Kelola Expense (buat/bayar di bawah ambang batas)",
@@ -123,6 +125,7 @@ export const PERMISSION_LABEL_KEY: Record<Permission, string> = {
   view_reports: "staff.permission.viewReports",
   view_transactions: "staff.permission.viewTransactions",
   manage_devices: "staff.permission.manageDevices",
+  view_cctv: "staff.permission.viewCctv",
   kitchen_display: "staff.permission.kitchenDisplay",
   manage_admin_data: "staff.permission.manageAdminData",
   manage_expenses: "staff.permission.manageExpenses",
@@ -161,7 +164,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   superuser: [
     "view_dashboard_owner", "manage_staff", "view_accounting", "post_manual_journal",
     "void_order_direct", "refund_order", "approve_requests", "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "permanently_delete_purchase_history",
-    "view_reports", "view_transactions", "manage_devices", "manage_admin_data", "kitchen_display",
+    "view_reports", "view_transactions", "manage_devices", "view_cctv", "manage_admin_data", "kitchen_display",
     "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "manage_settings", "manage_bookings", "manage_ppob", "manage_coa", "manage_other_income",
     "manage_home_rental", "manage_feature_flags", "manage_membership", "manage_marketplace", "manage_cash_deposit", "void_cash_deposit", "close_period", "reopen_period",
   ],
@@ -171,13 +174,13 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   owner: [
     "view_dashboard_owner", "manage_staff", "view_accounting", "post_manual_journal",
     "void_order_direct", "refund_order", "approve_requests", "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "permanently_delete_purchase_history",
-    "view_reports", "view_transactions", "manage_devices", "manage_admin_data", "kitchen_display",
+    "view_reports", "view_transactions", "manage_devices", "view_cctv", "manage_admin_data", "kitchen_display",
     "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "manage_settings", "manage_bookings", "manage_ppob", "manage_coa", "manage_other_income",
     "manage_home_rental", "manage_feature_flags", "manage_membership", "manage_marketplace", "manage_cash_deposit", "void_cash_deposit", "close_period", "reopen_period",
   ],
   manager: [
     "view_dashboard_owner", "view_accounting", "void_order_direct", "refund_order", "approve_requests",
-    "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "view_reports", "view_transactions", "manage_devices",
+    "manage_pricing_promo", "manage_inventory_purchasing", "manage_supplier_purchase_history", "view_reports", "view_transactions", "manage_devices", "view_cctv",
     "manage_expenses", "approve_expenses", "void_expense", "manage_assets", "manage_bookings", "manage_ppob", "manage_other_income",
     "manage_home_rental", "manage_membership", "manage_marketplace", "manage_cash_deposit", "void_cash_deposit",
   ],
@@ -193,7 +196,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<StaffRole, Permission[]> = {
   // manage_cash_deposit lets a supervisor record their own pickup on the spot, since they're one
   // of the four roles a cashier can name as the receiver — but not void_cash_deposit, same trust
   // tier as manage_expenses (which supervisor also lacks).
-  supervisor: ["approve_requests", "manage_pricing_promo", "manage_supplier_purchase_history", "view_reports", "view_transactions", "manage_devices", "manage_bookings", "manage_home_rental", "manage_membership", "manage_cash_deposit"],
+  supervisor: ["approve_requests", "manage_pricing_promo", "manage_supplier_purchase_history", "view_reports", "view_transactions", "manage_devices", "view_cctv", "manage_bookings", "manage_home_rental", "manage_membership", "manage_cash_deposit"],
   // Can create + pay expenses under the outlet's approval threshold directly, handle
   // the front-desk booking flow, and record PPOB sales (top-up/token/pulsa/tarik tunai)
   // at the counter — this is core cashier-facing work, not a manager-gated action.

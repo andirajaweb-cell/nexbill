@@ -23,7 +23,7 @@ const DASHBOARD_HOST = "dashboard.nexbill.id";
 
 // Prefixes that only make sense on the dashboard host. Redirected here (rather than left to
 // 404) so old links/bookmarks to nexbill.id/login etc. from before the split still work.
-const APP_PATH_PREFIXES = ["/dashboard", "/platform-admin", "/login", "/daftar", "/reset-password", "/lupa-password"];
+const APP_PATH_PREFIXES = ["/dashboard", "/cctv", "/platform-admin", "/login", "/daftar", "/reset-password", "/lupa-password"];
 
 export function middleware(req: NextRequest) {
   const host = req.headers.get("host")?.split(":")[0] ?? "";
@@ -65,7 +65,7 @@ export function middleware(req: NextRequest) {
   // all. Real signature verification still happens in getSession()/requireRole() (session.ts).
   // Kept as a 307 (temporary) — unlike the host-split redirects above, this one is conditional on
   // auth state, not a permanent fact about the URL, so caches must not memorize it.
-  if (pathname.startsWith("/dashboard")) {
+  if (pathname.startsWith("/dashboard") || pathname === "/cctv") {
     const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     if (!token) {
       const loginUrl = new URL("/login", req.url);
@@ -94,6 +94,7 @@ export const config = {
     "/api/asset-purchases/:path*",
     "/api/ppob/:path*",
     "/api/home-rental/:path*",
+    "/api/cctv/:path*",
     "/api/outlets",
   ],
 };

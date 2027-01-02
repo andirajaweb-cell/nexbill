@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 import {
+  Cctv,
   CloudSun,
   Lock,
   LayoutDashboard,
@@ -63,6 +64,7 @@ const NAV_ICONS: Record<string, typeof LayoutDashboard> = {
   "/dashboard/membership": Users,
   "/dashboard/shift": Wallet,
   "/dashboard/devices": Radio,
+  "/dashboard/cctv": Cctv,
   "/dashboard/payments": CreditCard,
   "/dashboard/billing": BillingIcon,
   "/dashboard/rekomendasi-produk": Gift,

@@ -7,6 +7,7 @@
  * bingung. Halaman tetap dijaga di server; ini soal apa yang ditawarkan di menu.
  */
 import type { Permission } from "@/lib/auth/permissions";
+import { CCTV_PUBLIC } from "@/lib/cctv/protocol";
 
 export type NavGroup = "operations" | "customers" | "finance" | "devices" | "growth" | "admin";
 
@@ -54,6 +55,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard/billing", key: "nav.billing", group: "finance", anyOf: ["manage_settings"] },
 
   { href: "/dashboard/devices", key: "nav.devices", group: "devices", anyOf: ["manage_devices"] },
+  { href: "/dashboard/cctv", key: "nav.cctv", group: "devices", anyOf: ["view_cctv"] },
   { href: "/dashboard/maintenance", key: "nav.maintenance", group: "devices", anyOf: ["manage_devices", "manage_assets", "approve_requests"] },
 
   { href: "/dashboard/kalender-bisnis", key: "nav.activityCalendar", group: "growth", anyOf: ["view_reports"] },
@@ -92,6 +94,7 @@ export function visibleNav(ctx: NavContext): { group: (typeof NAV_GROUPS)[number
     if (it.href === "/dashboard/home-rental" && !ctx.homeRentalEnabled) return false;
     if (it.href === "/dashboard/ppob" && !ctx.ppobEnabled) return false;
     if (it.href === "/dashboard/rentalPC" && !ctx.pcRentalEnabled) return false;
+    if (it.href === "/dashboard/cctv" && !CCTV_PUBLIC) return false;
     if (superuser) return true;
     if (kitchenOnly) return KITCHEN_ONLY.has(it.href);
     // AI Business Assistant: Owner/Superuser saja (assertAiRoleAllowed di server).

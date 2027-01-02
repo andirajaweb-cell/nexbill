@@ -21,12 +21,13 @@
  */
 
 import { PC_RELAY_ACTIONS } from "@/lib/pc-agent/protocol";
+import { CCTV_MIN_AGENT_VERSION, CCTV_RELAY_ACTIONS } from "@/lib/cctv/protocol";
 
 /**
  * Setiap perintah yang dikenal hub. Perintah di luar daftar ini DITOLAK hub, tidak diteruskan.
  * v1.9: aksi `pc*` untuk NEXBILL PC Agent (seat PC gaming/warnet) — lihat lib/pc-agent/protocol.ts.
  */
-export const RELAY_ACTIONS = ["turnOn", "turnOff", "getState", "openScreensaver", "switchHdmi", "getTvInfo", ...PC_RELAY_ACTIONS] as const;
+export const RELAY_ACTIONS = ["turnOn", "turnOff", "getState", "openScreensaver", "switchHdmi", "getTvInfo", ...PC_RELAY_ACTIONS, ...CCTV_RELAY_ACTIONS] as const;
 export type RelayAction = (typeof RELAY_ACTIONS)[number];
 
 /**
@@ -61,7 +62,11 @@ export type RelayAction = (typeof RELAY_ACTIONS)[number];
  * "pc_lock" (agent v1.9+): mengunci/membuka NEXBILL PC Agent di seat PC gaming/warnet lewat LAN
  * (aksi pcScan/pcPair/pcState/pcUnlock/pcLock/pcMessage/pcPower), termasuk lewat Kontrol Lokal.
  */
-export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan", "smart_tv_lan2", "pc_lock"] as const;
+/**
+ * "cctv" (agent v1.10+, hanya bila go2rtc.exe ada di foldernya): membuka kamera CCTV di LAN outlet untuk
+ * ditonton di browser (aksi cctvOffer/cctvTest/cctvScan) — lib/cctv/protocol.ts.
+ */
+export const RELAY_CAPABILITIES = ["power", "open_screensaver", "switch_hdmi", "tv_info", "self_update", "local_control", "tv_setup", "smart_tv_lan", "cozylife_lan", "smart_tv_lan2", "pc_lock", "cctv"] as const;
 export type RelayCapability = (typeof RELAY_CAPABILITIES)[number];
 
 export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
@@ -78,6 +83,9 @@ export const ACTION_REQUIRES: Record<RelayAction, RelayCapability> = {
   pcLock: "pc_lock",
   pcMessage: "pc_lock",
   pcPower: "pc_lock",
+  cctvOffer: "cctv",
+  cctvTest: "cctv",
+  cctvScan: "cctv",
 };
 
 /**
@@ -156,6 +164,9 @@ export function checkActionAllowed(capabilities: readonly RelayCapability[], act
   if (capabilities.includes(needed)) return { ok: true };
   if (needed === "pc_lock") {
     return { ok: false, error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa mengontrol PC Gaming. Perbarui NexbillAgent ke versi 1.9 atau lebih baru.` };
+  }
+  if (needed === "cctv") {
+    return { ok: false, error: `NexbillAgent di outlet ini (versi ${agentVersion}) belum bisa membuka CCTV. Unduh NexbillAgent ${CCTV_MIN_AGENT_VERSION} atau lebih baru dari menu Downloads, lalu salin SEMUA isi zip-nya (termasuk go2rtc.exe).` };
   }
   return {
     ok: false,

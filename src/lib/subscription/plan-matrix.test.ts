@@ -20,7 +20,7 @@ describe("plan matrix (nexbill.id #harga)", () => {
     const groups = resolvePlanMatrix("id", { minUnits: 5, multiDiscountPct: 20 });
     for (const g of PLAN_MATRIX) {
       for (const r of g.rows) {
-        if (!r.feature) continue;
+        if (!r.feature || r.unreleased) continue;
         const resolved = groups.find((x) => x.key === g.key)!.rows.find((x) => x.key === r.key)!;
         expect(resolved.starter.kind).toBe(TIER_FEATURES.starter.includes(r.feature) ? "yes" : "no");
         expect(resolved.pro.kind).toBe(TIER_FEATURES.pro.includes(r.feature) ? "yes" : "no");

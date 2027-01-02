@@ -25,10 +25,11 @@ export type BillingCycle = "monthly" | "annual";
  *  - profit_report : Laba Rugi ringkas di halaman Akuntansi — baca saja; ekspor PDF/Excel tetap Pro.
  *  - accounting    : pembukuan lengkap (jurnal, neraca saldo, neraca, arus kas, piutang/hutang,
  *                    rekonsiliasi, CALK, audit, tutup periode, migrasi) + pendapatan lain-lain.
+ *  - cctv          : CCTV outlet (layar split, jendela terpisah) lewat NexbillAgent 1.10+.
  */
-export type PlanFeature = "expenses" | "profit_report" | "home_rental" | "accounting" | "assets" | "ppob" | "anti_fraud" | "multi_outlet" | "activity_calendar";
+export type PlanFeature = "expenses" | "profit_report" | "home_rental" | "accounting" | "assets" | "ppob" | "anti_fraud" | "multi_outlet" | "activity_calendar" | "cctv";
 
-export const ALL_PLAN_FEATURES: PlanFeature[] = ["expenses", "profit_report", "home_rental", "accounting", "assets", "ppob", "anti_fraud", "multi_outlet", "activity_calendar"];
+export const ALL_PLAN_FEATURES: PlanFeature[] = ["expenses", "profit_report", "home_rental", "accounting", "assets", "ppob", "anti_fraud", "multi_outlet", "activity_calendar", "cctv"];
 
 /**
  * Pilihan isi Starter (2026-10-10) disusun terhadap pesaing di kelas Rp5.000–10.000/unit (CECO,
@@ -256,6 +257,7 @@ export function featureForApiRequest(pathname: string, method: string): PlanFeat
   if (under("/api/home-rental")) return "home_rental";
   // Kalender Bisnis (cuaca BMKG + jadwal sepak bola + insight) — Pro (2026-10-28).
   if (under("/api/activity-calendar")) return "activity_calendar";
+  if (under("/api/cctv")) return "cctv";
   if (p === "/api/outlets" && m === "POST") return "multi_outlet";
   return null;
 }
@@ -272,6 +274,8 @@ export function featureForDashboardPath(pathname: string): PlanFeature | null {
   if (under("/dashboard/home-rental")) return "home_rental";
   if (under("/dashboard/semua-outlet")) return "multi_outlet";
   if (under("/dashboard/kalender-bisnis")) return "activity_calendar";
+  // "/cctv" = layar CCTV di jendela sendiri, di luar kerangka dashboard.
+  if (under("/dashboard/cctv") || under("/cctv")) return "cctv";
   return null;
 }
 
@@ -284,6 +288,7 @@ export const FEATURE_LABEL_ID: Record<PlanFeature, string> = {
   anti_fraud: "Kontrol Anti-Fraud Shift",
   multi_outlet: "Multi-Cabang",
   home_rental: "Rental ke Rumah",
+  cctv: "CCTV Outlet",
   activity_calendar: "Kalender Bisnis (cuaca, jadwal bola, libur & kalender akademik)",
 };
 
