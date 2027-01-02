@@ -4,6 +4,8 @@ import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { describeError } from "@/lib/api/error";
 import { runAccountingAudit } from "@/lib/accounting/audit";
 
+export const maxDuration = 120;
+
 /** Runs every accounting audit check for the caller's outlet (read-only). */
 export async function GET() {
   try {

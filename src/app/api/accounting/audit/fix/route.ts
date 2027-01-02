@@ -4,6 +4,8 @@ import { hasPermission, type StaffRole } from "@/lib/auth/permissions";
 import { describeError } from "@/lib/api/error";
 import { applyAuditFix, type AuditCode } from "@/lib/accounting/audit";
 
+export const maxDuration = 120;
+
 /**
  * Applies one audit check's automatic fix. Same trust level as posting a manual journal
  * (post_manual_journal) — every fix writes correcting/reversing journals.

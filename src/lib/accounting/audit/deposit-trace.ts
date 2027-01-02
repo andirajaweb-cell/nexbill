@@ -1,158 +1,142 @@
-/**
- * Audit: Jurnal deposit (DEP-xxx) yang ter-void oleh koreksi order.
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db/client";
+import { journalEntries, journalLines, payments } from "@/db/schema";
+import { getMappedAccountId } from "../account-mapping";
+import { lockEntity, postJournal } from "../journal";
+import { isPeriodLocked } from "../periods";
+
+/*
+ * Rincian saldo Deposit Pelanggan (2131) per transaksi, dan pemulihan jurnal DP yang ikut batal.
  *
- * BUG (diperbaiki 2027-01-02 di order-journal-correction.ts):
- * `reverseOrderJournalForCorrection` menyaring berdasarkan sourceId + sourceType saja, sehingga
- * menangkap jurnal deposit (DEP-xxx) yang juga punya sourceId = orderId dan sourceType = "rental".
- * Saat jurnal DEP di-void, kasnya dan liabilitas 2131 ikut terhapus. Tapi `postDepositJournal`
- * tidak membuatnya lagi (idempotency guard: `payment.depositJournalEntryId` sudah diset). Repost
- * `postSalesJournal` lalu men-debit 2131 lagi untuk "Pemakaian uang muka" — hasilnya 2131 minus
- * karena kreditnya hilang.
+ * BUG (diperbaiki 2027-01-02 di order-journal-correction.ts): koreksi order membatalkan semua jurnal
+ * bersumber order itu, termasuk penerimaan DP (DEP-<id pembayaran>). postSalesJournal lalu memakai DP
+ * itu lagi (Dr 2131), tetapi penerimaannya tidak pernah diposting ulang karena
+ * payments.depositJournalEntryId masih terisi — 2131 minus dan Kas/Bank kurang sebesar DP.
  *
- * Fungsi ini menemukan semua DEP yang ter-void dan membuatkan jurnal koreksi untuk mengembalikan
- * saldo 2131 + kas.
+ * Pemulihan memposting jurnal DP yang sama (referensi, sumber, tanggal, akun) dan mengarahkan
+ * pembayarannya ke jurnal baru, sehingga menekan tombolnya dua kali tidak menggandakan apa pun dan
+ * refund/void order sesudahnya tetap membalik DP dengan benar.
  */
 
-import { db } from "@/db/client";
-import { journalEntries, journalLines } from "@/db/schema";
-import { eq, and, sql, inArray } from "drizzle-orm";
-import { postJournal } from "../journal";
+export interface DepositTraceRow {
+  label: string;
+  date: string;
+  received: number;
+  used: number;
+  /** masuk − terpakai: minus = terpakai tanpa penerimaan, plus = DP belum terpakai. */
+  net: number;
+  reason: string;
+}
 
-export interface VoidedDeposit {
-  /** ID of the voided DEP journal entry */
+export interface RestorableDeposit {
   entryId: string;
-  /** DEP reference (e.g. DEP-abc12345) */
-  reference: string;
-  /** Order/source ID */
+  paymentId: string;
   orderId: string;
-  /** Entry date of the original DEP */
-  entryDate: string;
-  /** Description of the original DEP */
-  description: string;
-  /** Lines of the original DEP entry (to be mirrored in the correction) */
-  lines: { accountId: string; debit: number; credit: number; description: string | null }[];
-  /** Total deposit amount (the credit to 2131) */
   amount: number;
 }
 
-/**
- * Find voided DEP entries that were NOT replaced by a new posted DEP.
- *
- * A voided DEP with no replacement means `reverseOrderJournalForCorrection` killed it, and
- * `postDepositJournal`'s idempotency guard prevented re-creation → 2131 is missing the credit.
- */
-export async function findVoidedDeposits(outletId: string): Promise<VoidedDeposit[]> {
-  // Step 1: Find voided DEP entries (original, not the [VOID] counterpart)
-  const voidedDeps = await db
-    .select({
-      id: journalEntries.id,
-      reference: journalEntries.reference,
-      sourceId: journalEntries.sourceId,
-      entryDate: journalEntries.entryDate,
-      description: journalEntries.description,
-    })
-    .from(journalEntries)
-    .where(
-      and(
-        eq(journalEntries.outletId, outletId),
-        sql`${journalEntries.reference} like 'DEP-%'`,
-        eq(journalEntries.status, "void"),
-        sql`${journalEntries.description} not like '[VOID]%'`
-      )
-    );
+const round = (n: number) => Math.round(n * 100) / 100;
 
-  if (!voidedDeps.length) return [];
-
-  const results: VoidedDeposit[] = [];
-
-  for (const dep of voidedDeps) {
-    // Step 2: Check if a replacement posted DEP exists with the same reference
-    // (This shouldn't happen because of the idempotency guard, but check anyway)
-    const [replacement] = await db
-      .select({ id: journalEntries.id })
-      .from(journalEntries)
-      .where(
-        and(
-          eq(journalEntries.outletId, outletId),
-          sql`${journalEntries.reference} = ${dep.reference}`,
-          eq(journalEntries.status, "posted"),
-          sql`${journalEntries.description} not like '[VOID]%'`
-        )
-      )
-      .limit(1);
-
-    if (replacement) continue; // Has a replacement — not broken
-
-    // Step 3: Verify the void counterpart exists and is posted (confirming this was voided, not just deleted)
-    const [voidCounterpart] = await db
-      .select({ id: journalEntries.id })
-      .from(journalEntries)
-      .where(
-        and(
-          eq(journalEntries.outletId, outletId),
-          eq(journalEntries.reversalOfEntryId, dep.id),
-          eq(journalEntries.status, "posted")
-        )
-      )
-      .limit(1);
-
-    if (!voidCounterpart) continue; // No void counterpart — something else happened
-
-    // Step 4: Get the original entry's lines so we can mirror them in the correction
-    const lines = await db
-      .select({
-        accountId: journalLines.accountId,
-        debit: journalLines.debit,
-        credit: journalLines.credit,
-        description: journalLines.description,
-      })
-      .from(journalLines)
-      .where(eq(journalLines.journalEntryId, dep.id));
-
-    // The deposit amount is the credit to 2131 (the liability line)
-    const depositAmount = lines.reduce((sum, l) => sum + l.credit, 0);
-
-    results.push({
-      entryId: dep.id,
-      reference: dep.reference!,
-      orderId: dep.sourceId!,
-      entryDate: dep.entryDate,
-      description: dep.description,
-      lines,
-      amount: depositAmount,
-    });
+/** Murni: kenapa saldo DP sebuah transaksi tidak nol. */
+export function depositReason(net: number, restorable: number, orderStatus: string | null): string {
+  if (net < 0) {
+    if (restorable >= -net - 0.5) return "jurnal penerimaan DP ikut batal saat order dikoreksi (bisa dipulihkan)";
+    return orderStatus === null ? "bukan dari order — cek jurnalnya" : "DP terpakai melebihi yang tercatat masuk — cek manual";
   }
-
-  return results;
+  if (orderStatus === "paid") return "sisa DP: tagihan akhir lebih kecil dari DP";
+  if (orderStatus === "cancelled") return "order batal tetapi DP masih tercatat — cek manual";
+  if (orderStatus === null) return "bukan dari order — cek jurnalnya";
+  return "DP belum terpakai (sesi/tagihan belum selesai)";
 }
 
-/**
- * Fix voided deposits by creating correction journals that mirror the original DEP entries.
- * This restores both the Kas/Bank debit (cash received) and the 2131 credit (deposit liability).
- */
-export async function fixVoidedDeposits(outletId: string, staffUserId?: string): Promise<{ changed: number; amount: number }> {
-  const voided = await findVoidedDeposits(outletId);
-  let totalAmount = 0;
+async function findRestorableDeposits(outletId: string): Promise<RestorableDeposit[]> {
+  // Hanya jurnal yang masih ditunjuk pembayaran DP sukses pada order yang tidak batal. Ini sekaligus
+  // menyisihkan jurnal penyusutan (juga berawalan DEP-) dan DP yang memang direfund.
+  const rows = (await db.execute(sql`
+    SELECT je.id AS entry_id, p.id AS payment_id, p.order_id, p.amount::float AS amount
+    FROM payments p
+    JOIN journal_entries je ON je.id = p.deposit_journal_entry_id
+    JOIN orders o ON o.id = p.order_id
+    WHERE je.outlet_id = ${outletId} AND je.status = 'void' AND je.source_type = 'rental'
+      AND p.kind = 'deposit' AND p.status = 'success' AND o.status <> 'cancelled'
+      AND EXISTS (SELECT 1 FROM journal_entries r WHERE r.reversal_of_entry_id = je.id AND r.status = 'posted')
+  `)) as unknown as { entry_id: string; payment_id: string; order_id: string; amount: number }[];
+  return rows.map((r) => ({ entryId: r.entry_id, paymentId: r.payment_id, orderId: r.order_id, amount: Number(r.amount) }));
+}
 
-  for (const dep of voided) {
-    // Mirror the original DEP lines exactly — Dr Kas/Bank, Cr 2131
-    await postJournal({
-      outletId,
-      entryDate: dep.entryDate,
-      reference: `KOREKSI-${dep.reference}`,
-      description: `Koreksi: pulihkan jurnal deposit ${dep.reference} yang ter-void oleh koreksi order`,
-      sourceType: "manual",
-      sourceId: dep.orderId,
-      staffUserId,
-      lines: dep.lines.map((l) => ({
-        accountId: l.accountId,
-        debit: l.debit,
-        credit: l.credit,
-        description: l.description ?? undefined,
-      })),
-    });
-    totalAmount += dep.amount;
+export async function traceCustomerDeposits(outletId: string): Promise<{ balance: number; rows: DepositTraceRow[]; restorable: RestorableDeposit[] }> {
+  const accountId = await getMappedAccountId(outletId, "deposit", "customer_deposit", "2131");
+  const restorable = await findRestorableDeposits(outletId);
+  const restorableByOrder = new Map<string, number>();
+  for (const d of restorable) restorableByOrder.set(d.orderId, (restorableByOrder.get(d.orderId) ?? 0) + d.amount);
+
+  // Jurnal batal + pembaliknya saling menutup, jadi semuanya dijumlahkan (sama seperti Neraca).
+  // "Masuk/terpakai" hanya dari jurnal yang masih berlaku supaya angkanya tidak menggelembung.
+  const rows = (await db.execute(sql`
+    SELECT COALESCE(je.source_id, je.id) AS source, MIN(je.entry_date) AS date, MIN(je.description) AS description,
+           SUM(jl.credit - jl.debit)::float AS net,
+           SUM(CASE WHEN je.status = 'posted' AND je.reversal_of_entry_id IS NULL THEN jl.credit ELSE 0 END)::float AS received,
+           SUM(CASE WHEN je.status = 'posted' AND je.reversal_of_entry_id IS NULL THEN jl.debit ELSE 0 END)::float AS used
+    FROM journal_lines jl JOIN journal_entries je ON je.id = jl.journal_entry_id
+    WHERE jl.account_id = ${accountId} AND je.outlet_id = ${outletId}
+    GROUP BY 1
+    HAVING ABS(SUM(jl.credit - jl.debit)) > 0.5
+  `)) as unknown as { source: string; date: string; description: string; net: number; received: number; used: number }[];
+
+  const statusOf = new Map<string, string>();
+  for (let i = 0; i < rows.length; i += 500) {
+    const ids = sql.join(rows.slice(i, i + 500).map((r) => sql`${r.source}`), sql`, `);
+    for (const o of (await db.execute(sql`SELECT id, status FROM orders WHERE id IN (${ids})`)) as unknown as { id: string; status: string }[]) statusOf.set(o.id, o.status);
   }
+  const out = rows
+    .map((r) => {
+      const status = statusOf.get(r.source) ?? null;
+      const net = round(Number(r.net));
+      return {
+        label: status === null ? r.description : `Order ${r.source.slice(0, 8)}`,
+        date: r.date,
+        received: round(Number(r.received)),
+        used: round(Number(r.used)),
+        net,
+        reason: depositReason(net, restorableByOrder.get(r.source) ?? 0, status),
+      };
+    })
+    .sort((a, b) => a.net - b.net);
+  return { balance: round(out.reduce((s, r) => s + r.net, 0)), rows: out, restorable };
+}
 
-  return { changed: voided.length, amount: totalAmount };
+export async function fixVoidedDeposits(outletId: string, staffUserId?: string): Promise<{ changed: number; amount: number }> {
+  let changed = 0;
+  let amount = 0;
+  for (const d of await findRestorableDeposits(outletId)) {
+    const restored = await db.transaction(async (tx) => {
+      await lockEntity(tx, d.orderId);
+      const [payment] = await tx.select().from(payments).where(eq(payments.id, d.paymentId)).limit(1);
+      // Sudah dipulihkan/direfund oleh permintaan lain sejak daftar dibaca.
+      if (!payment || payment.status !== "success" || payment.depositJournalEntryId !== d.entryId) return false;
+      const [entry] = await tx.select().from(journalEntries).where(and(eq(journalEntries.id, d.entryId), eq(journalEntries.status, "void"))).limit(1);
+      if (!entry) return false;
+      const lines = await tx.select().from(journalLines).where(eq(journalLines.journalEntryId, entry.id));
+      const locked = await isPeriodLocked(outletId, entry.entryDate, tx);
+      const id = await postJournal(
+        {
+          outletId,
+          entryDate: locked ? new Date().toISOString() : entry.entryDate,
+          reference: entry.reference ?? undefined,
+          description: entry.description,
+          sourceType: "rental",
+          sourceId: d.orderId,
+          staffUserId,
+          lines: lines.map((l) => ({ accountId: l.accountId, debit: l.debit, credit: l.credit, description: l.description ?? undefined })),
+        },
+        tx
+      );
+      await tx.update(payments).set({ depositJournalEntryId: id }).where(eq(payments.id, d.paymentId));
+      return true;
+    });
+    if (!restored) continue;
+    changed++;
+    amount += d.amount;
+  }
+  return { changed, amount: round(amount) };
 }

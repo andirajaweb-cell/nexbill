@@ -655,8 +655,8 @@ async function postCrossDayRentalSplit(
  * posted without that stamp landing would defeat the idempotency guard above on the very next
  * retry (posting a second, duplicate DP journal for the same cash).
  */
-export async function postDepositJournal(paymentId: string): Promise<string | undefined> {
-  return db.transaction(async (tx) => {
+export async function postDepositJournal(paymentId: string, opts: { dbc?: DbOrTx; entryDate?: string } = {}): Promise<string | undefined> {
+  const run = async (tx: DbOrTx) => {
     const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!payment) throw new Error("Payment tidak ditemukan untuk posting jurnal deposit.");
     if (payment.depositJournalEntryId) return payment.depositJournalEntryId; // idempotency guard
@@ -686,6 +686,7 @@ export async function postDepositJournal(paymentId: string): Promise<string | un
     const journalId = await postJournal(
       {
         outletId: order.outletId,
+        entryDate: opts.entryDate,
         reference: `DEP-${paymentId.slice(0, 8)}`,
         description: `DP diterima untuk order ${payment.orderId.slice(0, 8)} (${payment.method})`,
         sourceType: "rental",
@@ -698,7 +699,8 @@ export async function postDepositJournal(paymentId: string): Promise<string | un
 
     await tx.update(payments).set({ depositJournalEntryId: journalId }).where(eq(payments.id, paymentId));
     return journalId;
-  });
+  };
+  return opts.dbc ? run(opts.dbc) : db.transaction((tx) => run(tx));
 }
 
 /**

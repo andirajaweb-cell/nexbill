@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/audit/log";
 import { journalEntries } from "@/db/schema";
 import { computeTrialBalance } from "../reports";
 import { outletDateYmd } from "@/lib/time/outlet-time";
+import { describeError } from "@/lib/api/error";
 import {
   auditCashPostings,
   findDuplicateJournals,
@@ -35,7 +36,7 @@ import { auditCashBankAccounts } from "./cash-accounts";
 import { auditPayablesLedger } from "./payables";
 import { findInventoryTimingCorrections, findMispostedStockReversals, fixInventoryTimingCorrections, fixMispostedStockReversals } from "./stock-reversal";
 import { findMisdatedPurchasePayments, fixMisdatedPurchasePayments } from "./payment-dates";
-import { findVoidedDeposits, fixVoidedDeposits } from "./deposit-trace";
+import { fixVoidedDeposits, traceCustomerDeposits } from "./deposit-trace";
 export * from "./payment-dates";
 export * from "./stock-reversal";
 export * from "./payables";
@@ -98,12 +99,23 @@ export interface AuditCheck {
 const rp = (n: number) => `Rp${Math.round(n).toLocaleString("id-ID")}`;
 const cap = <T,>(xs: T[]) => xs.slice(0, 100);
 
+/** Menyebut pemeriksaan mana yang gagal — "statement timeout" saja tidak bisa ditelusuri dari layar. */
+async function step<T>(name: string, work: Promise<T>): Promise<T> {
+  const started = Date.now();
+  try {
+    return await work;
+  } catch (err) {
+    console.error(`[audit] ${name} gagal setelah ${Date.now() - started} ms`, err);
+    throw new Error(`Pemeriksaan "${name}" gagal: ${describeError(err)}`);
+  }
+}
+
 export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]> {
   // ---- Batch 1: pre-compute shared trial balances (eliminates 3 redundant recursive CTEs) ----
   const year = outletDateYmd(new Date()).slice(0, 4);
   const [tb, yearTb] = await Promise.all([
-    computeTrialBalance(outletId),
-    computeTrialBalance(outletId, `${year}-01-01`, `${year}-12-31T23:59:59.999Z`),
+    step("Neraca Saldo", computeTrialBalance(outletId)),
+    step("Neraca Saldo tahun berjalan", computeTrialBalance(outletId, `${year}-01-01`, `${year}-12-31T23:59:59.999Z`)),
   ]);
 
   // ---- Batch 2: lightweight queries + TB-dependent checks (no heavy recursive CTEs) ----
@@ -111,36 +123,36 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
     unbalanced, aged, noCost, reviews, periods, overpaid, mapping,
     contra, inventory, tax, payablesLedger,
   ] = await Promise.all([
-    findUnbalancedJournals(outletId),
-    findAgedReceivables(outletId),
-    findProductsSoldWithoutCost(outletId),
-    countPendingShiftReviews(outletId),
-    findUnclosedPastPeriods(outletId),
-    findOverpaidPurchaseInvoices(outletId),
-    checkAccountMappings(outletId),
-    findContraBalances(outletId, tb),
-    checkInventoryValuation(outletId, tb),
-    checkIncomeTax(outletId, yearTb),
-    auditPayablesLedger(outletId, tb),
+    step("Jurnal tidak seimbang", findUnbalancedJournals(outletId)),
+    step("Piutang lama", findAgedReceivables(outletId)),
+    step("Produk tanpa harga modal", findProductsSoldWithoutCost(outletId)),
+    step("Review shift", countPendingShiftReviews(outletId)),
+    step("Periode belum ditutup", findUnclosedPastPeriods(outletId)),
+    step("Kelebihan bayar supplier", findOverpaidPurchaseInvoices(outletId)),
+    step("Account Mapping", checkAccountMappings(outletId)),
+    step("Saldo berlawanan arah", findContraBalances(outletId, tb)),
+    step("Nilai Persediaan", checkInventoryValuation(outletId, tb)),
+    step("Pajak penghasilan", checkIncomeTax(outletId, yearTb)),
+    step("Hutang (AP)", auditPayablesLedger(outletId, tb)),
   ]);
 
   // ---- Batch 3: heavy CTE queries (recursive CTEs, complex joins) ----
   const [dups, revived, links, gaps, isolation] = await Promise.all([
-    findDuplicateJournals(outletId),
-    findRevivedChains(outletId),
-    planReversalLinks(outletId),
-    findReceivableGaps(outletId),
-    findIsolationBreaches(outletId),
+    step("Jurnal ganda", findDuplicateJournals(outletId)),
+    step("Transaksi batal terhitung lagi", findRevivedChains(outletId)),
+    step("Jurnal pembalik", planReversalLinks(outletId)),
+    step("Piutang order lunas", findReceivableGaps(outletId)),
+    step("Isolasi outlet", findIsolationBreaches(outletId)),
   ]);
 
   // ---- Batch 4: queries with many secondary queries / own recursive CTEs ----
-  const [cash, cashBank, misposts, invTiming, misdatedPays, voidedDeps] = await Promise.all([
-    auditCashPostings(outletId),
-    auditCashBankAccounts(outletId),
-    findMispostedStockReversals(outletId),
-    findInventoryTimingCorrections(outletId),
-    findMisdatedPurchasePayments(outletId),
-    findVoidedDeposits(outletId),
+  const [cash, cashBank, misposts, invTiming, misdatedPays, deposits] = await Promise.all([
+    step("Sumber posting kas", auditCashPostings(outletId)),
+    step("Kas & Bank", auditCashBankAccounts(outletId)),
+    step("Pembatalan kartu stok", findMispostedStockReversals(outletId)),
+    step("Tanggal koreksi Persediaan", findInventoryTimingCorrections(outletId)),
+    step("Tanggal pelunasan supplier", findMisdatedPurchasePayments(outletId)),
+    step("Deposit Pelanggan", traceCustomerDeposits(outletId)),
   ]);
 
   const checks: AuditCheck[] = [];
@@ -343,23 +355,24 @@ export async function runAccountingAudit(outletId: string): Promise<AuditCheck[]
       : undefined,
   });
 
-  const voidedDepTotal = voidedDeps.reduce((s, d) => s + d.amount, 0);
+  const depMinus = deposits.rows.filter((r) => r.net < 0);
+  const depPlus = deposits.rows.filter((r) => r.net > 0);
+  const sumNet = (xs: { net: number }[]) => xs.reduce((n, r) => n + r.net, 0);
+  const restoreTotal = deposits.restorable.reduce((n, d) => n + d.amount, 0);
   checks.push({
     code: "voided_deposits",
     group: "integritas",
-    title: "Jurnal deposit (DP) ter-void oleh koreksi order",
-    why: "Koreksi order yang memakai deposit pernah ikut membatalkan jurnal penerimaan deposit (DEP-xxx) karena keduanya berbagi sourceId/sourceType. Deposit yang ter-void tanpa diposting ulang membuat saldo Deposit Pelanggan (2131) menjadi minus — liabilitas terdebit dua kali (void DEP + pemakaian order) tanpa kredit pengganti.",
-    status: voidedDeps.length ? "error" : "ok",
-    summary: voidedDeps.length
-      ? `${voidedDeps.length} jurnal deposit ter-void tanpa pengganti — saldo 2131 minus ${rp(voidedDepTotal)}`
-      : "Tidak ada jurnal deposit yang ter-void oleh koreksi order.",
-    count: voidedDeps.length,
-    amount: voidedDepTotal,
-    items: cap(voidedDeps).map((d) => ({ label: d.reference, detail: `${d.entryDate.slice(0, 10)} — ${d.description}`, amount: d.amount })),
-    fix: voidedDeps.length
+    title: "Rincian Deposit Pelanggan (2131)",
+    why: "Setiap DP yang dipakai order harus punya jurnal penerimaannya. Koreksi order yang memakai DP dulu ikut membatalkan jurnal penerimaan DP itu, sehingga DP terpakai tanpa pernah tercatat masuk: Deposit Pelanggan jadi minus dan Kas/Bank kurang sebesar itu.",
+    status: depMinus.length || deposits.restorable.length ? "error" : "ok",
+    summary: `Saldo ${rp(deposits.balance)}: ${depMinus.length} transaksi minus ${rp(-sumNet(depMinus))}, ${depPlus.length} transaksi bersisa ${rp(sumNet(depPlus))}${deposits.restorable.length ? ` · ${deposits.restorable.length} jurnal DP (${rp(restoreTotal)}) bisa dipulihkan otomatis` : ""}`,
+    count: depMinus.length || deposits.restorable.length,
+    amount: sumNet(depMinus),
+    items: cap([...depMinus, ...depPlus]).map((r) => ({ label: r.label, detail: `${r.date.slice(0, 10)} · masuk ${rp(r.received)}, terpakai ${rp(r.used)} — ${r.reason}`, amount: r.net })),
+    fix: deposits.restorable.length
       ? {
-          label: "Kembalikan jurnal deposit",
-          confirm: `Buat ${voidedDeps.length} jurnal koreksi KOREKSI-DEP-xxx (Dr Kas/Bank, Cr 2131) senilai ${rp(voidedDepTotal)} untuk mengembalikan penerimaan deposit yang ter-void? Saldo kas dan Deposit Pelanggan kembali benar.`,
+          label: "Pulihkan jurnal DP",
+          confirm: `Catat lagi ${deposits.restorable.length} jurnal penerimaan DP senilai ${rp(restoreTotal)} (Dr Kas/Bank, Cr Deposit Pelanggan) pada tanggal aslinya? Kas/Bank ikut naik sebesar itu. Kalau selisih kas ini pernah disesuaikan manual, batalkan penyesuaiannya supaya tidak dobel.`,
         }
       : undefined,
   });
@@ -584,7 +597,7 @@ export async function applyAuditFix(outletId: string, code: AuditCode, staffUser
   } else if (code === "voided_deposits") {
     const r = await fixVoidedDeposits(outletId, staffUserId);
     changed = r.changed;
-    message = `${r.changed} jurnal koreksi deposit dibuat — ${rp(r.amount)} kas & Deposit Pelanggan dipulihkan.`;
+    message = `${r.changed} jurnal DP dipulihkan — ${rp(r.amount)} kembali ke Kas/Bank & Deposit Pelanggan.`;
   } else if (code === "inventory_valuation") {
     const inv = await checkInventoryValuation(outletId);
     const diff = inv.difference;

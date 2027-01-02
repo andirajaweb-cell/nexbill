@@ -42,7 +42,7 @@ export interface OrderJournalReversalResult {
  *    originally went through initiatePayment or postReceivableSettlement), and creates a fresh
  *    receivable only if a real shortfall still exists against the CORRECTED total.
  */
-export async function reverseOrderJournalForCorrection(tx: DbOrTx, orderId: string, reason: string): Promise<OrderJournalReversalResult> {
+export async function reverseOrderJournalForCorrection(tx: DbOrTx, orderId: string, reason: string, opts: { includeDeposits?: boolean } = {}): Promise<OrderJournalReversalResult> {
   const reference = `ORDER-${orderId.slice(0, 8)}`;
   const supersededSuffix = `-VOID-${Date.now()}`;
 
@@ -86,7 +86,8 @@ export async function reverseOrderJournalForCorrection(tx: DbOrTx, orderId: stri
    * deposit TANPA repost (postDepositJournal punya idempotency guard di depositJournalEntryId yang
    * sudah set) menyebabkan 2131 terdebit ganda: void DEP = Dr 2131, repost ORDER = Dr 2131 lagi,
    * tanpa Cr 2131 yang menggantikan DEP yang di-void. Hasil: Deposit Pelanggan bernilai minus di
-   * Neraca meskipun sudah tidak ada gantungan. Exclude entri yang reference-nya 'DEP-%'.
+   * Neraca meskipun sudah tidak ada gantungan. Exclude entri yang reference-nya 'DEP-%' — kecuali
+   * order batal (includeDeposits): jurnalnya tidak diposting ulang, jadi DP-nya memang harus ikut dibalik.
    */
   const liveEntries = await tx
     .select()
@@ -97,7 +98,7 @@ export async function reverseOrderJournalForCorrection(tx: DbOrTx, orderId: stri
         inArray(journalEntries.sourceType, ["rental", "pos"]),
         eq(journalEntries.status, "posted"),
         sql`${journalEntries.description} not like '[VOID]%'`,
-        sql`${journalEntries.reference} not like 'DEP-%'`
+        ...(opts.includeDeposits ? [] : [sql`coalesce(${journalEntries.reference}, '') not like 'DEP-%'`])
       )
     );
 

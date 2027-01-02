@@ -38,7 +38,7 @@ export async function resyncOrderJournal(orderId: string, staffUserId: string | 
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (!order) throw new Error("Order tidak ditemukan.");
     const reason = "Sinkronisasi ulang jurnal (Rekonsiliasi)";
-    const { hadSalesEntry, reversedReceivable } = await reverseOrderJournalForCorrection(tx, orderId, reason);
+    const { hadSalesEntry, reversedReceivable } = await reverseOrderJournalForCorrection(tx, orderId, reason, { includeDeposits: order.status === "cancelled" });
     return { orderStatus: order.status, hadSalesEntry, reversedReceivable };
   });
 

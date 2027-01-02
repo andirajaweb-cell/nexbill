@@ -41,7 +41,10 @@ export function excludeCancelledPairs(outletId: string, from?: string, to?: stri
     [sql`true`, ...(from ? [sql`chain.entry_date >= ${from}`] : []), ...(to ? [sql`chain.entry_date <= ${to}`] : [])],
     sql` and `
   );
-  return sql`${journalEntries.id} not in (
+  // NOT EXISTS atas subquery, bukan NOT IN: NOT IN tidak bisa dijadikan anti-join, dan begitu daftar
+  // jurnal batalnya melebihi work_mem Postgres memindai ulang daftar itu untuk SETIAP jurnal (74 detik
+  // pada 12.000 order; tab Audit timeout, 2027-01-02). Isinya sama: id anggota rantai tidak pernah null.
+  return sql`not exists (select 1 from (
     with recursive chain (root, id, depth, entry_date) as (
       select e.id, e.id, 0, e.entry_date
       from journal_entries e
@@ -58,7 +61,7 @@ export function excludeCancelledPairs(outletId: string, from?: string, to?: stri
     )
     select chain.id from chain join roots on roots.root = chain.root
     where roots.all_in_range and (roots.max_depth % 2 = 1 or chain.depth > 0)
-  )`;
+  ) cancelled where cancelled.id = ${journalEntries.id})`;
 }
 
 /**

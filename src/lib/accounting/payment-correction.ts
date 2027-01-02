@@ -1,7 +1,9 @@
 import { db } from "@/db/client";
-import { orders, payments } from "@/db/schema";
+import { journalEntries, orders, payments } from "@/db/schema";
 import { eq, and, sql } from "drizzle-orm";
-import { postSalesJournal } from "./postings";
+import { postDepositJournal, postSalesJournal } from "./postings";
+import { voidJournal } from "./journal";
+import { isPeriodLocked } from "./periods";
 import { reverseOrderJournalForCorrection } from "./order-journal-correction";
 import { logAudit } from "@/lib/audit/log";
 
@@ -51,13 +53,11 @@ export interface PaymentCorrectionUpdates {
  * payment's amount can turn a "paid" order into merely "partial" (the reverse, raising it, can
  * likewise turn "partial" into "paid").
  *
- * Still refuses (with a clear reason) for the one case that's genuinely unsafe to unwind
- * automatically: `payment.kind === "deposit"`. Its cash was journaled separately at DP-collection
- * time (postDepositJournal, reference `DEP-{paymentId8}`) and may already have been reclassified
- * into revenue by a rental session finishing (see postSalesJournal's "kind === deposit" branch) —
- * correcting it here could desync from that liability bookkeeping. Everything else — including the
- * overwhelming majority of real "salah pencet metode bayar"/"nominal kurang pas" mistakes, whether
- * on a simple fully-paid sale or one with a receivable/running-tab history — is supported.
+ * Deposit payments (`payment.kind === "deposit"`) have their own cash journal (postDepositJournal,
+ * `DEP-{paymentId8}`): that one is voided and reposted on its ORIGINAL date with the corrected
+ * method/amount, in the same transaction, before the sales journal (which only consumes the 2131
+ * liability) is rebuilt. Only once the order is paid/partial — while a session is still running the
+ * sales journal must not be posted yet.
  */
 export async function correctPayment(orderId: string, paymentId: string, updates: PaymentCorrectionUpdates, staffUserId: string | undefined) {
   if (updates.newAmount !== undefined && (!Number.isFinite(updates.newAmount) || updates.newAmount < 0)) {
@@ -72,10 +72,6 @@ export async function correctPayment(orderId: string, paymentId: string, updates
     const [payment] = await tx.select().from(payments).where(eq(payments.id, paymentId)).limit(1);
     if (!payment || payment.orderId !== orderId) throw new Error("Pembayaran tidak ditemukan.");
     if (payment.status !== "success") throw new Error("Hanya pembayaran berstatus sukses/lunas yang bisa dikoreksi.");
-    if (payment.kind === "deposit") {
-      throw new Error("Pembayaran DP (uang muka) tidak didukung untuk koreksi otomatis — sudah tercatat terpisah sebagai liability dan mungkin sudah dipakai di jurnal sesi rental. Hubungi tim teknis untuk koreksi manual.");
-    }
-
     const oldMethod = payment.method;
     const oldAmount = payment.amount;
     const newMethod = updates.newMethod ?? oldMethod;
@@ -87,6 +83,10 @@ export async function correctPayment(orderId: string, paymentId: string, updates
 
     const [order] = await tx.select().from(orders).where(eq(orders.id, orderId)).limit(1);
     if (!order) throw new Error("Order tidak ditemukan.");
+    if (payment.kind === "deposit") {
+      if (order.status !== "paid" && order.status !== "partial") throw new Error("Transaksi ini masih berjalan — pembayaran DP baru bisa dikoreksi setelah sesi selesai dan tagihannya dibayar.");
+      if (newAmount <= 0) throw new Error("Nominal DP harus lebih dari 0.");
+    }
 
     const reasonParts: string[] = [];
     if (oldMethod !== newMethod) reasonParts.push(`metode: ${oldMethod} -> ${newMethod}`);
@@ -95,6 +95,16 @@ export async function correctPayment(orderId: string, paymentId: string, updates
     const { reversedReceivable } = await reverseOrderJournalForCorrection(tx, orderId, reason);
 
     await tx.update(payments).set({ method: newMethod, amount: newAmount }).where(eq(payments.id, paymentId));
+
+    if (payment.kind === "deposit") {
+      const [dep] = payment.depositJournalEntryId
+        ? await tx.select({ id: journalEntries.id, entryDate: journalEntries.entryDate }).from(journalEntries).where(eq(journalEntries.id, payment.depositJournalEntryId)).limit(1)
+        : [];
+      if (dep) await voidJournal(dep.id, reason, tx); // tidak berbuat apa-apa bila sudah batal
+      await tx.update(payments).set({ depositJournalEntryId: null }).where(eq(payments.id, paymentId));
+      const date = dep?.entryDate ?? payment.paidAt ?? new Date().toISOString();
+      await postDepositJournal(paymentId, { dbc: tx, entryDate: (await isPeriodLocked(order.outletId, date, tx)) ? new Date().toISOString() : date });
+    }
 
     // If neither a sales entry nor a receivable ever existed for this order, postSalesJournal's own
     // best-effort call must have silently failed earlier (see runPostPaymentSideEffects's try/catch)

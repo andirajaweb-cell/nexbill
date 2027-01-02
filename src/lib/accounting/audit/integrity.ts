@@ -237,22 +237,42 @@ export interface ReceivableGap {
 }
 
 export async function findReceivableGaps(outletId: string): Promise<ReceivableGap[]> {
+  /*
+   * Dihitung dari JURNAL ke order (hash join), bukan order ke jurnal. Versi lama menggabungkan
+   * `orders` dengan `journal_entries` lewat kondisi OR; source_id tidak berindeks, jadi setiap order
+   * memindai seluruh jurnal — 22 detik untuk 800 order, penyebab tab Audit selalu "statement timeout"
+   * (2027-01-02).
+   */
   const rows = (await db.execute(sql`
-    WITH gap AS (
-      SELECT o.id AS order_id, COALESCE(SUM(jl.debit - jl.credit), 0)::float AS gap
-      FROM orders o
-      JOIN journal_entries je ON je.status = 'posted' AND je.reversal_of_entry_id IS NULL AND (
-             (je.source_id = o.id AND je.source_type IN ('rental', 'pos'))
-          OR (je.source_type = 'receivable_payment' AND je.source_id IN (SELECT r.id FROM receivables r WHERE r.order_id = o.id)))
-      JOIN journal_lines jl ON jl.journal_entry_id = je.id
+    WITH entry_order AS (
+      SELECT je.id AS entry_id, je.source_id AS order_id
+      FROM journal_entries je
+      WHERE je.outlet_id = ${outletId} AND je.status = 'posted' AND je.reversal_of_entry_id IS NULL
+        AND je.source_type IN ('rental', 'pos') AND je.source_id IS NOT NULL
+      UNION ALL
+      SELECT je.id, r.order_id
+      FROM journal_entries je JOIN receivables r ON r.id = je.source_id
+      WHERE je.outlet_id = ${outletId} AND je.status = 'posted' AND je.reversal_of_entry_id IS NULL
+        AND je.source_type = 'receivable_payment' AND r.order_id IS NOT NULL
+    ),
+    gap AS (
+      SELECT eo.order_id, SUM(jl.debit - jl.credit)::float AS gap
+      FROM entry_order eo
+      JOIN journal_lines jl ON jl.journal_entry_id = eo.entry_id
       JOIN accounts a ON a.id = jl.account_id AND a.code = '1141'
-      WHERE o.outlet_id = ${outletId}
-      GROUP BY o.id
-      HAVING ABS(COALESCE(SUM(jl.debit - jl.credit), 0)) > 0.5
+      GROUP BY eo.order_id
+      HAVING ABS(SUM(jl.debit - jl.credit)) > 0.5
+    ),
+    paid AS (
+      SELECT p.order_id, SUM(p.amount)::float AS paid
+      FROM payments p
+      WHERE p.status = 'success' AND p.order_id IN (SELECT order_id FROM gap)
+      GROUP BY p.order_id
     )
-    SELECT o.id, o.status, o.total::float AS total, g.gap,
-           (SELECT COALESCE(SUM(p.amount), 0)::float FROM payments p WHERE p.order_id = o.id AND p.status = 'success') AS paid
-    FROM gap g JOIN orders o ON o.id = g.order_id
+    SELECT o.id, o.status, o.total::float AS total, g.gap, COALESCE(pd.paid, 0)::float AS paid
+    FROM gap g
+    JOIN orders o ON o.id = g.order_id AND o.outlet_id = ${outletId}
+    LEFT JOIN paid pd ON pd.order_id = o.id
     ORDER BY o.created_at
   `)) as unknown as { id: string; status: string; total: number; gap: number; paid: number }[];
   return rows.map((r) => ({
@@ -280,37 +300,66 @@ export interface RevivedChain {
 }
 
 export async function findRevivedChains(outletId: string): Promise<RevivedChain[]> {
-  const rows = (await db.execute(sql`
+  // Panjang rantai dihitung di sini, bukan lewat subquery per akar: source_id tidak berindeks, jadi
+  // EXISTS per akar memindai seluruh jurnal berulang kali.
+  const members = (await db.execute(sql`
     WITH RECURSIVE chain (root, id, depth) AS (
       SELECT e.id, e.id, 0 FROM journal_entries e
       WHERE e.outlet_id = ${outletId} AND e.reversal_of_entry_id IS NULL
-        AND EXISTS (SELECT 1 FROM journal_entries x WHERE x.reversal_of_entry_id = e.id)
+        AND e.id IN (SELECT x.reversal_of_entry_id FROM journal_entries x WHERE x.outlet_id = ${outletId} AND x.reversal_of_entry_id IS NOT NULL)
       UNION ALL
       SELECT chain.root, r.id, chain.depth + 1 FROM chain JOIN journal_entries r ON r.reversal_of_entry_id = chain.id
-    ),
-    roots AS (SELECT root, MAX(depth) AS max_depth FROM chain GROUP BY root HAVING MAX(depth) % 2 = 0)
-    SELECT o.id AS root_id, o.source_type, o.reference, o.description, o.entry_date,
-           (SELECT COALESCE(SUM(jl.debit), 0)::float FROM journal_lines jl WHERE jl.journal_entry_id = o.id) AS total,
-           (SELECT c.id FROM chain c WHERE c.root = o.id ORDER BY c.depth DESC LIMIT 1) AS tail_id,
-           CASE WHEN o.source_type IN ('rental', 'pos') THEN EXISTS (
-             SELECT 1 FROM journal_entries l
-             WHERE l.source_id = o.source_id AND l.id <> o.id AND l.status = 'posted'
-               AND l.reversal_of_entry_id IS NULL AND l.description NOT LIKE '[VOID]%'
-               AND (l.reference LIKE '%-COGS') = (o.reference LIKE '%-COGS')
-           ) ELSE false END AS superseded
-    FROM roots JOIN journal_entries o ON o.id = roots.root
-    ORDER BY o.entry_date
-  `)) as unknown as { root_id: string; tail_id: string; source_type: string; reference: string | null; description: string; entry_date: string; total: number; superseded: boolean }[];
-  return rows.map((r) => ({
-    rootId: r.root_id,
-    tailId: r.tail_id,
-    sourceType: r.source_type,
-    reference: r.reference,
-    description: r.description,
-    entryDate: r.entry_date,
-    total: Number(r.total),
-    superseded: !!r.superseded,
-  }));
+    )
+    SELECT root, id, depth FROM chain WHERE depth > 0
+  `)) as unknown as { root: string; id: string; depth: number }[];
+  const tails = revivedTails(members.map((m) => ({ root: m.root, id: m.id, depth: Number(m.depth) })));
+  if (!tails.size) return [];
+
+  const rootIds = [...tails.keys()];
+  const roots: { id: string; source_type: string; source_id: string | null; reference: string | null; description: string; entry_date: string; total: number }[] = [];
+  for (let i = 0; i < rootIds.length; i += 500) {
+    const ids = sql.join(rootIds.slice(i, i + 500).map((id) => sql`${id}`), sql`, `);
+    roots.push(
+      ...((await db.execute(sql`
+        SELECT o.id, o.source_type, o.source_id, o.reference, o.description, o.entry_date,
+               (SELECT COALESCE(SUM(jl.debit), 0)::float FROM journal_lines jl WHERE jl.journal_entry_id = o.id) AS total
+        FROM journal_entries o WHERE o.id IN (${ids})
+      `)) as unknown as typeof roots)
+    );
+  }
+  // Jurnal hidup lain untuk order yang sama & jenis yang sama (penjualan/HPP) = ada pengganti.
+  const live = (await db.execute(sql`
+    SELECT l.id, l.source_id, l.reference FROM journal_entries l
+    WHERE l.outlet_id = ${outletId} AND l.status = 'posted' AND l.reversal_of_entry_id IS NULL
+      AND l.description NOT LIKE '[VOID]%' AND l.reference IS NOT NULL
+      AND l.source_id IN (SELECT v.source_id FROM journal_entries v WHERE v.outlet_id = ${outletId} AND v.reversal_of_entry_id IS NOT NULL AND v.source_type IN ('rental', 'pos'))
+  `)) as unknown as { id: string; source_id: string; reference: string }[];
+  const kindKey = (sourceId: string, reference: string) => `${sourceId}|${reference.endsWith("-COGS") ? "cogs" : "sales"}`;
+  const liveByKey = new Map<string, string[]>();
+  for (const l of live) {
+    const k = kindKey(l.source_id, l.reference);
+    liveByKey.set(k, [...(liveByKey.get(k) ?? []), l.id]);
+  }
+  return roots
+    .map((r) => ({
+      rootId: r.id,
+      tailId: tails.get(r.id)!,
+      sourceType: r.source_type,
+      reference: r.reference,
+      description: r.description,
+      entryDate: r.entry_date,
+      total: Number(r.total),
+      superseded:
+        (r.source_type === "rental" || r.source_type === "pos") && !!r.source_id && !!r.reference && (liveByKey.get(kindKey(r.source_id, r.reference)) ?? []).some((id) => id !== r.id),
+    }))
+    .sort((a, b) => a.entryDate.localeCompare(b.entryDate));
+}
+
+/** Murni: akar yang rantai pembalikannya genap (pembatalannya ikut dibatalkan → terhitung lagi) → id anggota terakhir. */
+export function revivedTails(members: { root: string; id: string; depth: number }[]): Map<string, string> {
+  const last = new Map<string, { id: string; depth: number }>();
+  for (const m of members) if (m.depth > (last.get(m.root)?.depth ?? 0)) last.set(m.root, { id: m.id, depth: m.depth });
+  return new Map([...last].filter(([, t]) => t.depth % 2 === 0).map(([root, t]) => [root, t.id]));
 }
 
 // ---------------------------------------------------------------- G. Sumber posting kas
@@ -380,6 +429,12 @@ export async function auditCashPostings(outletId: string, accountCode?: string):
   const orderIds = [...idsOf("rental"), ...idsOf("pos")];
   const orderMap = await mapById(orderIds, (ids) => db.select().from(orders).where(inArray(orders.id, ids)));
   const orderPayments = orderIds.length ? await db.select().from(payments).where(inArray(payments.orderId, orderIds)) : [];
+  const paymentsByOrder = new Map<string, typeof orderPayments>();
+  for (const p of orderPayments) {
+    const list = paymentsByOrder.get(p.orderId);
+    if (list) list.push(p);
+    else paymentsByOrder.set(p.orderId, [p]);
+  }
   const recMap = await mapById(idsOf("receivable_payment"), (ids) => db.select().from(receivables).where(inArray(receivables.id, ids)));
   const recOrderIds = [...recMap.values()].map((r) => r.orderId).filter(Boolean) as string[];
   const recPayments = recOrderIds.length ? await db.select().from(payments).where(inArray(payments.orderId, recOrderIds)) : [];
@@ -407,7 +462,7 @@ export async function auditCashPostings(outletId: string, accountCode?: string):
     if (st === "rental" || st === "pos") {
       const order = orderMap.get(e.sourceId);
       if (!order) return { kind: "orphan", reason: "Order sumbernya sudah tidak ada" };
-      const ops = orderPayments.filter((p) => p.orderId === order.id);
+      const ops = paymentsByOrder.get(order.id) ?? [];
       if (e.reference?.startsWith("DEP-")) {
         const pay = ops.find((p) => p.id.startsWith(e.reference!.slice(4)));
         if (!pay) return { kind: "orphan", reason: "Pembayaran DP-nya tidak ditemukan" };
