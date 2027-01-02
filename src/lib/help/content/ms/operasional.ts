@@ -62,6 +62,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Membaca kad-kad angka",
         steps: [
           "Sasaran BEP Hari Ini: sasaran bulanan daripada Tetapan dibahagi sama rata setiap hari — dipaparkan peratus tercapai atau kekurangannya.",
+          "Carta BEP: garisan hasil berbanding garisan sasaran BEP. Pilih 1 Hari, 1 Minggu, 1 Bulan, atau 1 Tahun, kemudian tekan anak panah kiri untuk melihat tempoh sebelumnya.",
           "Hasil & Untung: jumlah hasil hari ini (sewa, makanan/minuman, produk lain), perbelanjaan hari ini, untung kasar, dan anggaran untung bersih.",
           "Transaksi & Pelanggan: bilangan transaksi sah (sama dengan halaman Transaksi), bilangan pelanggan hari ini, ahli baharu, dan tempahan hari ini.",
           "Status Unit PS: berapa unit sedang digunakan, tersedia, ditempah, dalam pembaikan, dan kadar penggunaan (utilisasi) dalam peratus.",

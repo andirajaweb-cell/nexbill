@@ -62,6 +62,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Pagbasa ng mga card ng numero",
         steps: [
           "Break-even Target Ngayong Araw: ang buwanang target mula sa Setting na hinati nang pantay kada araw — ipinapakita ang porsyentong naabot o ang kulang pa.",
+          "Chart ng BEP: linya ng kita kumpara sa linya ng target na BEP. Piliin ang 1 Araw, 1 Linggo, 1 Buwan, o 1 Taon, saka pindutin ang kaliwang arrow para makita ang mga nakaraang panahon.",
           "Kita at Tubo: kabuuang kita ngayong araw (rental, pagkain/inumin, ibang produkto), gastos ngayong araw, gross profit, at tantiyang net profit.",
           "Transaksyon at Customer: bilang ng balidong transaksyon (kapareho ng page na Transaksyon), customer ngayong araw, bagong member, at reservation ngayong araw.",
           "Status ng PS Unit: ilan ang ginagamit, bakante, naka-reserve, nasa maintenance, at ang utilization rate sa porsyento.",

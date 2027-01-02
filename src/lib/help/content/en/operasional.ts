@@ -62,6 +62,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Reading the number cards",
         steps: [
           "Today's Break-even Target: the monthly target from Settings divided evenly per day — shows the percentage reached or the shortfall.",
+          "Break-Even Chart: your revenue line against the break-even target line. Choose 1 Day, 1 Week, 1 Month, or 1 Year, then use the left arrow to see earlier periods.",
           "Revenue & Profit: today's total revenue (rental, food/drinks, other products), today's expenses, gross profit, and estimated net profit.",
           "Transactions & Customers: number of valid transactions (same as the Transactions page), customers today, new members, and bookings today.",
           "PS Unit Status: how many units are in use, available, booked, under maintenance, and the utilization rate in percent.",

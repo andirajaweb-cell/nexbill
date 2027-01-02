@@ -62,6 +62,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Membaca kartu-kartu angka",
         steps: [
           "Target BEP Hari Ini: target bulanan dari Pengaturan dibagi rata per hari — tampil persentase tercapai atau kekurangannya.",
+          "Grafik BEP: garis pendapatan dibanding garis target BEP. Pilih 1 Hari, 1 Minggu, 1 Bulan, atau 1 Tahun, lalu tekan panah kiri untuk melihat periode sebelumnya.",
           "Pendapatan & Laba: total pendapatan hari ini (rinci rental, makanan/minuman, produk lain), pengeluaran hari ini, laba kotor, dan perkiraan laba bersih.",
           "Transaksi & Pelanggan: jumlah transaksi sah (sama dengan halaman Transaksi), jumlah pelanggan hari ini, member baru, dan booking hari ini.",
           "Status Unit PS: berapa unit sedang dipakai, tersedia, dibooking, dalam perbaikan, dan tingkat pemakaian (utilisasi) dalam persen.",

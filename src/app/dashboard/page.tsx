@@ -9,6 +9,7 @@ import { useCurrency } from "@/lib/currency/client";
 import { LiveClock } from "@/components/dashboard/LiveClock";
 import { SetupChecklist } from "@/components/dashboard/SetupChecklist";
 import { GrowthAsk } from "@/components/dashboard/GrowthAsk";
+import { BepTrendCard } from "@/components/dashboard/BepTrendCard";
 import { CustomerLogoNotice } from "@/components/dashboard/CustomerLogo";
 
 // recharts is a sizeable chunk of client JS that only this section of the page actually uses —
@@ -294,6 +295,8 @@ export default function OwnerDashboardPage() {
       <ReconciliationNote data={data ?? null} />
 
       <RevenueBreakdownCard data={data ?? null} />
+
+      <BepTrendCard />
 
       <SectionTitle>{t("section.transactionsCustomers")}</SectionTitle>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

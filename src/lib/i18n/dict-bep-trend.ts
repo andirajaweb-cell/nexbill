@@ -1,0 +1,41 @@
+import { registerDict } from "./registry";
+
+/** Kartu Grafik BEP di Ringkasan (components/dashboard/BepTrendCard.tsx). */
+registerDict({
+  "bep.title": { id: "Grafik BEP", en: "Break-Even Chart", ms: "Carta BEP", th: "กราฟจุดคุ้มทุน", fil: "Chart ng BEP", vi: "Biểu đồ hòa vốn" },
+  "bep.range.day": { id: "1 Hari", en: "1 Day", ms: "1 Hari", th: "1 วัน", fil: "1 Araw", vi: "1 ngày" },
+  "bep.range.week": { id: "1 Minggu", en: "1 Week", ms: "1 Minggu", th: "1 สัปดาห์", fil: "1 Linggo", vi: "1 tuần" },
+  "bep.range.month": { id: "1 Bulan", en: "1 Month", ms: "1 Bulan", th: "1 เดือน", fil: "1 Buwan", vi: "1 tháng" },
+  "bep.range.year": { id: "1 Tahun", en: "1 Year", ms: "1 Tahun", th: "1 ปี", fil: "1 Taon", vi: "1 năm" },
+  "bep.prev": { id: "Periode sebelumnya", en: "Previous period", ms: "Tempoh sebelumnya", th: "ช่วงก่อนหน้า", fil: "Nakaraang panahon", vi: "Kỳ trước" },
+  "bep.next": { id: "Periode berikutnya", en: "Next period", ms: "Tempoh berikutnya", th: "ช่วงถัดไป", fil: "Susunod na panahon", vi: "Kỳ sau" },
+  "bep.revenue": { id: "Pendapatan", en: "Revenue", ms: "Hasil", th: "รายได้", fil: "Kita", vi: "Doanh thu" },
+  "bep.revenueCumulative": { id: "Pendapatan (akumulasi)", en: "Revenue (running total)", ms: "Hasil (terkumpul)", th: "รายได้ (สะสม)", fil: "Kita (naipon)", vi: "Doanh thu (lũy kế)" },
+  "bep.target": { id: "Target BEP", en: "Break-even target", ms: "Sasaran BEP", th: "เป้าหมายจุดคุ้มทุน", fil: "Target na BEP", vi: "Mục tiêu hòa vốn" },
+  "bep.over": { id: "Lebih", en: "Over by", ms: "Lebih", th: "เกินเป้า", fil: "Sobra ng", vi: "Vượt" },
+  "bep.short": { id: "Kurang", en: "Short by", ms: "Kurang", th: "ขาดอีก", fil: "Kulang ng", vi: "Còn thiếu" },
+  "bep.reached": { id: "BEP tercapai", en: "Break-even reached", ms: "BEP tercapai", th: "ถึงจุดคุ้มทุน", fil: "Naabot ang BEP", vi: "Đạt hòa vốn" },
+  "bep.reachedAt": { id: "BEP tercapai sekitar pukul {h}", en: "Break-even reached around {h}", ms: "BEP tercapai sekitar jam {h}", th: "ถึงจุดคุ้มทุนประมาณ {h} น.", fil: "Naabot ang BEP bandang {h}", vi: "Đạt hòa vốn khoảng {h}" },
+  "bep.notReached": { id: "BEP belum tercapai", en: "Break-even not reached", ms: "BEP belum tercapai", th: "ยังไม่ถึงจุดคุ้มทุน", fil: "Hindi pa naabot ang BEP", vi: "Chưa đạt hòa vốn" },
+  "bep.reachedDays": { id: "BEP tercapai {a} dari {b} hari", en: "Break-even reached on {a} of {b} days", ms: "BEP tercapai {a} daripada {b} hari", th: "ถึงจุดคุ้มทุน {a} จาก {b} วัน", fil: "Naabot ang BEP sa {a} sa {b} araw", vi: "Đạt hòa vốn {a} trên {b} ngày" },
+  "bep.reachedMonths": { id: "BEP tercapai {a} dari {b} bulan", en: "Break-even reached in {a} of {b} months", ms: "BEP tercapai {a} daripada {b} bulan", th: "ถึงจุดคุ้มทุน {a} จาก {b} เดือน", fil: "Naabot ang BEP sa {a} sa {b} buwan", vi: "Đạt hòa vốn {a} trên {b} tháng" },
+  "bep.untilHour": { id: "s.d. pukul {h}", en: "Up to {h}", ms: "Hingga jam {h}", th: "ถึง {h} น.", fil: "Hanggang {h}", vi: "Đến {h}" },
+  "bep.note": {
+    id: "Target dari Pengaturan ({x}/bulan). Periode lama dibandingkan dengan target yang berlaku sekarang.",
+    en: "Target from Settings ({x}/month). Past periods are compared with the current target.",
+    ms: "Sasaran daripada Tetapan ({x}/bulan). Tempoh lama dibandingkan dengan sasaran semasa.",
+    th: "เป้าหมายจากการตั้งค่า ({x}/เดือน) ช่วงที่ผ่านมาเทียบกับเป้าหมายปัจจุบัน",
+    fil: "Target mula sa Settings ({x}/buwan). Ikinukumpara ang mga nakaraang panahon sa kasalukuyang target.",
+    vi: "Mục tiêu từ Cài đặt ({x}/tháng). Các kỳ trước được so với mục tiêu hiện tại.",
+  },
+  "bep.noTarget": {
+    id: "Garis BEP belum tampil karena target omzet bulanan belum diisi.",
+    en: "The break-even line is hidden because no monthly revenue target is set.",
+    ms: "Garisan BEP belum dipaparkan kerana sasaran hasil bulanan belum diisi.",
+    th: "ยังไม่แสดงเส้นจุดคุ้มทุน เพราะยังไม่ได้กรอกเป้าหมายรายได้ต่อเดือน",
+    fil: "Hindi pa ipinapakita ang linya ng BEP dahil wala pang buwanang target na kita.",
+    vi: "Chưa hiển thị đường hòa vốn vì chưa nhập mục tiêu doanh thu tháng.",
+  },
+  "bep.setTarget": { id: "Isi di Pengaturan", en: "Set it in Settings", ms: "Isi di Tetapan", th: "กรอกในการตั้งค่า", fil: "Ilagay sa Settings", vi: "Nhập trong Cài đặt" },
+  "bep.failed": { id: "Grafik belum bisa dimuat. Coba muat ulang halaman.", en: "The chart couldn't be loaded. Try refreshing the page.", ms: "Carta tidak dapat dimuatkan. Cuba muat semula halaman.", th: "โหลดกราฟไม่ได้ ลองรีเฟรชหน้านี้", fil: "Hindi ma-load ang chart. Subukang i-refresh ang page.", vi: "Không tải được biểu đồ. Hãy thử tải lại trang." },
+});

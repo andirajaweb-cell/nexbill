@@ -62,6 +62,7 @@ export const OPERASIONAL: HelpCategory[] = [
         title: "Đọc các thẻ số liệu",
         steps: [
           "Mục tiêu hòa vốn hôm nay: mục tiêu tháng trong Cài đặt chia đều theo ngày — hiển thị phần trăm đã đạt hoặc phần còn thiếu.",
+          "Biểu đồ hòa vốn: đường doanh thu so với đường mục tiêu hòa vốn. Chọn 1 ngày, 1 tuần, 1 tháng hoặc 1 năm, rồi bấm mũi tên trái để xem các kỳ trước.",
           "Doanh thu & Lợi nhuận: tổng doanh thu hôm nay (thuê máy, đồ ăn/uống, sản phẩm khác), chi phí hôm nay, lợi nhuận gộp và lợi nhuận ròng ước tính.",
           "Giao dịch & Khách hàng: số giao dịch hợp lệ (giống trang Giao dịch), khách hôm nay, thành viên mới và lượt đặt hôm nay.",
           "Trạng thái máy PS: bao nhiêu máy đang dùng, trống, đã đặt, đang bảo trì, và tỷ lệ sử dụng theo phần trăm.",
